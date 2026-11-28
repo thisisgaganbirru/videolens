@@ -106,6 +106,30 @@ export interface RunStatusResponse {
    *  carry slide images (owner decision 2026-11-27). Read it through
    *  `readSlides` (domain/slides.ts); the gateway casts. */
   slides?: PostSlide[] | null;
+  /** 2026-11-27: the run's Gemini token counts, summed over its calls
+   *  (output includes thinking). Set once the run is complete; null before
+   *  that, when Gemini reported none, and absent on older backends. Sent for
+   *  every run, but shown only for a run made with the person's own Gemini
+   *  key (owner decision 2026-11-27): counts only, never a cost. Not on
+   *  `RunSummary` and never in an account's saved runs. Read it through
+   *  `readTokenUsage`; the gateway casts. */
+  usage?: TokenUsage | null;
+}
+
+/** Gemini token counts for one run. Counts, never a price. */
+export interface TokenUsage {
+  input_tokens: number;
+  output_tokens: number;
+}
+
+/** A cast wire value as a `TokenUsage`, or null when it is not one (absent,
+ *  null, or either count missing, negative or not a finite number). */
+export function readTokenUsage(value: unknown): TokenUsage | null {
+  if (!value || typeof value !== "object") return null;
+  const { input_tokens: input, output_tokens: output } = value as Record<string, unknown>;
+  const count = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+  if (!count(input) || !count(output)) return null;
+  return { input_tokens: Math.round(input as number), output_tokens: Math.round(output as number) };
 }
 
 /** What a carousel slide is. */
@@ -203,6 +227,16 @@ export interface HistoryRecord {
    *  so the row is left alone. Absent on records written before it existed;
    *  those keep the old 404-means-expired rule. */
   owner?: string | null;
+  /** 2026-11-27: whether the create request for this run carried this
+   *  browser's own Gemini key (`X-Gemini-Api-Key` actually went out on
+   *  `POST /api/runs`). Decided once, at submit, never from whether a key is
+   *  stored later. Absent on records written before it existed and on runs
+   *  imported from the server: unknown, which reads as not BYOK. */
+  byok?: boolean | null;
+  /** 2026-11-27: the finished run's token counts, kept only when `byok` is
+   *  true (the store drops it otherwise). Absent on older records. Stays in
+   *  IndexedDB; never sent anywhere and never in Copy, Share or the .md. */
+  usage?: TokenUsage | null;
   updated_at: string;
 }
 

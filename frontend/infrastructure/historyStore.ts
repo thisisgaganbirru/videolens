@@ -61,6 +61,10 @@ const EMPTY: Omit<HistoryRecord, "run_id" | "created_at" | "updated_at"> = {
   error: null,
   source_url: null,
   file_name: null,
+  /* 2026-11-27, own-key token counts. No DB_VERSION bump either: a record
+     without them reads as "not known to be BYOK, no counts". */
+  byok: null,
+  usage: null,
 };
 
 export class IndexedDbHistoryStore implements HistoryStore {
@@ -148,6 +152,10 @@ export class IndexedDbHistoryStore implements HistoryStore {
     for (const [key, value] of Object.entries(patch)) {
       if (value !== undefined) (merged as unknown as Record<string, unknown>)[key] = value;
     }
+    /* Token counts are kept only on a run made with this browser's own
+       Gemini key (owner decision 2026-11-27). The server sends them for every
+       run; a shared-key or imported run (byok not true) keeps none. */
+    if (merged.byok !== true) merged.usage = null;
     store.put(merged);
 
     /* The cap, inside the same transaction so two tabs writing at once cannot

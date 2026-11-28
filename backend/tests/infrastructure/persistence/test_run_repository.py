@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
-from app.domain.entities import MediaVisuals, Run, RunStatus, SlideKind, SlideVisual, VideoAnalysis
+from app.domain.entities import MediaVisuals, Run, RunStatus, SlideKind, SlideVisual, TokenUsage, VideoAnalysis
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.run_repository import RunStore
 
@@ -396,6 +396,32 @@ class EndedRunsAreFinalTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(await store.set_result("run-1", _ANALYSIS))
         self.assertEqual(json.loads(data["videolens:run:run-1"])["status"], "failed")
+
+
+class UsageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_usage_is_stored_with_the_result_and_survives_a_json_round_trip(self) -> None:
+        store = RunStore(Settings(_env_file=None))
+        await store.create("run-u", "client:o")
+        usage = TokenUsage(input_tokens=1234, output_tokens=656)
+
+        await store.set_result(
+            "run-u",
+            VideoAnalysis(title="T", summary="S", transcript="", screen_text="", markdown=""),
+            usage=usage,
+        )
+
+        saved = await store.get("run-u")
+        assert saved is not None
+        self.assertEqual(saved.usage, usage)
+        # What the Redis store writes and reads back.
+        self.assertEqual(Run.model_validate_json(saved.model_dump_json()).usage, usage)
+
+    def test_a_legacy_payload_has_no_usage(self) -> None:
+        run = Run.model_validate_json(
+            '{"run_id":"old","owner_id":"client:o","status":"complete",'
+            '"created_at":"2026-10-01T00:00:00Z","updated_at":"2026-10-01T00:01:00Z"}'
+        )
+        self.assertIsNone(run.usage)
 
 
 if __name__ == "__main__":

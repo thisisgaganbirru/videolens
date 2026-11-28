@@ -1,6 +1,6 @@
 import type { MediaSource, RunCreateResponse, RunListResponse, RunStatusResponse } from "@/domain/entities";
 import { ApiError, NetworkError } from "@/domain/errors";
-import type { ApiKeyStore, AsOwner, RunsGateway } from "@/domain/ports";
+import type { ApiKeyStore, AsOwner, CreatedRun, RunsGateway } from "@/domain/ports";
 import type { ApiClient } from "./apiClient";
 import { FetchFailedError, retryAfterSeconds, SignInUnconfirmedError, UNREADABLE } from "./apiClient";
 
@@ -119,12 +119,20 @@ export class FetchRunsGateway implements RunsGateway {
      and since auth phase 2 the bearer token when someone is signed in) comes
      from `ApiClient`, on every request. */
   private send(path: string, init: RequestInit = {}, { withGeminiKey = false }: { withGeminiKey?: boolean } = {}) {
+    const { extra } = this.keyHeaders(withGeminiKey);
+    return this.client.sendAs(path, init, extra);
+  }
+
+  /* The key header, and whether it is being sent. Read once per request, so
+     `createRun` reports exactly what went out (2026-11-27: a run made on the
+     person's own key is the only kind whose token counts are shown). */
+  private keyHeaders(withGeminiKey: boolean): { extra: Record<string, string>; byok: boolean } {
     const extra: Record<string, string> = {};
     if (withGeminiKey) {
       const geminiApiKey = this.apiKeyStore.get();
       if (geminiApiKey) extra["X-Gemini-Api-Key"] = geminiApiKey;
     }
-    return this.client.sendAs(path, init, extra);
+    return { extra, byok: "X-Gemini-Api-Key" in extra };
   }
 
   /** A 2xx whose body will not parse is still a server-side problem — we
@@ -138,7 +146,7 @@ export class FetchRunsGateway implements RunsGateway {
     }
   }
 
-  async createRun(source: MediaSource, signal?: AbortSignal): Promise<AsOwner<RunCreateResponse>> {
+  async createRun(source: MediaSource, signal?: AbortSignal): Promise<CreatedRun> {
     const formData = new FormData();
     if (source.file) formData.append("file", source.file);
     if (source.url) formData.append("url", source.url);
@@ -146,8 +154,9 @@ export class FetchRunsGateway implements RunsGateway {
 
     let res: Response;
     let owner: string | null;
+    const { extra, byok } = this.keyHeaders(true);
     try {
-      ({ res, owner } = await this.send("/api/runs", { method: "POST", body: formData, signal }, { withGeminiKey: true }));
+      ({ res, owner } = await this.client.sendAs("/api/runs", { method: "POST", body: formData, signal }, extra));
     } catch (error) {
       /* Only a failure of the fetch itself says anything about the upload.
          The sign-in check fails before a byte is sent. */
@@ -165,7 +174,7 @@ export class FetchRunsGateway implements RunsGateway {
       );
     }
 
-    return { ...(await this.parse<RunCreateResponse>(res)), owner };
+    return { ...(await this.parse<RunCreateResponse>(res)), owner, byok };
   }
 
   async getRun(runId: string): Promise<RunStatusResponse> {

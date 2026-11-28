@@ -607,6 +607,37 @@ Owner-approved 2026-11-27, seen on a live one-photo Instagram post
   run-history.md). No API field added. Duration is not used: the slide kind
   already says it.
 
+## Tokens on your key (2026-11-27)
+
+Owner decision: a run made with the person's own Gemini key shows the
+tokens it used, as input and output counts only. No cost, price or currency
+figure appears anywhere, ever. Free and Plus runs on the shared key show
+nothing.
+
+- **The source.** `GET /api/runs/{id}` carries a top-level `usage`
+  (`{input_tokens, output_tokens}`, output including thinking tokens) once
+  the run is complete, for every run. The client decides who sees it.
+  `RunStatusResponse.usage`; `readTokenUsage` (domain/entities.ts) accepts
+  only two finite, non-negative numbers, so a malformed value reads as none.
+- **Who sees it.** `useAnalysisRun` keeps `usage` beside `result`, set only
+  when the run on screen is an own-key run (`byokRunRef`). A live run takes
+  that from the create request: `RunsGateway.createRun` returns
+  `CreatedRun.byok`, true exactly when the `X-Gemini-Api-Key` header went
+  out on that `POST /api/runs`. It is never read off the key store
+  afterwards, so saving or removing a key mid-run changes nothing. A run
+  reopened from History takes it from the record's `byok` field (see
+  run-history.md). A saved account run, and any record without the field,
+  reads as not own-key.
+- **Where.** `HomeScreen`, a `<p className="result-tokens">` directly under
+  `.result-saved` beneath the result card: "Tokens on your key · 6,400 in ·
+  4,100 out" (`formatTokenCounts` in components/format.ts, `Intl.NumberFormat`
+  in the reader's locale). The same line shows when the run is reopened from
+  History. It sits outside `ResultsView` and outside `result`, so Copy, Share
+  and the .md report never include it.
+- **Look.** 0.875rem, `--color-muted` (one step quieter than
+  `.result-saved`'s ink-2), tabular figures, pulled up to `.result-saved` so
+  the two read as one footnote. No new tokens.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported ResultsView + SourceCard; de-boxed the source card, wired .disclosure and role=tabpanel, rebuilt SourceCard.preview with six states
@@ -634,3 +665,4 @@ Owner-approved 2026-11-27, seen on a live one-photo Instagram post
 - 2026-11-26 · Claude (session ccr-3d42b168) · slide labels for multi-slide posts in the transcript, On-screen and report (`SegmentPlace`, `data-slides`, `.t-time--slide`, `.t-slide-time`)
 - 2026-11-27 · Claude (frontend agent) · slide pictures in the On-screen tab for multi-slide posts (`slides` prop, `SlideOnScreenView`, `.slide-*`); one row per slide, placeholder for a null picture, Video badge; never in Copy, Share or the .md
 - 2026-11-27 · Claude (frontend agent) · one-photo wording: On-screen intro "Text found in the post." for a single slide; yt-dlp's "Video by <user>" source title reads "Photo by" (one image slide) or "Post by" (multi-slide) in the source card, the .md report and History (`sourceTitle`, domain/slides.ts); older entries unchanged
+- 2026-11-27 · frontend agent · own-key token counts: `RunStatusResponse.usage`, `.result-tokens` line under the result card ("Tokens on your key · N in · N out", locale numbers, never a cost) for own-key runs only, live and reopened from History; not in Copy, Share or the .md

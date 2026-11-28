@@ -211,6 +211,15 @@ with a key saved, "Remove key" and the status pill appear after hydration
   Remove. This also retired the hook's `react-hooks/set-state-in-effect`
   lint finding.
 
+## Own-key runs are remembered as such (2026-11-27)
+
+`FetchRunsGateway.keyHeaders` reads the key once per create request, and
+`createRun` returns `byok`: true exactly when `X-Gemini-Api-Key` went out.
+That flag, not the key store's current state, is what marks a run as
+own-key for the token counts (results-view.md, run-history.md,
+auth-sign-in.md). The key itself still travels only on `POST /api/runs` and
+is never written into History.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported ApiKeyPanel; promoted the sr-only label to a visible .card-label, kept the programmatic association
@@ -227,3 +236,4 @@ with a key saved, "Remove key" and the status pill appear after hydration
 - 2026-11-14 · frontend agent · UX fix spec batch e: panel h1 and field label "Gemini key"; lede says the app works without a key and what a key changes
 - 2026-11-14 · frontend agent · sign-in line's space held while it is unknown whether it applies (`signInPending`, inert ghost); pre-paint `data-session` stamp + `useStoredSessionHint` so a signed-in visit holds nothing; CLS at 412 web 0.0235 -> 0.0000 signed out, 0 signed in; consent paragraph untouched
 - 2026-11-20 · Claude (frontend agent) · masked text field (where supported) plus manager opt-outs so the key is not offered as a password; `useGeminiApiKey` subscribes to the key store (one known lint finding gone)
+- 2026-11-27 · frontend agent · `createRun` returns `CreatedRun.byok` (whether the key header went out) so own-key runs can show their token counts; key handling unchanged

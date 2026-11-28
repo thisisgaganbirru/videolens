@@ -1,6 +1,7 @@
 import {
   ANONYMOUS_OWNER,
   isVisibleOwner,
+  readTokenUsage,
   type HistoryPatch,
   type HistoryRecord,
   type MediaSource,
@@ -198,6 +199,10 @@ export function patchFromRun(run: RunStatusResponse): HistoryPatch {
     if (run.result.title?.trim()) patch.title = run.result.title;
     patch.summary_snippet = snippetOf(run.result.summary);
     patch.error = null;
+    /* Token counts (2026-11-27). The store keeps them only on a record
+       filed as an own-key run (`byok`); every other record drops them. */
+    const usage = readTokenUsage(run.usage);
+    if (usage) patch.usage = usage;
   }
   if (run.status === "failed") patch.error = run.error || "Video analysis failed.";
   return patch;
@@ -232,7 +237,8 @@ export function recordSubmitted(
   runId: string,
   status: HistoryRecord["status"],
   source: MediaSource,
-  owner: string | null
+  owner: string | null,
+  byok = false
 ): void {
   if (forgotten.has(runId) || !mayCreate(owner)) return;
   const patch: HistoryPatch = {
@@ -240,6 +246,9 @@ export function recordSubmitted(
     status,
     created_at: new Date().toISOString(),
     source_kind: source.file ? "file" : "link",
+    /* Whether the create request carried this browser's own key (the
+       gateway's word on it), so only an own-key run keeps token counts. */
+    byok,
   };
   /* Who the server holds it for. Always set: `mayCreate` refuses a null. */
   patch.owner = owner;
@@ -275,6 +284,7 @@ function signature(run: RunStatusResponse): string {
     run.platform ?? "",
     run.result ? 1 : 0,
     Array.isArray(run.slides) ? run.slides.length : 0,
+    run.usage ? 1 : 0,
   ].join("|");
 }
 

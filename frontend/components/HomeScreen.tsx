@@ -28,7 +28,8 @@ import { useCapabilities } from "@/application/useCapabilities";
 import { useAuthUser, useGoogleReturnLanding, useStoredSessionHint } from "@/application/useAuthSession";
 import { useMediaLimits } from "@/application/useMediaLimits";
 import { useBilling } from "@/application/useBilling";
-import { formatPrice } from "@/components/format";
+import { formatPrice, formatTokenCounts } from "@/components/format";
+import { useOwnKeyTokens } from "@/application/useOwnKeyTokens";
 import { useSharedUrl, type SharedUrl } from "@/application/useSharedUrl";
 import { canonicalizeAppPath, goToMainTab, useMainTab, type MainTab } from "@/application/useMainTab";
 import type { RunSourceKind, SavedRunSummary } from "@/domain/entities";
@@ -88,6 +89,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     result,
     completeness,
     slides,
+    usage,
     sourceMetadata,
     error,
     submitting,
@@ -110,6 +112,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     openSavedRun,
     resume,
   } = useAnalysisRun();
+  /* Account's "Tokens on your key" total, read here (always mounted) so it
+     is ready when the tab opens rather than arriving under the reader. */
+  const ownKeyTokens = useOwnKeyTokens();
 
   /* Refinement 6 (RUN-06 web): a reload mid-run comes back to that run, not
      to a fresh intake. Once per mount (`resume` is stable), and declared before `useSharedUrl`
@@ -657,6 +662,17 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     ? "Saved to your account. Open it from History on any device where you sign in."
                     : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
                 </p>
+                {/* 2026-11-27 (owner): the Gemini tokens an own-key run used,
+                    as counts only, never a cost. `usage` is non-null only for
+                    a run whose create request carried this browser's key
+                    (useAnalysisRun); a shared-key, Plus or saved run shows
+                    nothing here. Outside the card and outside `result`, so
+                    Copy, Share and the .md report never include it. */}
+                {usage && (
+                  <p className="result-tokens">
+                    Tokens on your key · {formatTokenCounts(usage.input_tokens, usage.output_tokens)}
+                  </p>
+                )}
                 {/* The same actions, placed under the card on a phone where
                     the source column is a pill above it. CSS shows exactly
                     one of each pair. */}
@@ -729,6 +745,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             limits={mediaLimits}
             savedHistory={savedHistory.mode}
             savedUntil={savedHistory.status?.expires_at ?? null}
+            ownKeyTokens={ownKeyTokens}
           />
         </main>
       )}

@@ -257,6 +257,7 @@ async def get_run(
             if run.slides
             else None
         ),
+        usage=run.usage,
     )
 
 

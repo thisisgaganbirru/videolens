@@ -21,7 +21,8 @@ import {
 import AppBackLink from "@/components/AppBackLink";
 import { isPlainLeftClick } from "@/components/navClick";
 import { goToMainTab, mainTabHref, type MainTab } from "@/application/useMainTab";
-import { formatClockTime, formatDay, formatLongDay, formatPrice } from "@/components/format";
+import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokenCounts } from "@/components/format";
+import { OWN_KEY_TOKEN_DAYS, type OwnKeyTokens } from "@/application/useOwnKeyTokens";
 import type { ApiKeySummary, BillingDetails, Capability } from "@/domain/entities";
 import type { FreeRunsBanner } from "@/application/useFreeRuns";
 import { useBillingActions, type BillingAction, type CheckoutReturn } from "@/application/useBilling";
@@ -129,6 +130,10 @@ type AccountPanelProps = {
   savedHistory?: SavedHistoryMode;
   /** The plan ended: saved runs are kept until this date. */
   savedUntil?: string | null;
+  /** "Tokens on your key" (2026-11-27): the last 7 days of this browser's
+   *  own-key runs, from HomeScreen's one `useOwnKeyTokens`. Null hides the
+   *  row: no key saved, or no own-key run in the window with counts. */
+  ownKeyTokens?: OwnKeyTokens | null;
 };
 
 /* Shown whenever `runInProgress` holds a sign-in or sign-out control off
@@ -150,6 +155,7 @@ export default function AccountPanel({
   limits,
   savedHistory = "off",
   savedUntil = null,
+  ownKeyTokens = null,
 }: AccountPanelProps) {
   const auth = useAuthUser();
   /* Held here, above the signed-in view: deleting signs out, which unmounts
@@ -221,13 +227,14 @@ export default function AccountPanel({
           onDeleted={markDeleted}
           savedHistory={savedHistory}
           savedUntil={savedUntil}
+          ownKeyTokens={ownKeyTokens}
         />
       ) : (
         <SignedOut runInProgress={runInProgress} limits={limits} />
       )}
       {!loading && (deleted || !available || !auth.user) && (
         <>
-          <DeviceGroup />
+          <DeviceGroup ownKeyTokens={ownKeyTokens} />
           <InformationGroup />
         </>
       )}
@@ -605,6 +612,7 @@ function SignedIn({
   onDeleted,
   savedHistory,
   savedUntil,
+  ownKeyTokens,
 }: {
   userId: string;
   email: string | null;
@@ -619,6 +627,7 @@ function SignedIn({
   onDeleted: (signedOut: Promise<void>, purgeAt: string | null) => void;
   savedHistory: SavedHistoryMode;
   savedUntil: string | null;
+  ownKeyTokens: OwnKeyTokens | null;
 }) {
   const { account, problem, loading, reload } = useAccount(userId);
   /* The deletion hold (2026-11-14): `/api/me` says so, or any other read for
@@ -648,7 +657,7 @@ function SignedIn({
           runInProgress={runInProgress}
           onRestore={() => void restore.restore()}
         />
-        <DeviceGroup />
+        <DeviceGroup ownKeyTokens={ownKeyTokens} />
         <InformationGroup />
       </>
     );
@@ -659,7 +668,7 @@ function SignedIn({
       <>
         <Unavailable />
         {identity}
-        <DeviceGroup />
+        <DeviceGroup ownKeyTokens={ownKeyTokens} />
         <InformationGroup />
       </>
     );
@@ -783,7 +792,7 @@ function SignedIn({
         </div>
       ) : null}
 
-      <DeviceGroup signedIn saved={savedHistory} savedUntil={savedUntil} />
+      <DeviceGroup signedIn saved={savedHistory} savedUntil={savedUntil} ownKeyTokens={ownKeyTokens} />
 
       {/* Drawn while `/api/me` is still loading too (the row is collapsed
           and fetches nothing until opened), so it does not arrive late and
@@ -1390,10 +1399,12 @@ function DeviceGroup({
   signedIn = false,
   saved = "off",
   savedUntil = null,
+  ownKeyTokens = null,
 }: {
   signedIn?: boolean;
   saved?: SavedHistoryMode;
   savedUntil?: string | null;
+  ownKeyTokens?: OwnKeyTokens | null;
 }) {
   /* Saved history (2026-11-14): a paid account's runs live on the account,
      so the row says so instead of "this browser". */
@@ -1427,6 +1438,23 @@ function DeviceGroup({
           }
           description="Use your own Google AI access."
         />
+        {/* 2026-11-27 (owner): Gemini tokens this browser's own-key runs used,
+            as input and output counts only, never a cost. A plain row, not a
+            link: nothing to open. Only while a key is saved and History holds
+            an own-key run from the window that carries counts. The total is
+            read by HomeScreen before this tab opens, so the row does not
+            arrive late. */}
+        {ownKeyTokens && (
+          <div className="acct-row acct-row-static">
+            <span className="acct-row-text">
+              <span className="acct-row-title">Tokens on your key</span>
+              <span className="acct-row-description">
+                {formatTokenCounts(ownKeyTokens.input, ownKeyTokens.output)} · last {OWN_KEY_TOKEN_DAYS} days,
+                this browser only
+              </span>
+            </span>
+          </div>
+        )}
       </div>
       <p className="key-help acct-group-note">
         {onAccount

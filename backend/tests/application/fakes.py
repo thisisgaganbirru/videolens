@@ -101,7 +101,7 @@ class FakeRunRepository:
             run.stage = stage
 
     async def set_result(
-        self, run_id: str, result, completeness=AnalysisCompleteness.FULL
+        self, run_id: str, result, completeness=AnalysisCompleteness.FULL, usage=None
     ) -> bool:
         if self.before_result is not None:
             hook, self.before_result = self.before_result, None
@@ -111,6 +111,7 @@ class FakeRunRepository:
         run.status = RunStatus.COMPLETE
         run.result = result
         run.completeness = completeness
+        run.usage = usage
         return True
 
     async def set_source_metadata(self, run_id: str, metadata: SourceMetadata) -> None:
@@ -394,6 +395,17 @@ class FakeAnalysisEngine:
         self.caption_result = None
         self.caption_error: Exception | None = None
         self.slide_calls: list[tuple[tuple[MediaSlide, ...], str | None]] = []
+        # The AnalysisContext of every call, in call order.
+        self.contexts_seen: list = []
+        # TokenUsage each call adds to its context's meter, as the engine
+        # does for a call that returned. None adds nothing.
+        self.usage = None
+        self.caption_usage = None
+
+    @staticmethod
+    def _meter(context, usage) -> None:
+        if usage is not None and context is not None and context.usage is not None:
+            context.usage.add(usage)
 
     async def analyze_slides_with_retry(
         self,
@@ -401,12 +413,15 @@ class FakeAnalysisEngine:
         on_stage=None,
         api_key: str | None = None,
         metadata: SourceMetadata | None = None,
+        context=None,
     ):
         self.slide_calls.append((slides, api_key))
+        self.contexts_seen.append(context)
         self.metadata_seen.append(metadata)
         if on_stage:
             await on_stage("uploading_to_gemini")
             await on_stage("analyzing")
+        self._meter(context, self.usage)
         if self.error:
             raise self.error
         return self.result
@@ -417,20 +432,25 @@ class FakeAnalysisEngine:
         on_stage=None,
         api_key: str | None = None,
         metadata: SourceMetadata | None = None,
+        context=None,
     ):
         self.calls.append((video_path, api_key))
+        self.contexts_seen.append(context)
         self.metadata_seen.append(metadata)
         if on_stage:
             await on_stage("uploading_to_gemini")
             self.stages_seen.append("uploading_to_gemini")
             await on_stage("analyzing")
             self.stages_seen.append("analyzing")
+        self._meter(context, self.usage)
         if self.error:
             raise self.error
         return self.result
 
-    async def analyze_captions(self, captions, api_key: str | None = None):
+    async def analyze_captions(self, captions, api_key: str | None = None, context=None):
         self.caption_calls.append(captions)
+        self.contexts_seen.append(context)
+        self._meter(context, self.caption_usage)
         if self.caption_error:
             raise self.caption_error
         return self.caption_result or self.result
