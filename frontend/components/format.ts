@@ -40,6 +40,15 @@ export function formatPrice(price: { amount: number; currency: string }): string
   }
 }
 
+/** Gemini token counts as the app says them, in the reader's own number
+ *  format: "6,400 in · 4,100 out" ("6.400 in · 4.100 out" in de). Counts
+ *  only: the owner's rule (2026-11-27) is that no cost, price or currency
+ *  is ever shown next to them. */
+export function formatTokenCounts(input: number, output: number): string {
+  const n = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  return `${n.format(input)} in · ${n.format(output)} out`;
+}
+
 /** An instant as a clock time in the reader's own time zone ("7:00 PM",
  *  "19:00" where the locale uses 24 hours), for when a daily count resets.
  *  The server's instant is UTC midnight, which is not the reader's midnight.
