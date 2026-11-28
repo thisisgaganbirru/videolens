@@ -5,7 +5,7 @@ from unittest.mock import patch
 from google.genai import errors as genai_errors
 from google.genai import types
 
-from app.domain.entities import AnalysisContext, CaptionTrack, VideoAnalysis
+from app.domain.entities import AnalysisContext, CaptionTrack, TokenUsage, TokenUsageMeter, VideoAnalysis
 from app.domain.errors import AnalysisUnavailableError
 from app.infrastructure.ai.gemini_engine import GeminiEngine, _is_gemini3_or_later
 from app.infrastructure.config import Settings
@@ -849,6 +849,95 @@ class OlderFallbackModelTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIs(client.models.contents_seen[1], client.models.contents_seen[0])
         self.assertIs(client.models.configs_seen[1], client.models.configs_seen[0])
+
+
+class RunUsageTests(unittest.IsolatedAsyncioTestCase):
+    """The user-visible token counts (owner decision 2026-11-27): every
+    returned call adds prompt -> input and candidates + thoughts -> output
+    to the context's meter. Counts only; a missing count never fails a run."""
+
+    @staticmethod
+    def _context() -> AnalysisContext:
+        return AnalysisContext(run_id="run-1", duration_seconds=12.0, usage=TokenUsageMeter())
+
+    async def test_a_media_call_counts_thinking_as_output(self) -> None:
+        engine, _ = _engine(_FakeClient([(_RESULT, _usage())]))
+        context = self._context()
+
+        await engine.analyze_with_retry("clip.mp4", context=context)
+
+        self.assertEqual(context.usage.total, TokenUsage(input_tokens=1234, output_tokens=567 + 89))
+
+    async def test_media_and_captions_on_one_meter_are_summed(self) -> None:
+        engine, _ = _engine(
+            _FakeClient(
+                [
+                    (_RESULT, _usage()),
+                    (_RESULT, _usage(prompt_token_count=100, candidates_token_count=20, thoughts_token_count=None)),
+                ]
+            )
+        )
+        context = self._context()
+
+        await engine.analyze_with_retry("clip.mp4", context=context)
+        await engine.analyze_captions(CaptionTrack(language="en", automatic=True, text="hi"), context=context)
+
+        self.assertEqual(context.usage.total, TokenUsage(input_tokens=1334, output_tokens=676))
+
+    async def test_only_the_call_that_returned_is_counted_after_retries_and_fallback(self) -> None:
+        client = _FakeClient([_busy(), _busy(), (_RESULT, _usage())])
+        engine, _ = _engine(client, gemini_retry_attempts=1, gemini_fallback_model="gemini-3.5-flash")
+        context = self._context()
+
+        await engine.analyze_with_retry("clip.mp4", context=context)
+
+        self.assertEqual(context.usage.total, TokenUsage(input_tokens=1234, output_tokens=656))
+
+    async def test_no_usage_metadata_leaves_the_total_null_and_the_run_completes(self) -> None:
+        engine, _ = _engine(_FakeClient([_RESULT]))
+        context = self._context()
+
+        self.assertIs(await engine.analyze_with_retry("clip.mp4", context=context), _RESULT)
+        self.assertIsNone(context.usage.total)
+
+    async def test_no_prompt_count_adds_nothing(self) -> None:
+        engine, _ = _engine(_FakeClient([(_RESULT, _usage(prompt_token_count=None))]))
+        context = self._context()
+
+        await engine.analyze_with_retry("clip.mp4", context=context)
+
+        self.assertIsNone(context.usage.total)
+
+    async def test_an_unreadable_usage_never_fails_the_run(self) -> None:
+        class Exploding:
+            def __getattr__(self, name):
+                raise RuntimeError("boom")
+
+        engine, _ = _engine(_FakeClient([(_RESULT, Exploding())]))
+        context = self._context()
+
+        self.assertIs(await engine.analyze_with_retry("clip.mp4", context=context), _RESULT)
+        self.assertIsNone(context.usage.total)
+
+    async def test_a_context_without_a_meter_still_works(self) -> None:
+        engine, _ = _engine(_FakeClient([(_RESULT, _usage())]))
+
+        self.assertIs(await engine.analyze_with_retry("clip.mp4", context=_CONTEXT), _RESULT)
+
+
+class TokenUsageMeterTests(unittest.TestCase):
+    def test_starts_empty_and_sums_what_it_is_given(self) -> None:
+        meter = TokenUsageMeter()
+        self.assertIsNone(meter.total)
+        meter.add(None)
+        self.assertIsNone(meter.total)
+        meter.add(TokenUsage(input_tokens=10, output_tokens=2))
+        meter.add(None)
+        meter.add(TokenUsage(input_tokens=5, output_tokens=1))
+        self.assertEqual(meter.total, TokenUsage(input_tokens=15, output_tokens=3))
+
+    def test_the_meter_does_not_change_context_equality(self) -> None:
+        self.assertEqual(AnalysisContext(run_id="r", usage=TokenUsageMeter()), AnalysisContext(run_id="r"))
 
 
 if __name__ == "__main__":

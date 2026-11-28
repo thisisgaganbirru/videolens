@@ -33,6 +33,7 @@ from .entities import (
     SavedRun,
     SavedRunCursor,
     SavedRunPage,
+    TokenUsage,
     SavedUpload,
     SourceMetadata,
     VideoAnalysis,
@@ -82,8 +83,10 @@ class RunRepository(Protocol):
         run_id: str,
         result: VideoAnalysis,
         completeness: AnalysisCompleteness = AnalysisCompleteness.FULL,
+        usage: Optional[TokenUsage] = None,
     ) -> bool:
-        """Mark the run complete. False when nothing was written: the run is
+        """Mark the run complete, with its Gemini token counts when known
+        (`usage`, None = unknown). False when nothing was written: the run is
         gone, or it already ended (complete or failed). An ended run is
         final; every write to it is skipped, not only this one."""
         ...

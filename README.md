@@ -187,7 +187,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
 - `GET /api/runs/{run_id}` — `{ run_id, status, stage, result,
   source_metadata, completeness, error, source_kind, platform,
   duration_seconds, thumbnail, width, height, orientation, slide_count,
-  slides }`. `slide_count` is set for a multi-slide post (an Instagram
+  slides, usage }`. `slide_count` is set for a multi-slide post (an Instagram
   carousel), whose result segments then carry `slide`. `slides` (same posts,
   once complete; null otherwise) is `[{ slide, kind: "image" | "video",
   thumbnail }]` in slide order, `thumbnail` a ≤480 px JPEG data URL or null;
@@ -195,6 +195,10 @@ never a deployment manifest. See `docs/container-workflows.md`.
   `queued` | `processing` | `complete` | `failed`; `stage` while processing is
   `downloading` | `normalizing` | `uploading_to_gemini` | `analyzing` |
   `analyzing_captions`; `completeness` is `full` | `captions_only`.
+  `usage` is `{ input_tokens, output_tokens }`, the run's Gemini token
+  counts (output includes thinking), once complete; null before that and
+  when Gemini reported none. Counts only, never a cost; not on the list
+  and never saved to a paid account's history.
 - `GET /api/runs` — the caller's runs still on the server, newest first,
   capped at 20.
 - `GET /api/history?limit=&cursor=` — a paid account's saved results

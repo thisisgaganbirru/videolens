@@ -9,6 +9,7 @@ from ..domain.entities import (
     MediaVisuals,
     Run,
     RunStatus,
+    TokenUsageMeter,
 )
 from ..domain.entitlements import MediaLimits, MediaTier
 from ..domain.errors import (  # the two messages are re-exported for callers and tests
@@ -44,14 +45,19 @@ _ENDED = (RunStatus.COMPLETE, RunStatus.FAILED)
 
 
 def _analysis_context(
-    run_id: str, limits: MediaLimits | None, duration_seconds: float | None
+    run_id: str,
+    limits: MediaLimits | None,
+    duration_seconds: float | None,
+    usage: TokenUsageMeter | None = None,
 ) -> AnalysisContext:
     """What the analysis engine may log about this run (and budget its
-    video tokens with): never the key, never anything sent to the model."""
+    video tokens with): never the key, never anything sent to the model.
+    `usage` collects the run's token counts for its result."""
     return AnalysisContext(
         run_id=run_id,
         duration_seconds=duration_seconds,
         tier=limits.tier.value if limits is not None else None,
+        usage=usage,
     )
 
 
@@ -178,6 +184,7 @@ class ProcessRunUseCase:
         gemini_api_key: str | None,
         limits: MediaLimits | None = None,
         reached: _GeminiReached | None = None,
+        usage: TokenUsageMeter | None = None,
     ) -> bool:
         """Salvage a failed download via the subtitle track.
 
@@ -207,13 +214,15 @@ class ProcessRunUseCase:
             result = await self._analysis.analyze_captions(
                 captions,
                 api_key=gemini_api_key,
-                context=_analysis_context(run_id, limits, captions.duration_seconds),
+                context=_analysis_context(run_id, limits, captions.duration_seconds, usage),
             )
             if captions.metadata is not None:
                 await self._runs.set_source_metadata(run_id, captions.metadata)
             await self._record_duration(run_id, captions.duration_seconds)
             await self._record_visuals(run_id, visuals)
-            if not await self._runs.set_result(run_id, result, AnalysisCompleteness.CAPTIONS_ONLY):
+            if not await self._runs.set_result(
+                run_id, result, AnalysisCompleteness.CAPTIONS_ONLY, usage=usage.total if usage is not None else None
+            ):
                 raise await self._ended_elsewhere(run_id)
             await self._bill_extra_run(run_id)
             await self._save_to_history(run_id, source_url)
@@ -460,6 +469,11 @@ class ProcessRunUseCase:
         # engine's usage log and token budget; unknown for a local-mode
         # upload, which was probed at intake.
         media_seconds: float | None = None
+        # The token counts of every Gemini call this attempt made that
+        # returned (media, slides or captions), shown with the result
+        # (docs/backend/gemini-analysis.md). None in the record when Gemini
+        # reported none; never a cost, never in saved history.
+        usage = TokenUsageMeter()
         cancelled = False
         # A worker shutdown cancelled the job and arq will run it again: the
         # run, its holds and its uploaded source are left for that retry.
@@ -474,7 +488,9 @@ class ProcessRunUseCase:
                     # different pipeline on these platforms, so they are often
                     # still reachable when the media bytes are not - a real
                     # transcript beats "please try again".
-                    if await self._analyze_captions(run_id, source_url, gemini_api_key, limits, reached):
+                    if await self._analyze_captions(
+                        run_id, source_url, gemini_api_key, limits, reached, usage=usage
+                    ):
                         return
                     rejected_before_analysis = True
                     raise exc
@@ -561,7 +577,7 @@ class ProcessRunUseCase:
             # falls back to analyzing the media alone.
             await self._ensure_not_ended(run_id)
             reached.value = True
-            context = _analysis_context(run_id, limits, media_seconds)
+            context = _analysis_context(run_id, limits, media_seconds, usage)
             if slides:
                 result = await self._analysis.analyze_slides_with_retry(
                     normalized_slides,
@@ -579,7 +595,7 @@ class ProcessRunUseCase:
                     context=context,
                 )
             await self._record_visuals(run_id, visuals)
-            if not await self._runs.set_result(run_id, result):
+            if not await self._runs.set_result(run_id, result, usage=usage.total):
                 # The stale-run check failed it while Gemini was working. The
                 # client was already told it failed and stopped polling, so
                 # the failure stands and the result is dropped.

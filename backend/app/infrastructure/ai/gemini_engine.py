@@ -20,6 +20,8 @@ from ...domain.entities import (
     MediaSlide,
     SlideKind,
     SourceMetadata,
+    TokenUsage,
+    TokenUsageMeter,
     VideoAnalysis,
 )
 from ...domain.errors import AnalysisUnavailableError, GeminiConfigurationError
@@ -307,6 +309,7 @@ class GeminiEngine:
         contents: list[Any],
         config: types.GenerateContentConfig,
         usage: Optional[dict[str, Any]] = None,
+        meter: Optional[TokenUsageMeter] = None,
     ) -> Any:
         """`generate_content` with transient-only backoff on the primary model,
         then - if GEMINI_FALLBACK_MODEL is set - a short cycle on the fallback.
@@ -315,7 +318,9 @@ class GeminiEngine:
         the fallback, so falling back never costs a second upload. A
         fallback older than Gemini 3 gets them without media resolution or
         a thinking level (`_strip_for_older_model`). Every call that returns
-        logs one "Gemini usage" line (`_log_usage`), with `usage`'s labels.
+        logs one "Gemini usage" line (`_log_usage`), with `usage`'s labels,
+        and adds its token counts to `meter` (`_token_usage`), the run's
+        user-visible input/output totals.
         """
         primary = self._settings.gemini_model
 
@@ -331,6 +336,8 @@ class GeminiEngine:
                     model=model, contents=contents, config=config
                 )
                 _log_usage(response, usage, model=model, attempt=attempt, fallback=fallback)
+                if meter is not None:
+                    meter.add(_token_usage(response))
                 return response
 
             return once
@@ -509,6 +516,7 @@ class GeminiEngine:
                     estimate=sampling.estimate,
                     downgraded=sampling.downgraded,
                 ),
+                meter=context.usage if context is not None else None,
             )
             return self._parse(response)
         finally:
@@ -699,6 +707,7 @@ class GeminiEngine:
                     context,
                     media_seconds=getattr(captions, "duration_seconds", None),
                 ),
+                meter=context.usage if context is not None else None,
             )
         except Exception as exc:  # noqa: BLE001 - mapped, then re-raised as-is
             raise self._as_domain_error(exc) from exc
@@ -927,6 +936,27 @@ def _log_usage(
         )
     except Exception:  # noqa: BLE001 - logging must never fail a run
         logger.debug("Could not log Gemini usage")
+
+
+def _token_usage(response: Any) -> Optional[TokenUsage]:
+    """The user-visible counts of one returned call: input is
+    `prompt_token_count`, output is `candidates_token_count` +
+    `thoughts_token_count` (thinking is billed as output; either missing
+    counts as 0). None when there is no `usage_metadata` or no prompt
+    count, so the call adds nothing. Never raises."""
+    try:
+        metadata = getattr(response, "usage_metadata", None)
+        prompt = getattr(metadata, "prompt_token_count", None)
+        if metadata is None or not isinstance(prompt, int):
+            return None
+        output = 0
+        for name in ("candidates_token_count", "thoughts_token_count"):
+            value = getattr(metadata, name, None)
+            if isinstance(value, int):
+                output += value
+        return TokenUsage(input_tokens=prompt, output_tokens=output)
+    except Exception:  # noqa: BLE001 - usage must never fail a run
+        return None
 
 
 def _screen_text_from_segments(result: VideoAnalysis) -> VideoAnalysis:

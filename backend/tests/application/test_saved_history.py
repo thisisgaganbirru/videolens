@@ -28,6 +28,7 @@ from app.domain.entities import (
     SavedRunCursor,
     SlideKind,
     SlideVisual,
+    TokenUsage,
     VideoAnalysis,
 )
 from app.infrastructure.persistence.schema import saved_runs
@@ -616,6 +617,32 @@ class CursorTests(unittest.TestCase):
         self.assertEqual(decode_cursor(encode_cursor(cursor)), cursor)
         self.assertIsNone(decode_cursor(None))
         self.assertIsNone(encode_cursor(None))
+
+
+class UsageNotSavedTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_paid_runs_token_counts_never_reach_saved_runs(self) -> None:
+        # CLAUDE.md: saved_runs keeps the result text, a source descriptor
+        # and the poster only. The live run has its usage; the saved row not.
+        h = _History()
+        await h.subscribe()
+        run_id = "run-u"
+        await h.runs.create(run_id, "user:sub-1", source_kind="link", platform="direct", account_id=ACCOUNT)
+        await h.runs.set_result(
+            run_id, ANALYSIS, AnalysisCompleteness.FULL, usage=TokenUsage(input_tokens=987654, output_tokens=123)
+        )
+        self.assertIsNotNone(h.runs.runs[run_id].usage)
+
+        self.assertTrue(await h.history.save_completed(run_id, source_url=URL))
+
+        saved = await h.saved.get(ACCOUNT, run_id)
+        self.assertNotIn("usage", SavedRun.__dataclass_fields__)
+        self.assertNotIn("usage", saved_runs.c)
+        self.assertNotIn("usage", saved.result)
+        self.assertNotIn("usage", saved.source.to_dict())
+        stored = json.dumps(
+            {"result": saved.result, "source": saved.source.to_dict(), "thumbnail": saved.thumbnail}
+        )
+        self.assertNotIn("987654", stored)
 
 
 if __name__ == "__main__":

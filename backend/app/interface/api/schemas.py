@@ -3,7 +3,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
-from ...domain.entities import AnalysisCompleteness, RunStatus, SourceMetadata, VideoAnalysis
+from ...domain.entities import AnalysisCompleteness, RunStatus, SourceMetadata, TokenUsage, VideoAnalysis
 
 
 class RunCreateResponse(BaseModel):
@@ -50,6 +50,12 @@ class RunStatusResponse(BaseModel):
     # and a paid account's saved history never stores them. Not on the list
     # (`RunSummary`) either, for the same reason as `thumbnail`.
     slides: Optional[list[SlideThumbnailResponse]] = None
+    # The run's Gemini token counts, `{"input_tokens", "output_tokens"}`
+    # summed over its calls (output includes thinking); set once the run is
+    # complete, null before that and when Gemini reported none. Counts only,
+    # never a cost. Sent for every run; the client decides who sees it. Not
+    # on `RunSummary`, and never in saved history.
+    usage: Optional[TokenUsage] = None
 
 
 class RunSummary(BaseModel):

@@ -14,6 +14,8 @@ from app.domain.entities import (
     MediaSlide,
     ScreenTextSegment,
     SlideKind,
+    TokenUsage,
+    TokenUsageMeter,
     TranscriptSegment,
     VideoAnalysis,
 )
@@ -609,6 +611,17 @@ class BackgroundCleanupTests(unittest.IsolatedAsyncioTestCase):
         await engine.drain()
         self.assertEqual(len(own.files.deleted), 3)
         self.assertEqual(own.closed, ["async", "sync"])
+
+
+class SlideUsageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_carousel_request_adds_its_counts_to_the_meter(self) -> None:
+        usage = SimpleNamespace(prompt_token_count=900, candidates_token_count=300, thoughts_token_count=50)
+        engine, _ = _engine(_FakeClient([(_with_slides(1, 2, 3), usage)]))
+        context = AnalysisContext(run_id="run-c", usage=TokenUsageMeter())
+
+        await engine.analyze_slides_with_retry(_SLIDES, context=context)
+
+        self.assertEqual(context.usage.total, TokenUsage(input_tokens=900, output_tokens=350))
 
 
 if __name__ == "__main__":

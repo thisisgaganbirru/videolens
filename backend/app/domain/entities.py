@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from typing import Optional
@@ -86,6 +86,25 @@ class SlideVisual(BaseModel):
     thumbnail: Optional[str] = None
 
 
+class TokenUsage(BaseModel):
+    """A run's Gemini token counts, for the person who ran it (owner
+    decision 2026-11-27): the counts only, never a cost. `input_tokens` is
+    the sum of `prompt_token_count` and `output_tokens` the sum of
+    `candidates_token_count` + `thoughts_token_count` (thinking is billed as
+    output) over every `generate_content` call of the run that returned.
+    Like `AnalysisCompleteness`, a server-known fact, so deliberately not a
+    field on `VideoAnalysis` (Gemini's response schema)."""
+
+    input_tokens: int
+    output_tokens: int
+
+    def __add__(self, other: "TokenUsage") -> "TokenUsage":
+        return TokenUsage(
+            input_tokens=self.input_tokens + other.input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+        )
+
+
 class Run(BaseModel):
     run_id: str
     owner_id: str
@@ -143,6 +162,11 @@ class Run(BaseModel):
     # and None otherwise. Kept only for this record's TTL: never in a paid
     # account's saved history, never sent to Gemini, never shared.
     slides: Optional[list[SlideVisual]] = None
+    # The run's Gemini input and output token counts (`TokenUsage`), written
+    # with the result. None while it runs, when Gemini reported no counts,
+    # and for runs stored before it existed. Kept only for this record's
+    # TTL, like the rest of the result: never in saved history.
+    usage: Optional[TokenUsage] = None
 
 
 class CapabilityState(str, Enum):
@@ -339,6 +363,27 @@ class AnalysisContext:
     run_id: Optional[str] = None
     duration_seconds: Optional[float] = None
     tier: Optional[str] = None
+    # Where the engine adds each returned call's token counts; the run
+    # reads the total once the analysis is done. None = nothing collected.
+    usage: Optional["TokenUsageMeter"] = field(default=None, compare=False, repr=False)
+
+
+class TokenUsageMeter:
+    """Collects a run's `TokenUsage` across its Gemini calls. Mutable on
+    purpose (`AnalysisContext` is frozen and only carries it). A call
+    without counts adds nothing; with none at all, `total` stays None."""
+
+    def __init__(self) -> None:
+        self._total: Optional[TokenUsage] = None
+
+    def add(self, usage: Optional[TokenUsage]) -> None:
+        if usage is None:
+            return
+        self._total = usage if self._total is None else self._total + usage
+
+    @property
+    def total(self) -> Optional[TokenUsage]:
+        return self._total
 
 
 @dataclass
