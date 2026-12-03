@@ -3059,6 +3059,19 @@ h3 {
       background: var(--color-tint);
     }
   }
+  /* A row that only states something ("Tokens on your key", 2026-11-27):
+     the row's box and hairline, none of its pointer affordances. Counts use
+     tabular figures so the two numbers do not shimmer as they change. */
+  .acct-page .acct-row-static {
+    cursor: default;
+  }
+  .acct-page .acct-row-static:active,
+  .acct-page .acct-row-static:hover {
+    background: transparent;
+  }
+  .acct-page .acct-row-static .acct-row-description {
+    font-variant-numeric: tabular-nums;
+  }
   .acct-page .acct-group-note {
     margin-top: var(--space-2xs);
   }
@@ -5240,6 +5253,21 @@ h3 {
     margin: 0;
     font-size: 0.875rem;
     color: var(--color-ink-2);
+  }
+  /* Own-key token counts (2026-11-27, results-view.md). A second quiet meta
+     line under the card, one step quieter than `.result-saved` (muted, not
+     ink-2) and pulled up to it so the two read as one footnote rather than
+     two column items. Counts only; never a cost. */
+  .result-tokens {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .result-saved + .result-tokens {
+    margin-top: calc(var(--space-2xs) - var(--space-sm));
   }
   /* Failed: the strip follows the actions (UX fix spec 4.2). */
   .run-actions + .filmstrip,

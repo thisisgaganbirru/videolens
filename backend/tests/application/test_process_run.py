@@ -11,6 +11,7 @@ from app.domain.entities import (
     MediaVisuals,
     RunStatus,
     SourceMetadata,
+    TokenUsage,
     VideoAnalysis,
 )
 from app.domain.errors import (
@@ -748,6 +749,52 @@ class AccountFreeRunRefundTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(self.accounts.refunds), 1)
         self.assertEqual(self.accounts.used("acct-1"), 0)
+
+
+class RunUsageTests(unittest.IsolatedAsyncioTestCase):
+    """The run's token counts reach its record with the result: from the
+    media call, or from the captions on that path; null when none came."""
+
+    async def asyncSetUp(self) -> None:
+        self.runs = FakeRunRepository()
+        self.media = FakeMediaProcessor()
+        self.analysis = FakeAnalysisEngine(result=ANALYSIS)
+        self.use_case = ProcessRunUseCase(
+            runs=self.runs,
+            media=self.media,
+            storage=FakeObjectStore(),
+            analysis=self.analysis,
+            free_runs=FakeFreeRunAllowance(),
+        )
+        await self.runs.create("run-1", "client:owner")
+
+    async def test_a_media_run_stores_its_usage(self) -> None:
+        self.analysis.usage = TokenUsage(input_tokens=1200, output_tokens=340)
+
+        await self.use_case.execute("run-1", source_url="https://x.test/v.mp4")
+
+        run = self.runs.runs["run-1"]
+        self.assertEqual(run.status, RunStatus.COMPLETE)
+        self.assertEqual(run.usage, TokenUsage(input_tokens=1200, output_tokens=340))
+        self.assertIsNotNone(self.analysis.contexts_seen[0].usage)
+
+    async def test_a_caption_run_stores_its_usage(self) -> None:
+        self.media.download_error = MediaValidationError("HTTP Error 403: Forbidden")
+        self.media.captions = CAPTIONS
+        self.analysis.caption_usage = TokenUsage(input_tokens=80, output_tokens=40)
+
+        await self.use_case.execute("run-1", source_url="https://x.test/v")
+
+        run = self.runs.runs["run-1"]
+        self.assertEqual(run.completeness, AnalysisCompleteness.CAPTIONS_ONLY)
+        self.assertEqual(run.usage, TokenUsage(input_tokens=80, output_tokens=40))
+
+    async def test_no_counts_leave_usage_null_and_the_run_completes(self) -> None:
+        await self.use_case.execute("run-1", source_url="https://x.test/v.mp4")
+
+        run = self.runs.runs["run-1"]
+        self.assertEqual(run.status, RunStatus.COMPLETE)
+        self.assertIsNone(run.usage)
 
 
 if __name__ == "__main__":

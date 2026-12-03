@@ -5,7 +5,15 @@ from unittest.mock import AsyncMock, patch
 from starlette.testclient import TestClient
 
 from app.container import container
-from app.domain.entities import Run, RunStatus, SlideKind, SlideVisual, SourceMetadata, VideoAnalysis
+from app.domain.entities import (
+    Run,
+    RunStatus,
+    SlideKind,
+    SlideVisual,
+    SourceMetadata,
+    TokenUsage,
+    VideoAnalysis,
+)
 from app.interface.api.app import app
 
 HEADERS = {"X-Client-ID": "test-client-0123456789"}
@@ -177,6 +185,39 @@ class RunRouteTests(unittest.TestCase):
         self.assertNotIn("thumbnail", item)
         self.assertEqual((item["width"], item["height"]), (1920, 1080))
         self.assertEqual(item["orientation"], "landscape")
+
+
+class RunUsageRouteTests(unittest.TestCase):
+    """`usage` on the status response: input/output counts only, never a
+    cost; null when unknown; not on the history list."""
+
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+
+    def test_status_returns_the_token_counts(self) -> None:
+        run = LINK_RUN.model_copy(update={"usage": TokenUsage(input_tokens=1234, output_tokens=656)})
+        with patch.object(container.get_run_use_case, "execute", AsyncMock(return_value=run)):
+            body = self.client.get("/api/runs/link-1", headers=HEADERS).json()
+        with patch.object(container.list_runs_use_case, "execute", AsyncMock(return_value=[run])):
+            (item,) = self.client.get("/api/runs", headers=HEADERS).json()["runs"]
+
+        self.assertEqual(body["usage"], {"input_tokens": 1234, "output_tokens": 656})
+        self.assertNotIn("cost", str(body).lower())
+        self.assertNotIn("usage", item)
+
+    def test_usage_is_null_when_unknown_and_for_legacy_runs(self) -> None:
+        for run in (LINK_RUN, FILE_RUN, LEGACY_RUN):
+            with self.subTest(run=run.run_id), patch.object(
+                container.get_run_use_case, "execute", AsyncMock(return_value=run)
+            ):
+                body = self.client.get(f"/api/runs/{run.run_id}", headers=HEADERS).json()
+                self.assertIn("usage", body)
+                self.assertIsNone(body["usage"])
+
+    def test_the_response_schema_declares_usage(self) -> None:
+        schema = self.client.get("/openapi.json").json()["components"]["schemas"]
+        self.assertIn("usage", schema["RunStatusResponse"]["properties"])
+        self.assertEqual(set(schema["TokenUsage"]["properties"]), {"input_tokens", "output_tokens"})
 
 
 if __name__ == "__main__":

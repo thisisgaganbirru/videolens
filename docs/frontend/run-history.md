@@ -584,6 +584,28 @@ backend keeps only the poster there (`docs/backend/saved-history.md`). The
 comment on `HistoryRecord.slides` says so. A saved run opened on a device
 without its own copy therefore shows text only.
 
+## Own-key token counts (2026-11-27)
+
+Two new optional fields on `HistoryRecord`, with no `DB_VERSION` bump (the
+store is schemaless past its key and `created_at` index). `EMPTY` defaults
+both to null, so a record written before them loads unchanged and reads as
+"not known to be own-key, no counts".
+
+- **`byok: boolean | null`.** Filed by `recordSubmitted(..., byok)` from
+  `CreatedRun.byok`: whether the create request carried this browser's key.
+  The `unfiledCreates` retry spreads the same patch, so a late filing keeps
+  it. Reconcile (`patchFromRun`) never sets it, so an imported run is never
+  own-key.
+- **`usage: TokenUsage | null`.** `patchFromRun` adds it on the complete
+  branch when the server sent a valid one, and `signature()` counts it so a
+  first poll with usage is written. The guard lives in the store:
+  `IndexedDbHistoryStore.write` sets `usage` to null on every write whose
+  merged record is not `byok === true`. The server sends usage for every
+  run; only an own-key record keeps it.
+- **Who reads it.** The result view's token line when a run is reopened
+  (results-view.md) and Account's 7-day total (auth-sign-in.md). The poster
+  grid shows nothing about tokens.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported HistoryPanel to day-grouped rows with status dots; fixed duplicate React keys on non-adjacent "Undated" groups
@@ -612,3 +634,4 @@ without its own copy therefore shows text only.
 - 2026-11-27 · Claude (frontend agent) · `HistoryRecord.slides` (carousel slide pictures as Blobs, browser-only, no schema bump); reopened from History as data URLs
 - 2026-11-27 · Claude (frontend agent) · list titles: yt-dlp's "Video by <user>" reads "Photo by" / "Post by" from the record's slide facts (`sourceTitle`); records without them unchanged
 - 2026-11-27 · Claude (frontend agent) · poster drops the centre play disc for photo-only posts (`hasNothingToPlay`: all slide kinds image, or `slide_count` 1 when kinds are unknown); `HistoryEntry.slide_kinds` from the record
+- 2026-11-27 · frontend agent · `HistoryRecord.byok` (filed at submit from `CreatedRun.byok`) and `HistoryRecord.usage` (from the complete poll); store keeps usage only on `byok === true` records; no schema bump, old records read as not own-key

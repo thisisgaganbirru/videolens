@@ -29,9 +29,14 @@ import type { AuthFlowError } from "./errors";
  *  itself, so a second request in flight cannot change whose it is. */
 export type AsOwner<T> = T & { owner: string | null };
 
+/** A created run, plus whether that create request carried this browser's
+ *  own Gemini key (2026-11-27). Read from the request itself, like `owner`,
+ *  so a key saved or removed a moment later cannot change it. */
+export type CreatedRun = AsOwner<RunCreateResponse> & { byok: boolean };
+
 export interface RunsGateway {
   /** `signal` aborts the upload (cancel, or the screen going away). */
-  createRun(source: MediaSource, signal?: AbortSignal): Promise<AsOwner<RunCreateResponse>>;
+  createRun(source: MediaSource, signal?: AbortSignal): Promise<CreatedRun>;
   getRun(runId: string): Promise<RunStatusResponse>;
   listRuns(): Promise<AsOwner<RunListResponse>>;
 }

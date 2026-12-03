@@ -12,8 +12,10 @@ import type {
   RunStatusResponse,
   SavedRunSummary,
   SourceMetadata,
+  TokenUsage,
   VideoAnalysis,
 } from "@/domain/entities";
+import { readTokenUsage } from "@/domain/entities";
 import { classifyGatewayError } from "@/application/gatewayError";
 import {
   EXPIRED_MESSAGE,
@@ -235,6 +237,16 @@ export function useAnalysisRun() {
      never keeps slide pictures). Kept beside `result`, not inside it, so
      Copy, Share and the .md report cannot pick them up. */
   const [slides, setSlides] = useState<PostSlide[] | null>(null);
+  /* 2026-11-27: the finished run's Gemini token counts, only when the run
+     on screen was made with this browser's own key (owner decision: counts
+     for own-key runs only, never a cost). Set only alongside `result`, and
+     kept beside it like `slides`, so Copy, Share and the .md never carry it. */
+  const [usage, setUsage] = useState<TokenUsage | null>(null);
+  /* Whether the run on screen went out with this browser's own key: from the
+     create request (`CreatedRun.byok`) for a live run, from History's record
+     for a reopened one, false when unknown (a saved run, an id History has no
+     record of). A ref because `applyRun` reads it from the poll's closure. */
+  const byokRunRef = useRef(false);
   /* The last submitted source, kept so a failed run can be retried with one
      press instead of re-pasting or re-picking. State rather than a ref because
      the screen reads it (whether to offer "Try again") during render. Cleared
@@ -414,6 +426,7 @@ export function useAnalysisRun() {
       setResult(run.result);
       setCompleteness(run.completeness ?? "full");
       setSlides(readSlides(run.slides));
+      setUsage(byokRunRef.current ? readTokenUsage(run.usage) : null);
       settleFreeRuns(false);
       return true;
     }
@@ -641,6 +654,8 @@ export function useAnalysisRun() {
       setResult(null);
       setCompleteness("full");
       setSlides(null);
+      setUsage(null);
+      byokRunRef.current = false;
       setSourceMetadata(null);
       setDurationSeconds(null);
       setStage(null);
@@ -675,10 +690,11 @@ export function useAnalysisRun() {
         /* Filed even if the screen has moved on: the run exists server-side
            and belongs in History either way. Under the identity this create
            request went out as. */
-        recordSubmitted(run.run_id, run.status, source, run.owner);
+        recordSubmitted(run.run_id, run.status, source, run.owner, run.byok);
         noteRunAccepted();
         if (generationRef.current !== generation) return;
         accountScreenRef.current = isAccountOwned(run.owner);
+        byokRunRef.current = run.byok;
         setSourceName(describeSource(source));
         setRetrySource(source);
         liveUrlRef.current = source.url || null;
@@ -736,6 +752,8 @@ export function useAnalysisRun() {
     setResult(null);
     setCompleteness("full");
     setSlides(null);
+    setUsage(null);
+    byokRunRef.current = false;
     setSourceMetadata(null);
     setSourceName(null);
     setDurationSeconds(null);
@@ -809,6 +827,8 @@ export function useAnalysisRun() {
       setResult(null);
       setCompleteness("full");
       setSlides(null);
+      setUsage(null);
+      byokRunRef.current = false;
       setSourceMetadata(null);
       setSourceName(null);
       setDurationSeconds(null);
@@ -874,6 +894,9 @@ export function useAnalysisRun() {
         if (record) {
           known = true;
           knownUrl = record.source_url ?? record.source_metadata?.source_url ?? null;
+          /* Filed at submit; records older than the field, and imported
+             runs, have none and read as not own-key. */
+          byokRunRef.current = record.byok === true;
           if (record.source_kind) setSourceKind(record.source_kind === "link" ? "url" : "file");
           const recordKind = mediaKindOfPlatform(record.platform);
           if (recordKind) setMediaKind(recordKind);
@@ -901,6 +924,7 @@ export function useAnalysisRun() {
             setResult(record.result);
             setCompleteness(record.completeness ?? "full");
             setSlides(recordSlides);
+            setUsage(record.byok === true ? readTokenUsage(record.usage) : null);
           } else {
             setError(record.error || "The analysis failed.");
             if (record.error === EXPIRED_MESSAGE) {
@@ -1012,6 +1036,9 @@ export function useAnalysisRun() {
         setStage(null);
         setSourceKind(source?.source_kind === "link" ? "url" : "file");
         setMediaKind(mediaKindOfPlatform(source?.platform ?? null));
+        /* An account's saved runs never carry token counts. */
+        setUsage(null);
+        byokRunRef.current = false;
         setDurationSeconds(typeof source?.duration_seconds === "number" ? source.duration_seconds : null);
       };
       try {
@@ -1077,6 +1104,7 @@ export function useAnalysisRun() {
     result,
     completeness,
     slides,
+    usage,
     sourceMetadata,
     error,
     submitting,

@@ -10,6 +10,7 @@ from ...domain.entities import (
     Run,
     RunStatus,
     SourceMetadata,
+    TokenUsage,
     VideoAnalysis,
 )
 from ..config import Settings
@@ -162,6 +163,7 @@ class RunStore:
         stage: str | None = None,
         result: VideoAnalysis | None = None,
         completeness: AnalysisCompleteness | None = None,
+        usage: TokenUsage | None = None,
         source_metadata: SourceMetadata | None = None,
         duration_seconds: float | None = None,
         slide_count: int | None = None,
@@ -176,6 +178,8 @@ class RunStore:
             run.result = result
         if completeness is not None:
             run.completeness = completeness
+        if usage is not None:
+            run.usage = usage
         if source_metadata is not None:
             run.source_metadata = source_metadata
         if duration_seconds is not None:
@@ -235,9 +239,10 @@ class RunStore:
         run_id: str,
         result: VideoAnalysis,
         completeness: AnalysisCompleteness = AnalysisCompleteness.FULL,
+        usage: TokenUsage | None = None,
     ) -> bool:
         run = await self._update(
-            run_id, status=RunStatus.COMPLETE, result=result, completeness=completeness
+            run_id, status=RunStatus.COMPLETE, result=result, completeness=completeness, usage=usage
         )
         if run is None:
             return False

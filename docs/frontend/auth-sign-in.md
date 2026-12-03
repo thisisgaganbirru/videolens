@@ -831,6 +831,37 @@ use it. Copy, final wording:
   (`ownerPendingRef`/`deferredLeaveRef` in `useAnalysisRun`), and only an
   account's (or unknown-owner) run is cleared.
 
+## Tokens on your key (2026-11-27)
+
+A static row in the "On this device" group (`DeviceGroup`), right after
+"Your Gemini key", in all four places the group renders (signed out,
+unavailable, held, signed in): title "Tokens on your key", description
+"6,400 in · 4,100 out · last 7 days, this browser only". Counts only, never
+a cost (owner decision).
+
+- **Data.** `useOwnKeyTokens` (application/useOwnKeyTokens.ts) sums
+  `usage` over History records that are `byok === true`, visible to the
+  current viewer (`isVisibleOwner` / `historyViewer`, the same rule as
+  History), and created in the last `OWN_KEY_TOKEN_DAYS` (7). It re-reads on
+  every History change and when the viewer changes. Seven days rather than
+  "all time" because History keeps only 20 runs, so a lifetime total would
+  quietly drop runs; the copy says "this browser only" because the counts
+  live in IndexedDB and are not synced.
+- **When it shows.** Only while a key is saved here (`useSyncExternalStore`
+  over the key store, server snapshot false so the prerender draws nothing)
+  and only when at least one counted record exists. Otherwise no row.
+- **No late arrival.** The hook is called once in `HomeScreen`, which stays
+  mounted, and the totals are passed down as `ownKeyTokens`, so the row is
+  ready before the tab opens.
+- **Look.** `.acct-row.acct-row-static` keeps the row's box and hairline,
+  with no pointer, hover or active tint (it opens nothing), and tabular
+  figures in the description.
+
+Runs left for free and Plus accounts were already on this page, in the
+"Plan and usage" group (`PlanUsageGroup`: "N of L runs left today", reset
+time, "On your own Gemini key" when a key is stored; see free-runs.md and
+billing.md). Nothing was added there.
+
 ## Changelog
 
 - 2026-11-14 · Codex · emphasised runs left with reset below, shortened device descriptions, added static loading/failure feedback, separated ending actions, made Send code full width on phones, and adjusted section heading emphasis; browser verification unavailable this session
@@ -876,3 +907,4 @@ use it. Copy, final wording:
 - 2026-11-26 · Claude (android-fixes integration agent) · merged the apk-supabase-config, return-scheme and run 25 changes; "Android build configuration" no longer says both APKs share `ai.videolens.app://auth/callback` (each lane has its own scheme and Redirect URL)
 - 2026-11-26 · frontend agent · Android QA run 25 copy: the unavailable Account card is "Sign-in isn’t available right now" (was "…not available on this server", which blamed the server even for a build with no sign-in configured) and its body names the real label, "your own key under Gemini key" (was "under API key"); `REASON_MESSAGE.unavailable` and `GOOGLE_MESSAGE.unavailable` in `useAuthSession.ts` reworded the same way
 - 2026-11-26 · frontend agent · Android QA run 25b: `useAccountEntry` drops its private `readAuthCapability` promise for the shared capabilities read (`capabilitiesReport.ts`), which retries on `online` until a report arrives, so the Account entry (dock, nav, landing and Analyze "Sign in for 10 a day") returns after an offline launch without leaving the app
+- 2026-11-27 · frontend agent · "Tokens on your key" static row in On this device: last 7 days of own-key token counts from this browser's History (`useOwnKeyTokens`, read in HomeScreen, `ownKeyTokens` prop), only while a key is saved and a counted record exists; `.acct-row-static`
