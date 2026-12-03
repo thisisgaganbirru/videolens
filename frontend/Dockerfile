@@ -58,8 +58,11 @@ ENV HOSTNAME=0.0.0.0 \
 # CI rebuilds this whole `runner` stage on every build (`no-cache-filters` in
 # reusable-security-scan.yml and reusable-container-publish.yml) so a cached
 # layer cannot pin openssl below a newer Alpine security fix. Renaming the
-# stage means updating both workflows.
+# stage means updating both workflows. Each `>=` is a Grype-driven security
+# floor (docs/container-workflows.md); busybox, busybox-binsh and ssl_client
+# are split from one source package and move together.
 RUN apk add --no-cache --upgrade 'openssl>=3.5.7-r0' 'zlib>=1.3.2-r1' \
+        'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
     && rm -rf /usr/local/lib/node_modules/npm \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx
 
