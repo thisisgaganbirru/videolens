@@ -279,20 +279,54 @@ export interface NativeShell {
   exitApp(): void;
 }
 
-/** One finished analysis as a single Markdown document. */
+/** One slide thumbnail packaged alongside an exported Markdown report. */
+export type ExportImage = {
+  /** 1-based slide index in the post. */
+  slide: number;
+  /** Relative path inside a ZIP bundle, e.g. `slides/slide-01.jpg`. */
+  path: string;
+  /** Standalone filename for share-sheet attachments, e.g. `slide-01.jpg`. */
+  name: string;
+  /** MIME type, e.g. `image/jpeg`. */
+  mimeType: string;
+  /** Validated `data:image/...;base64,...` URI. */
+  dataUrl: string;
+};
+
+/** One finished analysis as a Markdown document, optionally with slide
+ *  images (owner decision 2026-12-05: report text + post link, plus images).
+ *  `images` and `bundleText` come as a pair or not at all. */
 export type MarkdownDocument = {
   /** File name without the extension. */
   filename: string;
   title: string;
+  /** The report, never linking a slide picture: what Share sends and what
+   *  every `.md` / text-only path (including fallbacks) writes, so it never
+   *  points at a `slides/*.jpg` that is not beside it. */
   text: string;
-};
+} & (
+  | { images?: undefined; bundleText?: undefined }
+  | {
+      /** Carousel slide pictures, already validated (`slideExportImages`):
+       *  bundled in the `.zip` on save, attached as files on share. */
+      images: ExportImage[];
+      /** The same report with `![Slide N](slides/slide-NN.jpg)` links. Only
+       *  ever written as the `.md` inside the `.zip`, next to those files. */
+      bundleText: string;
+    }
+);
 
 /**
  * Getting a result out of the app (refinement 1, #12/#13). Share and save both
- * hand over the whole report, never one tab. On the Android shell "save"
- * writes a real `<filename>.md` to the app cache and opens the system share
- * sheet with that file (refinement 2, #1): a blob download goes nowhere in a
- * Capacitor WebView. In a browser it is a plain download.
+ * hand over the whole report, never one tab. When `images` are present, save
+ * packages `bundleText` as `<filename>.md` + `slides/*.jpg` into a
+ * `<filename>.zip`, and share attaches the slide images alongside `text`
+ * (falling back to text-only where file sharing is unsupported). Every path
+ * that is not the `.zip` (share, a plain `.md`, any fallback) uses `text`,
+ * which has no picture links. On the Android shell "save"
+ * writes the real file to the app cache and opens the system share sheet with
+ * that file (refinement 2, #1): a blob download goes nowhere in a Capacitor
+ * WebView. In a browser it is a plain download.
  */
 export interface DocumentExporter {
   /** A share sheet exists here (Capacitor, or the Web Share API). */

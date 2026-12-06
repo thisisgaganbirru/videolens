@@ -188,9 +188,9 @@ export function patchFromRun(run: RunStatusResponse): HistoryPatch {
   if (thumbnail) patch.thumbnail = thumbnail;
   /* A carousel's slide pictures (2026-11-27), stored as Blobs like the
      poster so `list()`'s getAll does not copy them into memory as strings.
-     They live in this browser only. The frontend never uploads a History
-     record (see HistoryRecord.slides); Copy, Share and the .md report read
-     `result`, which does not hold them. */
+     Never uploaded to the server: the frontend never uploads a History
+     record (see HistoryRecord.slides). Copy reads `result`, which does not
+     hold them; the user's own Share and Download attach them (2026-12-05). */
   const slides = readSlides(run.slides);
   if (slides) patch.slides = slides.map((s) => ({ ...s, thumbnail: dataUrlToBlob(s.thumbnail) }));
   if (run.status === "complete" && run.result) {
