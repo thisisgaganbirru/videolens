@@ -1148,6 +1148,43 @@ No runs submitted; no sign-in, key, account or checkout actions.
 - **6. Prod build543.** Still installed and unaffected. Sign-in is off there until promotion, as expected; not retested.
 - **Note.** Abandoned Google attempts leave `sb-…-flow-<id>-code-verifier` keys in Local Storage. The owner's two from their sign-in were gone after it. Informational only.
 
+### 2026-11-26 · android-66 (device QA) · run 26 (2.3.1 production APK: update from 2.3.0, sign-in entry, signed-out regression)
+
+**Setup**
+- **Build.** GitHub release `v2.3.1-build565`, asset `videolens-ai-v2.3.1-code565-8453b00-debug.apk` (`ai.videolens.app`, 2.3.1, code 565, debug-signed like 543).
+- **Device.** Same emulator as run 25 (API 36, WebView 133.0.6943.137, 412 css px). Dev code559 stayed installed beside it, untouched.
+- **Evidence.** `%TEMP%\qa26\` (01–11). The unpacked bundle is in `apk565-x\`.
+- **Limits kept.** No runs, keys or credentials. The owner was not involved.
+
+**Results**
+- **1. Update from 2.3.0. PASS.**
+  - **Prompt.** Prod build543 launched to the "Update available. / Version 2.3.1 is ready to install." prompt, with Get the update (linking to the `v2.3.1-build565` release) and Later.
+    - `/api/releases` latest is 565 and `App.getInfo()` reports build 543.
+    - Later stored `videolens-update-dismissed`.
+  - **Upgrade.** `adb install -r` of code565 over 543 succeeded with no uninstall (same debug key). `firstInstallTime` is unchanged, and the app reports 2.3.1 / 565 with no update prompt.
+  - **Data survives.** Before the upgrade I set the theme to Dark and saved a dummy marker string as the Gemini key (not a real key). Every Local Storage value had the same hash before and after:
+    - client id, device token, welcome flag, theme, update dismissal and the key.
+    - IndexedDB `videolens@1` survived with `runs` = 0 before and after.
+    - The theme stayed Dark and `data-byok` was set.
+    - History had no runs to carry: prod sign-in was off and no prod run was submitted, so carrying History records is not shown.
+  - **Clean-up.** The marker key and the theme were cleared afterwards.
+    - Tooling note: a `localStorage` write made over CDP and then immediately force-stopped is not written to disk. My first removal came back, and its saved key correctly hid the runs strip. Wait a few seconds or reload instead of force-stopping.
+- **2. Sign-in surface. PASS.**
+  - The bundle has the prod Supabase host `lslepkhscayqxmsnckns.supabase.co` in 8 files, including the CSP in `app.html`. It has no dev ref, and has the prod backend.
+  - The Account tab appears about 3 s after a cold launch, once `/api/capabilities` answers (`auth=ok`, `database=ok`, `billing=disabled`).
+  - The signed-out card reads "Get 10 free runs a day", "Sign in or create an account. No password needed.", with Continue with Google, OR, the email field, Continue with email, the Terms/Privacy note and Continue without an account. No overflow, in dark.
+  - `pm query-activities`: `ai.videolens.app://auth/callback` resolves to `ai.videolens.app` only, and `ai.videolens.app.dev://auth/callback` to the .dev app only.
+- **3. Google sign-in.**
+  - **Round trip. BLOCKED (needs owner credentials).** The Custom Tab opened `accounts.google.com/v3/signin/identifier`, "Sign in to continue to lslepkhscayqxmsnckns.supabase.co", with `redirect_uri=https://lslepkhscayqxmsnckns.supabase.co/auth/v1/callback`. So the prod Supabase project is wired to Google. There was no account chooser, so I stopped there.
+  - **Custom Tab closed with X. PASS.** The app is back on Account with both buttons enabled and no error.
+- **4. Signed-out regression on 565. PASS.**
+  - **Analyze.** h1 "New analysis". The strip reads "3 of 3 runs left today. Resets at 7:00 PM. Sign in for 10 a day.", with the "Sign in for videos up to 10 minutes." line. The consent box starts unticked, no overflow.
+  - **History.** "Your last 20 runs, saved in this browser. Not synced." and "No runs yet."
+  - **More.** Gemini key, Releases, Theme, Privacy, Terms.
+  - **Releases.** "You are on version 2.3.1.", with 2.3.1 Latest (build 565) and then 2.3.0. Opened from History, Back returns to History.
+  - **Offline → online.** An offline load shows the offline note, with no Account tab and no strip. When the network returned, `/api/capabilities` and `/api/free-runs` were both read again within about 1 s while the app stayed in front. The Account tab and the strip (with the sign-in hint) came back. **The run 25b MINOR is fixed in 2.3.1.**
+- **Note.** An abandoned Google attempt leaves `videolens-google-signin-pending` and `sb-…-code-verifier` keys in Local Storage. The Account card stays usable. Informational only, as in run 25b.
+
 ## Changelog
 
 - 2026-11-02 · android-66 (device QA) · added section 19 (update banner, UPD-01..07) and run 9 (UPD partial on the mock: UPD-01/03 PASS, UPD-04 partial, rest PAUSED) and run 10 (real runs: terms persistence, RUN-01 retry with a YouTube link, RUN-02/02b/03/04/05/07/08, ORI-02, HIS-01, FREE-01..05, RUN-06b/06c/06d/06e, LCH-06b/06c, FREE-02b PASS; FREE-02c not exercised (YouTube 403 mid-download); stale free-runs count after a refund logged as known (R9); stage timings incl. Normalizing ~60 s for a 170 s file); added FREE-02b/02c rows to section 6
@@ -1179,3 +1216,4 @@ No runs submitted; no sign-in, key, account or checkout actions.
 - 2026-11-14 · android-66 (device QA) · run 24: dev at e1149f7 (PRs #127/#128), signed out, no runs submitted: "New analysis" Analyze with the strip above the title and retention line PASS (CLS ≤0.0022, dock only); simulated spent second visit reserved (CLS ≤0.0022) with the "Sign in for 10 runs a day" / "Use your own Gemini key" offer; stale-stamp edge shifts 0.095/0.102; menu/More order, 4-item dock, consent v4, keyboard, short heights, dark, font scale 1.3/2.0 PASS; MINOR app-only: deep-loaded ?view=history/account keeps the "Analyze a video" title; run states, Back to History, signed-in Account and paid History NOT TESTED
 - 2026-11-26 · android-66 (device QA) · run 25: 2.3.0 prod APK v2.3.0-build543 (code543) on a clean API 36 profile plus dev artifact code549: BLOCKER (HIGH) both CI APKs ship without NEXT_PUBLIC_SUPABASE_* (reusable-android-checks.yml passes only the API URL), so no Account tab and "Sign-in is not available on this server" although auth=ok; Google/email sign-in and the signed-in pass NOT TESTED; MEDIUM prod and .dev share the ai.videolens.app://auth/callback filter; signed-out sweep PASS (Welcome, Analyze, History, More, theme, update check finds 543 as current, offline, 412/360, CLS 0, deep-link titles now fixed) with MINOR strip not re-read after reconnect and LOW Releases Back goes to Analyze
 - 2026-11-26 · android-66 (device QA) · run 25b: PR #160 dev artifact code559 (3f8b52f): Supabase compiled in, per-build return scheme resolves to one app each, Account tab back; owner's own sign-in landed signed in (complimentary Plus 30/day); API key create+revoke, failure screen (YouTube blocked server-side, run not counted), one real file run to result and History, sign-out hides runs (IndexedDB keeps 2) PASS; email code request side PASS, verify NOT TESTED; Google re-sign-in and restore BLOCKED (owner credentials), signed-in cold start NOT TESTED; run 25 fixes PASS (strip refetch, Releases/Gemini key Back, copy); NEW MINOR capabilities not re-read on reconnect so the Account tab stays hidden until resume
+- 2026-11-26 · android-66 (device QA) · run 26: 2.3.1 prod APK v2.3.1-build565: build543 offers 2.3.1 (update prompt PASS), install -r over 543 keeps Local Storage and IndexedDB (PASS; no History runs existed to carry); prod Supabase lslepkhscayqxmsnckns compiled in, Account tab and signed-out card, return scheme resolves to prod only PASS; Google opens prod Supabase's Google sign-in but with no account chooser, so the round trip is BLOCKED (owner credentials); signed-out regression PASS (Analyze, History, More, Releases Back, offline to online restores the Account tab and strip within about 1 s, so the run 25b MINOR is fixed)
