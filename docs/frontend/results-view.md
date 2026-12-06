@@ -537,10 +537,50 @@ render exactly as before (verified: a legacy record opens to the old
   to `data:` URLs by `slidesOfRecord`; an account's saved run opened without
   this browser's copy: none, the server keeps no slide pictures). HomeScreen
   passes it to `ResultsView` as the `slides` prop.
-- **Never exported.** `slides` is not part of `VideoAnalysis`. Copy
-  (`result[active]`), Share and Download (`buildMarkdownReport(result, …)`)
-  read `result` only, so no image can reach the clipboard, the share sheet
-  or the .md. They stay text plus the original-post link.
+- **Export (owner decision 2026-12-05: text + post link, plus images).**
+  This reverses the 2026-11-27 rule ("text + post link, not images"). Share
+  and Download carry the report text, including its "Original post" link,
+  plus the slide pictures. `slides` stays off `VideoAnalysis` so Copy
+  (`result[active]`) and paid `saved_runs` remain text-only, and nothing is
+  uploaded to the server. Share and Download opt in via
+  `slideExportImages(slides)` (`domain/slides.ts`, `ExportImage[]` on
+  `MarkdownDocument`), memoized once per `slides` in `ResultsView`.
+  - **One validated set.** `slideExportImages` keeps a slide only when its
+    thumbnail's type is in `MIME_TO_EXT` (`image/jpeg`, `image/jpg`,
+    `image/png`, `image/webp`; anything else is skipped, never renamed
+    `.jpg`) and its payload is canonical base64 (which `atob` always decodes
+    to at least one byte). That one array sets the Download label, the `.md`
+    image links and the files the exporter bundles or attaches, so a slide
+    that fails validation gets no link and no file, and when none pass the
+    button reads `Download .md` and a plain `.md` downloads (its On-screen
+    section in the flat timeline form). The exporter's own decode
+    (`decodeImages`) is a guard only and never drops a validated image.
+  - **Two texts.** `markdownDocument` builds the report once per export
+    as `text`, which never links a picture, and, only when there are
+    images, `bundleText`, the same report with the `![Slide N]` links.
+    `MarkdownDocument` types them as a pair (`images` and `bundleText` both
+    or neither). The exporter writes `bundleText` only as the `.md` inside
+    the `.zip`; Share and every `.md` / text fallback (for example Android
+    when the `.zip` write fails) use `text`, so no file ever links a
+    `slides/*.jpg` that is not beside it.
+  - **Download:** when a carousel has at least one valid slide picture, the button
+    reads `Download .zip` and `CapacitorDocumentExporter.save` builds an
+    uncompressed PKZIP archive (`infrastructure/zip.ts`, zero dependencies)
+    containing `<slug>.md` plus `slides/slide-NN.jpg`. Inside that `.md`,
+    `onScreenMarkdown` groups segments by slide (mirroring `SlideOnScreenView`)
+    and links each picture with `![Slide N](slides/slide-NN.jpg)`. On Android
+    the `.zip` is written to `Cache/exports/<slug>.zip` and opened in the share
+    sheet ("Save notes"), falling back to the link-free `.md` / text if
+    writing fails. Runs without slide thumbnails (single videos, audio,
+    saved runs without local slides) stay `Download .md`.
+  - **Share:** the shared text is the same report, so the "Original post"
+    link is in it whenever the source URL is http(s) (`buildMarkdownReport`,
+    whichever text is used). It sends `text`, so no dead relative
+    `slides/*.jpg` paths, and attaches the slide pictures as files:
+    `navigator.share({ title, text, files })` gated by `navigator.canShare` on
+    web (text-only fallback), and `Cache/exports/<slug>-slides/slide-NN.jpg`
+    with `Share.share({ title, text, files })` on Android (text-only fallback
+    if writing fails).
 - **On-screen tab** (`SlideOnScreenView`, used when `slides` is non-empty):
   one row per slide, never one per segment. The row is the picture plus
   "Slide 3" (accent) and every segment found on that slide; a video slide's
@@ -666,3 +706,6 @@ nothing.
 - 2026-11-27 · Claude (frontend agent) · slide pictures in the On-screen tab for multi-slide posts (`slides` prop, `SlideOnScreenView`, `.slide-*`); one row per slide, placeholder for a null picture, Video badge; never in Copy, Share or the .md
 - 2026-11-27 · Claude (frontend agent) · one-photo wording: On-screen intro "Text found in the post." for a single slide; yt-dlp's "Video by <user>" source title reads "Photo by" (one image slide) or "Post by" (multi-slide) in the source card, the .md report and History (`sourceTitle`, domain/slides.ts); older entries unchanged
 - 2026-11-27 · frontend agent · own-key token counts: `RunStatusResponse.usage`, `.result-tokens` line under the result card ("Tokens on your key · N in · N out", locale numbers, never a cost) for own-key runs only, live and reopened from History; not in Copy, Share or the .md
+- 2026-12-05 · Antigravity · carousel slide images in Share and Download: `ExportImage` on `MarkdownDocument` (`domain/ports.ts`), `slideExportImages` (`domain/slides.ts`), zero-dep PKZIP STORE writer (`infrastructure/zip.ts`); Download switches to `Download .zip` (`<slug>.md` with relative `slides/slide-NN.jpg` links + JPEGs) and Share attaches the slide JPEGs alongside clean report text on web and Android with text-only fallback; Copy and `saved_runs` remain text-only
+- 2026-12-05 · frontend agent · review fixes on the slide-image export: `slideExportImages` is the one validated set (type allowlist from `MIME_TO_EXT`, canonical base64 payload), memoized in `ResultsView` and passed to `markdownDocument`, so the Download label, the `.md` links and the `.zip`/share files always agree; Export bullet records the owner decision 2026-12-05 (text + post link, plus images, reversing 2026-11-27); stale "never shared" notes updated in run-processing.md, run-history.md, saved-history.md, `file_paths.xml` and two hook comments
+- 2026-12-05 · frontend agent · `MarkdownDocument.text` is always link-free and a zip-only `bundleText` (paired with `images` in the type) carries the `![Slide N]` links; `linkSlides` removed. Fixes the Android `.zip` write-failure fallback writing an `.md` with links to missing pictures

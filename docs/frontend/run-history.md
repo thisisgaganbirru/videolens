@@ -578,11 +578,15 @@ past its key and `created_at` index; records written earlier simply have no
 URLs (`slidesOfRecord`, FileReader) before any check, so nothing is set
 across a later await and there are no object URLs to revoke.
 
-**Never sent anywhere.** The frontend uploads no History record: the
-account's saved runs are written by the server from the run itself, and the
-backend keeps only the poster there (`docs/backend/saved-history.md`). The
-comment on `HistoryRecord.slides` says so. A saved run opened on a device
-without its own copy therefore shows text only.
+**Never uploaded to the server.** The frontend uploads no History record:
+the account's saved runs are written by the server from the run itself, and
+the backend keeps only the poster there (`docs/backend/saved-history.md`).
+The comment on `HistoryRecord.slides` says so. A saved run opened on a
+device without its own copy therefore shows text only. Since 2026-12-05
+(owner decision) a reopened run's pictures do leave the app when the user
+asks: Share attaches them beside the report text and post link, and
+Download bundles them in a `.zip` (`results-view.md`, "Slide pictures").
+Copy stays text-only.
 
 ## Own-key token counts (2026-11-27)
 
@@ -635,3 +639,4 @@ both to null, so a record written before them loads unchanged and reads as
 - 2026-11-27 · Claude (frontend agent) · list titles: yt-dlp's "Video by <user>" reads "Photo by" / "Post by" from the record's slide facts (`sourceTitle`); records without them unchanged
 - 2026-11-27 · Claude (frontend agent) · poster drops the centre play disc for photo-only posts (`hasNothingToPlay`: all slide kinds image, or `slide_count` 1 when kinds are unknown); `HistoryEntry.slide_kinds` from the record
 - 2026-11-27 · frontend agent · `HistoryRecord.byok` (filed at submit from `CreatedRun.byok`) and `HistoryRecord.usage` (from the complete poll); store keeps usage only on `byok === true` records; no schema bump, old records read as not own-key
+- 2026-12-05 · frontend agent · slide pictures: "Never sent anywhere" reworded to "Never uploaded to the server"; a reopened run's pictures go out only in the user's own Share and Download (owner decision 2026-12-05). Doc only

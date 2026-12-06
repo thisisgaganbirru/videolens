@@ -235,7 +235,9 @@ export function useAnalysisRun() {
      `result`; null for anything that is not a multi-slide post, and for an
      account's saved run opened without this browser's copy (the server
      never keeps slide pictures). Kept beside `result`, not inside it, so
-     Copy, Share and the .md report cannot pick them up. */
+     Copy stays text-only; Share and Download take them only by explicit
+     opt-in in ResultsView (owner decision 2026-12-05: report text + post
+     link, plus the slide images). */
   const [slides, setSlides] = useState<PostSlide[] | null>(null);
   /* 2026-11-27: the finished run's Gemini token counts, only when the run
      on screen was made with this browser's own key (owner decision: counts

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResultExport } from "@/application/useResultExport";
-import type { MarkdownDocument } from "@/domain/ports";
+import type { ExportImage, MarkdownDocument } from "@/domain/ports";
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,7 +10,7 @@ import { safeHttpUrl } from "./safeUrl";
 import { splitTakeaway } from "./takeaway";
 import { formatDuration } from "./history";
 import { platformKey, platformName } from "@/domain/platforms";
-import { sourceTitle } from "@/domain/slides";
+import { slideExportImages, sourceTitle } from "@/domain/slides";
 import type {
   AnalysisCompleteness,
   PostSlide,
@@ -214,8 +214,9 @@ function OnScreenView({
    or naming no slide, keeps today's row (label | text, no picture) in its
    place by slide number, unnamed ones last.
 
-   The pictures are on screen only. Copy, Share and Download read `result`,
-   and `slides` is a separate prop, so none of them can include an image. */
+   Copy stays text-only (reading `result[active]`); Share attaches the slide
+   images alongside the report text, and Download bundles them in a `.zip`
+   with relative image links in the Markdown report. */
 type SlideItem =
   | { kind: "slide"; number: number; slide: PostSlide; segments: ScreenTextSegment[] }
   | { kind: "segment"; number: number; segment: ScreenTextSegment };
@@ -485,11 +486,59 @@ function timelineMarkdown(segments: TimelineSegment[], fallback: string, emptyMe
     .join("\n\n");
 }
 
+function onScreenMarkdown(
+  segments: ScreenTextSegment[],
+  fallback: string,
+  emptyMessage: string,
+  slides?: PostSlide[] | null,
+  images?: ExportImage[],
+) {
+  if (!slides || slides.length === 0 || !images || images.length === 0) {
+    return timelineMarkdown(segments, fallback, emptyMessage);
+  }
+
+  const imageBySlide = new Map(images.map((image) => [image.slide, image]));
+  const items = slideItems(segments, slides);
+  return items
+    .map((item) => {
+      if (item.kind === "segment") {
+        const range = `${formatTimestamp(item.segment.start_seconds)}–${formatTimestamp(item.segment.end_seconds)}`;
+        const place = onSlide(item.segment)
+          ? `Slide ${item.segment.slide}${slideIsTimed(item.segment) ? ` · ${range}` : ""}`
+          : range;
+        return `### ${place}\n\n${item.segment.text.trim()}`;
+      }
+
+      const parts = [`### Slide ${item.slide.slide}`];
+      const image = imageBySlide.get(item.slide.slide);
+      if (image) {
+        parts.push(`![Slide ${item.slide.slide}](${image.path})`);
+      }
+      if (item.segments.length === 0) {
+        parts.push("_No on-screen text detected._");
+      } else {
+        for (const segment of item.segments) {
+          const text = segment.text.trim();
+          if (!text) continue;
+          if (slideIsTimed(segment)) {
+            const range = `${formatTimestamp(segment.start_seconds)}–${formatTimestamp(segment.end_seconds)}`;
+            parts.push(`**${range}**\n\n${text}`);
+          } else {
+            parts.push(text);
+          }
+        }
+      }
+      return parts.join("\n\n");
+    })
+    .join("\n\n");
+}
+
 function buildMarkdownReport(
   result: VideoAnalysis,
   sourceMetadata?: SourceMetadata | null,
   completeness: AnalysisCompleteness = "full",
   slides?: PostSlide[] | null,
+  slideImages?: ExportImage[],
 ) {
   const captionsOnly = completeness === "captions_only";
   const sections = [`# ${singleLine(result.title)}`];
@@ -505,8 +554,7 @@ function buildMarkdownReport(
   if (sourceMetadata) {
     const sourceDetails = [
       `- **Platform:** ${singleLine(platformName(sourceMetadata.platform))}`,
-      /* `slides` only names the post here ("Photo by" for one photo); no
-         picture is ever written into the report. */
+      /* `slides` names the post here ("Photo by" for one photo / "Post by" for a carousel). */
       sourceMetadata.title && `- **Source title:** ${singleLine(sourceTitle(sourceMetadata.title, { slides }))}`,
       sourceMetadata.uploader &&
         `- **Creator:** ${
@@ -536,10 +584,12 @@ function buildMarkdownReport(
       result.transcript,
       "No transcript was detected.",
     )}`,
-    `## On-screen Text\n\n${timelineMarkdown(
+    `## On-screen Text\n\n${onScreenMarkdown(
       result.screen_text_segments ?? [],
       result.screen_text,
       captionsOnly ? CAPTIONS_ONLY_NO_SCREEN_TEXT : FULL_NO_SCREEN_TEXT,
+      slides,
+      slideImages,
     )}`,
   );
 
@@ -547,21 +597,36 @@ function buildMarkdownReport(
 }
 
 /* The whole report as one document. Download and Share both send this
-   (refinement 1, #13: Share used to send only the tab on screen). */
+   (refinement 1, #13: Share used to send only the tab on screen). Both carry
+   the report text, including the "Original post" link, plus the slide images
+   (owner decision 2026-12-05). `images` is the one validated set from
+   `slideExportImages`: the same array decides the Download label, the `.md`
+   image links and what the exporter bundles or attaches, so they cannot
+   disagree. Two texts, built once per export: `text` never links a picture
+   (Share and every `.md` / text fallback send it, so none points at a
+   missing `slides/*.jpg`), and `bundleText`, only when there are images,
+   links each one for the `.md` inside the `.zip`. */
 function markdownDocument(
   result: VideoAnalysis,
-  sourceMetadata?: SourceMetadata | null,
-  completeness: AnalysisCompleteness = "full",
-  slides?: PostSlide[] | null,
+  sourceMetadata: SourceMetadata | null | undefined,
+  completeness: AnalysisCompleteness,
+  slides: PostSlide[] | null | undefined,
+  images: ExportImage[],
 ): MarkdownDocument {
   const filename = `${result.title || "videolens-notes"}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-  return {
+  const base = {
     filename: filename || "videolens-notes",
     title: result.title || "VideoLens notes",
     text: buildMarkdownReport(result, sourceMetadata, completeness, slides),
+  };
+  if (images.length === 0) return base;
+  return {
+    ...base,
+    images,
+    bundleText: buildMarkdownReport(result, sourceMetadata, completeness, slides, images),
   };
 }
 
@@ -781,8 +846,9 @@ export default function ResultsView({
   result: VideoAnalysis;
   sourceMetadata?: SourceMetadata | null;
   completeness?: AnalysisCompleteness;
-  /** A carousel's slide pictures, for the On-screen tab only. Deliberately
-   *  not part of `result`: nothing exported (Copy, Share, .md) reads it. */
+  /** A carousel's slide pictures: shown in the On-screen tab, attached on
+   *  Share, and bundled in the `.zip` on Download. Kept off `result` so Copy
+   *  and saved-run sync stay text-only. */
   slides?: PostSlide[] | null;
 }) {
   const captionsOnly = completeness === "captions_only";
@@ -870,7 +936,13 @@ export default function ResultsView({
     window.setTimeout(() => setCopied(false), 2000);
   };
 
-  const shareContent = () => share(markdownDocument(result, sourceMetadata, completeness, slides));
+  /* One validated set per `slides` (2026-12-05): the label below, the `.md`
+     links and the exporter's files all read this array. */
+  const exportImages = useMemo(() => slideExportImages(slides), [slides]);
+  const hasSlideImages = exportImages.length > 0;
+  const exportDocument = () => markdownDocument(result, sourceMetadata, completeness, slides, exportImages);
+  const shareContent = () => share(exportDocument());
+  const saveContent = () => save(exportDocument());
 
   return (
     <>
@@ -921,10 +993,10 @@ export default function ResultsView({
           )}
           <button
             type="button"
-            onClick={() => void save(markdownDocument(result, sourceMetadata, completeness, slides))}
+            onClick={() => void saveContent()}
             className="btn btn-primary btn-pill result-download"
           >
-            Download .md
+            {hasSlideImages ? "Download .zip" : "Download .md"}
           </button>
         </div>
       </div>
