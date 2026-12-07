@@ -110,7 +110,7 @@ jobs:
         # Only a tolerated build failure (build_failure_is_warning) gets here
         # without an image; every other failure has already ended the job.
         if: ${{ steps.build.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         # The gate itself never changes between modes: fail-build, only-fixed
         # and severity-cutoff stay as they are. Advisory mode only stops a
         # failed scan from failing the job.
