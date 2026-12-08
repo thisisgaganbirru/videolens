@@ -27,6 +27,7 @@ from .application.saved_history import SavedHistory, SavedHistoryQueries
 from .application.revoke_api_key import RevokeApiKeyUseCase
 from .application.start_checkout import StartCheckoutUseCase
 from .infrastructure.ai.gemini_engine import GeminiEngine
+from .infrastructure.ai.resource_linker import ResourceLinker
 from .infrastructure.auth.jwt_verifier import JwtVerifier
 from .infrastructure.billing.stripe_gateway import StripeBillingGateway
 from .infrastructure.byok.key_vault import ByokKeyStore
@@ -79,6 +80,7 @@ class Container:
         self.run_repository = RunStore(settings)
         self.media = MediaService(settings)
         self.analysis_engine = GeminiEngine(settings)
+        self.resource_linker = ResourceLinker(settings, self.analysis_engine)
         self.object_store = S3ObjectStore(settings)
         self.spend_cap = DailyBudget(settings)
         self.free_runs = FreeRunAllowanceStore(settings)
@@ -237,6 +239,7 @@ class Container:
             media=self.media,
             storage=self.object_store,
             analysis=self.analysis_engine,
+            links=self.resource_linker,
             free_runs=self.free_runs,
             account_free_runs=self.account_free_runs,
             entitlements=self.entitlements,

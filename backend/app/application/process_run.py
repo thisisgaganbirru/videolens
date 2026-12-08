@@ -10,6 +10,7 @@ from ..domain.entities import (
     Run,
     RunStatus,
     TokenUsageMeter,
+    VideoAnalysis,
 )
 from ..domain.entitlements import MediaLimits, MediaTier
 from ..domain.errors import (  # the two messages are re-exported for callers and tests
@@ -29,9 +30,11 @@ from ..domain.ports import (
     LongRunGuard,
     MediaProcessor,
     ObjectStore,
+    ResourceLinker,
     RunRepository,
     SpendCap,
 )
+from ..domain.resource_links import apply_resource_links
 from .billing import ExtraRunBilling
 from .entitlements import EntitlementResolver
 from .free_run_holds import settle_free_run_holds, settle_spend_hold
@@ -108,6 +111,7 @@ class ProcessRunUseCase:
         storage: ObjectStore,
         analysis: AnalysisEngine,
         free_runs: FreeRunAllowance,
+        links: ResourceLinker | None = None,
         account_free_runs: AccountFreeRunAllowance | None = None,
         entitlements: EntitlementResolver | None = None,
         long_runs: LongRunGuard | None = None,
@@ -119,6 +123,9 @@ class ProcessRunUseCase:
         self._media = media
         self._storage = storage
         self._analysis = analysis
+        # None (tests, older wiring) = no links; the notes' markers are
+        # still removed (`_with_links`).
+        self._links = links
         self._free_runs = free_runs
         self._account_free_runs = account_free_runs
         # Both None (tests, older wiring) = no long-run guard in the worker.
@@ -177,6 +184,25 @@ class ProcessRunUseCase:
         else:
             await self._extra_runs.void(run_id)
 
+    async def _with_links(
+        self, result: VideoAnalysis, api_key: str | None, context: AnalysisContext | None
+    ) -> VideoAnalysis:
+        """Write a link for each listed resource into the notes, in place of
+        the model's `[[link:N]]` markers. Like a thumbnail, this never fails
+        a healthy run: on any error the markers are only removed."""
+        links = {}
+        if self._links is not None and result.resources:
+            try:
+                links = await self._links.links_for(list(result.resources), api_key=api_key, context=context)
+            except Exception:  # noqa: BLE001 - links are a bonus
+                logger.exception("Resource links failed for a run; notes kept without them")
+                links = {}
+        try:
+            return apply_resource_links(result, links)
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not write resource links into the notes")
+            return result
+
     async def _analyze_captions(
         self,
         run_id: str,
@@ -211,11 +237,13 @@ class ProcessRunUseCase:
             )
             if reached is not None:
                 reached.value = True
+            caption_context = _analysis_context(run_id, limits, captions.duration_seconds, usage)
             result = await self._analysis.analyze_captions(
                 captions,
                 api_key=gemini_api_key,
-                context=_analysis_context(run_id, limits, captions.duration_seconds, usage),
+                context=caption_context,
             )
+            result = await self._with_links(result, gemini_api_key, caption_context)
             if captions.metadata is not None:
                 await self._runs.set_source_metadata(run_id, captions.metadata)
             await self._record_duration(run_id, captions.duration_seconds)
@@ -594,6 +622,7 @@ class ProcessRunUseCase:
                     metadata=metadata,
                     context=context,
                 )
+            result = await self._with_links(result, gemini_api_key, context)
             await self._record_visuals(run_id, visuals)
             if not await self._runs.set_result(run_id, result, usage=usage.total):
                 # The stale-run check failed it while Gemini was working. The
