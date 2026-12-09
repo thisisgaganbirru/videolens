@@ -19,6 +19,18 @@ export interface ScreenTextSegment {
   slide?: number | null;
 }
 
+/** Something the media points to (a YouTube video shown as a screenshot, a
+ *  book, a tool). Read by the model; its link is not here but already written
+ *  into `markdown` by the backend (docs/backend/resource-links.md). */
+export interface ReferencedResource {
+  kind: string;
+  title: string;
+  creator?: string | null;
+  platform?: string | null;
+  url_on_screen?: string | null;
+  start_seconds?: number | null;
+}
+
 export interface VideoAnalysis {
   title: string;
   summary: string;
@@ -27,6 +39,8 @@ export interface VideoAnalysis {
   screen_text: string;
   screen_text_segments?: ScreenTextSegment[];
   markdown: string;
+  /** Absent on results from before 2026-12-08. */
+  resources?: ReferencedResource[];
 }
 
 export interface RunCreateResponse {

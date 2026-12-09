@@ -46,6 +46,35 @@ class AnalysisCompleteness(str, Enum):
     CAPTIONS_ONLY = "captions_only"
 
 
+class ResourceKind(str, Enum):
+    YOUTUBE_VIDEO = "youtube_video"
+    VIDEO = "video"
+    CHANNEL = "channel"
+    ARTICLE = "article"
+    BOOK = "book"
+    COURSE = "course"
+    PODCAST = "podcast"
+    PAPER = "paper"
+    TOOL = "tool"
+    WEBSITE = "website"
+    OTHER = "other"
+
+
+class ReferencedResource(BaseModel):
+    """Something outside the media that it points the viewer to: a YouTube
+    video shown as a screenshot, a book, a tool. Model output, read from the
+    media like the segments. It never carries a link the model chose: the
+    links are found and checked afterwards (`ResourceLinker`) and written
+    into the notes, so a URL here is only one legibly shown or said."""
+
+    kind: ResourceKind
+    title: str
+    creator: Optional[str] = None
+    platform: Optional[str] = None
+    url_on_screen: Optional[str] = None
+    start_seconds: Optional[float] = None
+
+
 class VideoAnalysis(BaseModel):
     title: str
     summary: str
@@ -54,6 +83,20 @@ class VideoAnalysis(BaseModel):
     screen_text: str
     screen_text_segments: list[ScreenTextSegment] = Field(default_factory=list)
     markdown: str
+    # Default empty: results stored before the field existed still load.
+    resources: list[ReferencedResource] = Field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ResourceLink:
+    """The link the server found for one `ReferencedResource`. Server-known,
+    so never part of `VideoAnalysis`. `verified` is True when the address
+    was fetched and its title matched the resource; False is a search link
+    built from the resource's own title and creator."""
+
+    url: str
+    label: str
+    verified: bool
 
 
 class SourceMetadata(BaseModel):

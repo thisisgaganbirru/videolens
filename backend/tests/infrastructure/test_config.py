@@ -149,3 +149,14 @@ class MediaLimitSettingsTests(unittest.TestCase):
     def test_long_job_timeout_never_below_the_standard_one(self) -> None:
         settings = Settings(_env_file=None, worker_job_timeout_seconds=900, worker_long_job_timeout_seconds=300)
         self.assertEqual(settings.long_job_timeout_seconds, 900)
+
+
+class ResourceLinkSettingsTests(unittest.TestCase):
+    def test_defaults(self) -> None:
+        settings = Settings(_env_file=None)
+        self.assertEqual((settings.resource_links, settings.resource_links_max), ("verified", 10))
+
+    def test_rejects_unknown_mode_and_out_of_range_max(self) -> None:
+        for values in ({"resource_links": "maybe"}, {"resource_links_max": -1}, {"resource_links_max": 26}):
+            with self.assertRaises(ValidationError, msg=str(values)):
+                Settings(_env_file=None, **values)

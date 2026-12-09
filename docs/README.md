@@ -15,6 +15,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `run-storage.md` | `RunStore`, Redis vs in-memory, `RUN_TTL_SECONDS`, `GET /api/runs` |
 | `media-validation.md` | FFmpeg validation, the resolver chain, yt-dlp, the SSRF guard, cookies |
 | `gemini-analysis.md` | The Gemini engine: prompts, structured output, retries, fallback model, caption-only analysis, source context |
+| `resource-links.md` | Links for the videos, books and tools a result names: grounded lookup, checks, search-link fallback, markers in the notes |
 | `job-queue.md` | arq vs the in-process runner |
 | `startup-checks.md` | What the API and the worker check at startup, the `alembic_version` check, worker logging and shutdown |
 | `object-storage.md` | S3-compatible temporary storage |
@@ -135,3 +136,4 @@ someone else's entry.
 - 2026-11-14 · backend agent · indexed `backend/saved-history.md`
 2026-11-14 · frontend agent · indexed `frontend/saved-history.md`
 - 2026-11-20 · Claude (backend agent) · indexed `backend/startup-checks.md`
+- 2026-12-08 · claude (project thread) · indexed backend/resource-links.md
