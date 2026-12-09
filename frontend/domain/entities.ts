@@ -19,6 +19,18 @@ export interface ScreenTextSegment {
   slide?: number | null;
 }
 
+/** Something the media points to (a YouTube video shown as a screenshot, a
+ *  book, a tool). Read by the model; its link is not here but already written
+ *  into `markdown` by the backend (docs/backend/resource-links.md). */
+export interface ReferencedResource {
+  kind: string;
+  title: string;
+  creator?: string | null;
+  platform?: string | null;
+  url_on_screen?: string | null;
+  start_seconds?: number | null;
+}
+
 export interface VideoAnalysis {
   title: string;
   summary: string;
@@ -27,6 +39,8 @@ export interface VideoAnalysis {
   screen_text: string;
   screen_text_segments?: ScreenTextSegment[];
   markdown: string;
+  /** Absent on results from before 2026-12-08. */
+  resources?: ReferencedResource[];
 }
 
 export interface RunCreateResponse {
@@ -101,10 +115,11 @@ export interface RunStatusResponse {
   slide_count?: number | null;
   /** 2026-11-27: a small picture of each slide of a multi-slide post, in
    *  slide order. Absent for reels, uploads and older backends. Top level,
-   *  never inside `result`, on purpose: Copy, Share, the .md report and the
-   *  account's saved runs are all built from `result`, and none of them may
-   *  carry slide images (owner decision 2026-11-27). Read it through
-   *  `readSlides` (domain/slides.ts); the gateway casts. */
+   *  never inside `result`, on purpose: Copy and the account's saved runs are
+   *  built from `result` and never carry slide images, while Share (image
+   *  attachments) and Download (`.zip` bundle) opt in explicitly (owner
+   *  decision 2026-12-05). Read it through `readSlides` (domain/slides.ts);
+   *  the gateway casts. */
   slides?: PostSlide[] | null;
   /** 2026-11-27: the run's Gemini token counts, summed over its calls
    *  (output includes thinking). Set once the run is complete; null before
@@ -202,11 +217,10 @@ export interface HistoryRecord {
   /** Each slide's picture for a multi-slide post (2026-11-27), as Blobs like
    *  the poster. Optional: reels, uploads and records written before it
    *  existed have none, and reopen exactly as before.
-   *  Stays in IndexedDB — never sent anywhere. Nothing in the frontend
-   *  uploads a History record (the account's saved runs are written by the
+   *  Never uploaded to the server (the account's saved runs are written by the
    *  server from the run itself, and must not include these; see
-   *  docs/backend/saved-history.md), and Copy, Share and the .md report are
-   *  built from `result`, which does not hold them. */
+   *  docs/backend/saved-history.md). Reopened runs pass them to Share and
+   *  Download (`.zip` bundle); Copy stays text-only. */
   slides?: PostSlide<Blob>[] | null;
   result: VideoAnalysis | null;
   source_metadata: SourceMetadata | null;

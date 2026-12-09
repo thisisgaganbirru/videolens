@@ -1,4 +1,5 @@
 import type { PostSlide } from "./entities";
+import type { ExportImage } from "./ports";
 
 /* A multi-slide post's slide pictures (2026-11-27). Pure, no React, no DOM.
 
@@ -51,4 +52,49 @@ export function sourceTitle(title: string, facts: PostFacts = {}): string {
     return `Post by ${match[1]}`;
   }
   return title;
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+/* Canonical base64 only: the standard alphabet, whole 4-character groups,
+   `=` padding only in the last group, at least one group. Anything this
+   accepts `atob` decodes to at least one byte, so the exporter's decode
+   (`infrastructure/zip.ts` `dataUrlToBytes`) never drops an image that
+   passed here. A regex rather than decoding: this runs on render (the
+   Download label), and decoding every thumbnail there would be waste. */
+const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$/;
+
+/** Build exportable slide image descriptors from a run's `slides`.
+ *  This is the one validated set for an export (2026-12-05): the Download
+ *  label, the `.md` image links and the `.zip` / share attachments all come
+ *  from it, so a slide that is skipped here appears in none of them. A slide
+ *  is skipped unless its thumbnail is a `data:<type>;base64,<payload>` URI
+ *  whose type is in `MIME_TO_EXT` and whose payload is canonical base64. */
+export function slideExportImages(slides?: ReadonlyArray<PostSlide> | null): ExportImage[] {
+  if (!slides || slides.length === 0) return [];
+  const out: ExportImage[] = [];
+  for (const slide of slides) {
+    if (!slide.thumbnail) continue;
+    const match = /^data:(image\/[a-z+.-]+);base64,(.*)$/i.exec(slide.thumbnail);
+    if (!match) continue;
+    const mimeType = match[1].toLowerCase();
+    const ext = MIME_TO_EXT[mimeType];
+    if (!ext) continue;
+    if (!CANONICAL_BASE64.test(match[2])) continue;
+    const num = String(slide.slide).padStart(2, "0");
+    const name = `slide-${num}.${ext}`;
+    out.push({
+      slide: slide.slide,
+      path: `slides/${name}`,
+      name,
+      mimeType,
+      dataUrl: slide.thumbnail,
+    });
+  }
+  return out;
 }

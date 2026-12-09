@@ -27,7 +27,9 @@ from .entities import (
     MediaSlide,
     MediaVisuals,
     PendingAccountPurge,
+    ReferencedResource,
     ReleaseIndex,
+    ResourceLink,
     Run,
     RunStatus,
     SavedRun,
@@ -216,6 +218,20 @@ class AnalysisEngine(Protocol):
         api_key: str | None = None,
         context: Optional[AnalysisContext] = None,
     ) -> VideoAnalysis: ...
+
+
+class ResourceLinker(Protocol):
+    async def links_for(
+        self,
+        resources: list[ReferencedResource],
+        api_key: str | None = None,
+        context: Optional[AnalysisContext] = None,
+    ) -> dict[int, ResourceLink]:
+        """A link for each resource the analysis listed, keyed by 1-based
+        position: a checked address where one was found, otherwise a search
+        link. Never raises; a lookup that fails gives search links. Never
+        trusts a URL the model wrote without checking it."""
+        ...
 
 
 class ObjectStore(Protocol):

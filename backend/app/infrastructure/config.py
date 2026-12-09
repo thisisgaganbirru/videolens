@@ -41,6 +41,16 @@ class Settings(BaseSettings):
     # answering ~4 s sooner. Blank = leave it to the model's default. Videos
     # and single files never carry one.
     gemini_slide_image_resolution: Literal["", "low", "medium", "high", "ultra_high"] = "high"
+    # Links for the resources a result lists (`docs/backend/resource-links.md`).
+    # "verified": one Google-Search-grounded Gemini call per run that lists
+    # any, every address checked (YouTube oEmbed, or the page's title) before
+    # it is shown, search links where none checks out. "search": search links
+    # only, no extra call. "off": no links (the notes' markers are still
+    # removed).
+    resource_links: Literal["off", "search", "verified"] = "verified"
+    # At most this many resources a run are looked up; the rest get search
+    # links. Bounds the grounded queries (billed per query) and the checks.
+    resource_links_max: int = Field(default=10, ge=0, le=25)
     # Frames per second Gemini samples from a video. 0 = Gemini's own
     # default (1 fps). Gemini accepts (0, 24], but this setting is held to 0
     # or 0.5-2: tokens grow with fps (2 doubles the frame cost of a run) and

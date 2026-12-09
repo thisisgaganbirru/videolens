@@ -56,11 +56,27 @@ The `<source_metadata>` block is attached here too, on the same terms.
 **`summary` vs `markdown`**: these are two different reads of the same video, not
 one field in two formats, and the only thing enforcing that is the prompt —
 `VideoAnalysis` declares both as bare `str` with no `Field(description=...)`, so
-Gemini sees nothing but the field name from the schema itself. `summary` is a
-2-4 sentence plain-prose abstract with no markdown at all, answering whether the
-video is worth watching; `markdown` is structured notes with headings and bullets,
-complete enough to replace watching it. The prompt says explicitly that they are
-read side by side and must not be two versions of the same paragraph.
+Gemini sees nothing but the field name from the schema itself. `summary` is the
+TL;DR: 2-4 sentences of plain prose with no markdown at all, whose first sentence
+is the single most useful takeaway stated as the takeaway itself (never "This
+video..."), followed by the names, numbers, steps or recommendations behind it;
+`markdown` is structured notes with headings and bullets, complete enough to
+replace watching it. The prompt says explicitly that they are read side by side
+and must not be two versions of the same paragraph.
+
+Since 2026-12-08 the first sentence carries the weight: the UI's TL;DR tab
+(`frontend/components/takeaway.ts`, `splitTakeaway`) shows it alone as the "Key
+takeaway". Until then the prompt asked the summary to answer "is this worth my
+time?", which produced a description of the video ("The video counters common
+excuses...") rather than its payoff, and the owner reported that the TL;DR did
+not read like one. The caption-only instruction asks for the same shape and says
+the caption-only notice goes after the first sentence.
+
+**Resources and links** (2026-12-08): every instruction also asks for
+`resources` (the videos, books, tools and sites the media points to) and for a
+`[[link:N]]` marker after each one's name in the notes, and forbids any web
+address the model did not read or hear in full. The server finds and checks the
+links and replaces the markers; see [`resource-links.md`](resource-links.md).
 
 Before 2026-08-20 the two bullets read only "a natural language summary of what
 the video covers" and "well-formatted markdown notes combining speech and visual
@@ -230,3 +246,4 @@ defaults; this engine neutralises the one that matters:
 - 2026-11-27 · backend agent · rebased video fps/media resolution settings onto 2.4.0 carousel: `_media_part` (replaces `_part_at`) applies `GEMINI_VIDEO_FPS` to every video part including carousel video slides; `GEMINI_MEDIA_RESOLUTION` stays request-wide on single files and goes per part on carousel video slides only, never request-wide next to the image slides' per-part level; tests in `SlideVideoSamplingTests`
 - 2026-11-27 · backend agent · per-call "Gemini usage" INFO line (run, op, model, attempt, fallback, key label, tier, length, slides, effective fps/resolution, estimate, usage_metadata counts by modality; never the key, never fails a run) via a new optional `AnalysisContext` on the engine port; guardrails: `GEMINI_VIDEO_FPS` 0 or 0.5–2, pre-flight `GEMINI_VIDEO_TOKEN_BUDGET` (400000) resetting fps/resolution to defaults, optional `GEMINI_MAX_OUTPUT_TOKENS` / `GEMINI_THINKING_LEVEL`, media resolution and thinking level stripped for a pre-Gemini-3 fallback, `medium` documented as equal to `low`. Defaults leave the request unchanged. Not exercised against live Gemini
 - 2026-11-27 · backend agent · run-level token counts for the user (owner decision: counts, never cost): `usage: {input_tokens, output_tokens}` on `GET /api/runs/{run_id}`, summed over every returned call via a `TokenUsageMeter` on `AnalysisContext`, stored on the run record only (never `saved_runs`), null when unknown; the usage-log section no longer cites a gitignored mem file
+- 2026-12-08 · claude (project thread) · TL;DR prompt rewritten to lead with the takeaway itself (the UI shows the first sentence as the key takeaway), same for the caption-only instruction; every instruction now asks for `resources` and `[[link:N]]` markers and forbids made-up addresses (`resource-links.md`); `find_resource_urls` grounded lookup added. Not exercised against live Gemini

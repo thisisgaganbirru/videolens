@@ -13,7 +13,7 @@
 # path near the bottom of this file, which hardcodes the same minor. The digest
 # cannot move into .python-version: it is a content hash, not something
 # derivable from a version string.
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 FROM base AS wheels
 

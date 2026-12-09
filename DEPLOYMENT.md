@@ -327,6 +327,12 @@ GEMINI_VIDEO_TOKEN_BUDGET=400000
 # medium, high, xhigh). 0 / blank = not sent. Neither has been tried live.
 GEMINI_MAX_OUTPUT_TOKENS=0
 GEMINI_THINKING_LEVEL=
+# Optional (worker): links for the resources a result names
+# (docs/backend/resource-links.md). verified (default) costs one grounded
+# Gemini call per run that lists any (Google Search grounding is billed per
+# query past a monthly free allowance); search = search links only; off = none.
+RESOURCE_LINKS=verified
+RESOURCE_LINKS_MAX=10
 RATE_LIMIT_PER_HOUR=20
 # Looser per-IP limit on the read endpoints (polling, run list, free-runs).
 READ_RATE_LIMIT_PER_MINUTE=120

@@ -849,3 +849,22 @@ class FakeBillingGateway:
         if self.report_error is not None:
             raise self.report_error
         self.reported.append(charge.run_id)
+
+
+class FakeResourceLinker:
+    """Links each resource to `https://link.test/<n>`, or raises `error`."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.calls: list = []
+
+    async def links_for(self, resources, api_key=None, context=None):
+        from app.domain.entities import ResourceLink
+
+        self.calls.append((list(resources), api_key, context))
+        if self.error:
+            raise self.error
+        return {
+            index: ResourceLink(url=f"https://link.test/{index}", label="Open link", verified=True)
+            for index in range(1, len(resources) + 1)
+        }
