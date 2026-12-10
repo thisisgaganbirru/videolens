@@ -10,10 +10,11 @@ two places, both of which reuse `net.py` rather than copying it:
    swapped for `net.py`'s pinned ones. Each connection - the first request,
    every redirect hop, every fragment - resolves the host with
    `validate_public_url` at connect time and dials the approved address, so a
-   redirect or a DNS rebind cannot reach a private address. The `requests`,
-   `websockets` and `curl_cffi` handlers are left out because their
-   connections are made inside third-party code this module cannot pin; ftp
-   and file URLs are not supported at all.
+   redirect or a DNS rebind cannot reach a private address. The `requests`
+   and `websockets` handlers are left out because their connections are made
+   inside third-party code this module cannot pin; ftp and file URLs are not
+   supported at all. The one exception is `InstagramImpersonateRH` (curl_cffi),
+   limited to Instagram's own page and API hosts; see its docstring.
 2. **Downloaders.** Only native downloaders run (`_NATIVE_DOWNLOADERS`), and
    each of them fetches through `ydl.urlopen`, i.e. through (1). yt-dlp would
    otherwise hand a remote URL to ffmpeg (live HLS/DASH, the HLS fallback for
@@ -28,6 +29,7 @@ still checked but the connection goes to the proxy unpinned, the same policy
 """
 
 import functools
+import urllib.parse
 import urllib.request
 import zlib
 from urllib.request import (
@@ -48,8 +50,14 @@ from yt_dlp.downloader.hls import HlsFD
 from yt_dlp.downloader.http import HttpFD
 from yt_dlp.downloader.ism import IsmFD
 from yt_dlp.networking._urllib import HTTPHandler, ProxyHandler, RedirectHandler, UrllibRH
-from yt_dlp.networking.exceptions import RequestError, TransportError
+from yt_dlp.networking.common import Request
+from yt_dlp.networking.exceptions import HTTPError, RequestError, TransportError, UnsupportedRequest
 from yt_dlp.utils import DownloadError
+
+try:
+    from yt_dlp.networking._curlcffi import CurlCFFIRH
+except ImportError:  # curl_cffi missing, or a version yt-dlp refuses
+    CurlCFFIRH = None
 
 from ...domain.errors import MediaValidationError
 from .deadline import DownloadDeadline
@@ -214,6 +222,107 @@ class PublicUrllibRH(UrllibRH):
             raise RequestError(f"Refused by the SSRF guard: {exc}", cause=exc) from exc
 
 
+# Hosts whose requests may go through curl_cffi with a browser fingerprint.
+# Exact names, not suffixes: Instagram's page and API hosts only. Media
+# (*.cdninstagram.com, *.fbcdn.net) and every other site stay on
+# PublicUrllibRH and its pinned connections.
+IMPERSONATE_HOSTS = frozenset({"www.instagram.com", "instagram.com", "i.instagram.com"})
+_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
+_MAX_REDIRECTS = 5
+
+
+def _host(url: str) -> str:
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def may_impersonate(url: str) -> bool:
+    return urllib.parse.urlparse(url).scheme == "https" and _host(url) in IMPERSONATE_HOSTS
+
+
+if CurlCFFIRH is not None:
+
+    class _NoRedirectSession:
+        """curl_cffi session whose requests never follow a redirect inside
+        curl: `InstagramImpersonateRH` follows them itself, checking each hop."""
+
+        def __init__(self, session) -> None:
+            self._session = session
+
+        def request(self, *args, **kwargs):
+            kwargs["allow_redirects"] = False
+            return self._session.request(*args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self._session, name)
+
+    class InstagramImpersonateRH(CurlCFFIRH):
+        """yt-dlp's curl_cffi handler, limited to `IMPERSONATE_HOSTS`.
+
+        yt-dlp's Instagram extractor only sends its logged-out API query when a
+        browser impersonation target exists; without one it scrapes the post
+        page, which Instagram rate-limits hard for datacenter traffic.
+
+        curl opens its own sockets, so `net.py` cannot pin them. What stands
+        in: only HTTPS to a fixed list of Instagram's own hosts (never a host
+        taken from user input), each resolved through `validate_public_url`
+        before the request, and redirects followed here one hop at a time
+        under the same check, so a redirect can never leave that list."""
+
+        def _validate(self, request):
+            super()._validate(request)
+            if not may_impersonate(request.url):
+                raise UnsupportedRequest("Impersonation is only used for Instagram's own hosts")
+            if not request.extensions.get("impersonate"):
+                raise UnsupportedRequest("No impersonation asked for")
+
+        def _create_instance(self, cookiejar=None):
+            return _NoRedirectSession(super()._create_instance(cookiejar=cookiejar))
+
+        def _send(self, request):
+            for _ in range(_MAX_REDIRECTS + 1):
+                if not may_impersonate(request.url):
+                    raise RequestError(f"Refused a redirect off Instagram: {_host(request.url)!r}")
+                try:
+                    validate_public_url(request.url)
+                except MediaValidationError as exc:
+                    raise RequestError(f"Refused by the SSRF guard: {exc}", cause=exc) from exc
+                try:
+                    return super()._send(request)
+                except HTTPError as exc:
+                    location = exc.response.get_header("Location")
+                    if exc.status not in _REDIRECT_CODES or not location:
+                        raise
+                    exc.response.close()
+                    request = _redirected(request, exc.status, urllib.parse.urljoin(request.url, location))
+            raise RequestError("Too many redirects from Instagram")
+
+    def _redirected(request: Request, status: int, new_url: str) -> Request:
+        # urllib's rule: 303, and 301/302 after a POST, become a bodyless GET.
+        method, data = request.method, request.data
+        headers = request.headers.copy()
+        if status == 303 or (status in (301, 302) and method == "POST"):
+            method, data = "GET", None
+            for name in ("Content-Type", "Content-Length"):
+                headers.pop(name, None)
+        return Request(
+            new_url,
+            data=data,
+            headers=headers,
+            proxies=request.proxies,
+            query=None,
+            method=method,
+            extensions=request.extensions.copy(),
+        )
+
+    _REQUEST_HANDLERS = (PublicUrllibRH, InstagramImpersonateRH)
+else:
+    InstagramImpersonateRH = None
+    _REQUEST_HANDLERS = (PublicUrllibRH,)
+
+
 class _RefusedFFmpegFD(FFmpegFD):
     """Stands in for FFmpegFD inside HlsFD, which hands a manifest it cannot
     play natively to ffmpeg. ffmpeg would fetch it with its own sockets."""
@@ -247,10 +356,24 @@ class GuardedYoutubeDL(YoutubeDL):
     def urlopen(self, req):
         if self._deadline is not None:
             self._deadline.check()
+        if isinstance(req, str):
+            req = Request(req)
+        if isinstance(req, Request) and req.extensions.get("impersonate"):
+            if not may_impersonate(req.url):
+                # With InstagramImpersonateRH registered, every extractor sees
+                # an impersonation target and asks for one (TikTok does). Off
+                # Instagram those requests go out plain, as they did before.
+                req.extensions.pop("impersonate")
+            elif self._deadline is not None:
+                # The deadline cannot shut a socket curl owns, so curl gets
+                # what is left of it as its own timeout.
+                remaining = max(self._deadline.remaining(), 1.0)
+                current = req.extensions.get("timeout") or self.params.get("socket_timeout") or remaining
+                req.extensions["timeout"] = min(float(current), remaining)
         return _cap_unsized_reads(super().urlopen(req))
 
     def build_request_director(self, handlers, preferences=None):
-        return super().build_request_director([PublicUrllibRH], preferences)
+        return super().build_request_director(list(_REQUEST_HANDLERS), preferences)
 
     def dl(self, name, info, subtitle=False, test=False):
         # The same choice `YoutubeDL.dl` is about to make; a format check

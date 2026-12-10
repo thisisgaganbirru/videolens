@@ -227,3 +227,14 @@ class CaptionSalvageSsrfTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(result)
         connect.assert_not_called()
+
+
+class InstagramCaptionSkipTests(unittest.IsolatedAsyncioTestCase):
+    async def test_an_instagram_link_is_not_looked_up_again(self) -> None:
+        # The fallback runs right after a failed download; for Instagram it
+        # was only a second request straight after a 429.
+        with patch.object(captions, "GuardedYoutubeDL") as ydl:
+            result = await captions.fetch_captions(Settings(), "https://www.instagram.com/reel/Df1Fh5tE_QG/")
+
+        self.assertIsNone(result)
+        ydl.assert_not_called()
