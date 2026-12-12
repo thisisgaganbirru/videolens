@@ -1,25 +1,25 @@
-fastapi>=0.165.0
-uvicorn[standard]>=0.54.0
+fastapi>=0.165.1
+uvicorn[standard]>=0.55.0
 python-multipart>=0.0.34
 pydantic>=2.14.4
-pydantic-settings>=2.16.3
-google-genai>=3.6.1
+pydantic-settings>=2.16.4
+google-genai>=3.7.0
 slowapi>=0.1.9
 python-dotenv>=1.2.4
-yt-dlp>=2026.10.26
+yt-dlp>=2026.11.23
 # Browser impersonation for Instagram's page and API requests only
 # (media/ytdlp_net.py, InstagramImpersonateRH). Without it yt-dlp skips
 # Instagram's logged-out API and scrapes the post page, which Instagram
 # rate-limits hard for datacenter traffic.
 curl_cffi>=0.13,<0.18  # yt-dlp refuses 0.18+ (networking/_curlcffi.py)
 arq>=0.26.3
-boto3>=1.44.6
+boto3>=1.44.19
 PyJWT[crypto]>=2.9
 redis>=5.2
 # Identity tables (accounts, workspaces, members, API keys): SQLAlchemy async
 # Core over asyncpg (Supabase Postgres via the Supavisor pooler), aiosqlite for
 # tests and single-machine use, Alembic for the schema (a release step).
-sqlalchemy[asyncio]>=2.1.9
+sqlalchemy[asyncio]>=2.1.10
 asyncpg>=0.31.0
 aiosqlite>=0.22.1
 alembic>=1.20.0
