@@ -21,7 +21,7 @@ from .deadline import DownloadDeadline, run_download
 from .limits import effective_limits
 from .net import build_public_opener, validate_public_url
 from .thumbnails import dimensions_from_info, thumbnail_urls_from_info
-from .ytdlp_downloader import _cookie_options, _source_metadata_from_info
+from .ytdlp_downloader import _cookie_options, _is_instagram, _source_metadata_from_info
 from .ytdlp_net import GuardedYoutubeDL
 
 # Ordered by how little parsing they need. json3 is YouTube's own structured
@@ -162,6 +162,11 @@ async def fetch_captions(
     unparseable track, a network refusal): the caller is already handling a
     failed download and needs a yes/no, not a second error to reconcile.
     """
+    if _is_instagram(url):
+        # Instagram posts carry no caption tracks. This fallback runs right
+        # after a failed download, so for Instagram it only sent a second
+        # anonymous request straight after a 429, and drew another one.
+        return None
     # The run's own limit (bigger for a signed-in caller with their own key).
     max_duration = effective_limits(settings, limits).max_duration_seconds
     await asyncio.to_thread(validate_public_url, url)

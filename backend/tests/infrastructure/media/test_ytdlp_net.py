@@ -3,16 +3,19 @@ import io
 import socket
 import unittest
 import zlib
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import yt_dlp.downloader.hls as yt_hls
 from yt_dlp import YoutubeDL
-from yt_dlp.networking.exceptions import RequestError, TransportError
+from yt_dlp.networking.common import Request, Response
+from yt_dlp.networking.exceptions import HTTPError, RequestError, TransportError, UnsupportedRequest
+from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import DownloadError
 
 from app.domain.errors import MediaValidationError
 from app.infrastructure.media.ytdlp_net import (
     GuardedYoutubeDL,
+    InstagramImpersonateRH,
     PublicUrllibRH,
     _RefusedFFmpegFD,
 )
@@ -22,6 +25,8 @@ _ADDRESSES = {
     "meta.test": "169.254.169.254",
     "internal.test": "10.0.0.5",
     "loop.test": "127.0.0.1",
+    "www.instagram.com": "157.240.22.174",
+    "i.instagram.com": "10.0.0.9",  # a hostile resolver's answer
 }
 
 
@@ -69,10 +74,12 @@ class YtDlpRequestGuardTests(unittest.TestCase):
     """Every request yt-dlp issues - page, manifest, fragment, subtitle -
     goes through `ydl.urlopen`, so the guard is tested there."""
 
-    def test_the_director_holds_only_the_guarded_handler(self, _dns) -> None:
+    def test_the_director_holds_only_the_guarded_handlers(self, _dns) -> None:
         with _ydl() as ydl:
             handlers = list(ydl._request_director.handlers.values())
-        self.assertEqual([type(handler) for handler in handlers], [PublicUrllibRH])
+        self.assertEqual(
+            [type(handler) for handler in handlers], [PublicUrllibRH, InstagramImpersonateRH]
+        )
 
     @patch("app.infrastructure.media.net.socket.create_connection")
     def test_refuses_private_targets_without_connecting(self, connect, _dns) -> None:
@@ -256,3 +263,114 @@ class YtDlpDownloaderGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _curl_response(url: str, status: int, headers: dict | None = None, body: bytes = b"") -> Response:
+    return Response(io.BytesIO(body), url, headers or {}, status=status)
+
+
+@patch("app.infrastructure.media.net.socket.getaddrinfo", side_effect=_resolve)
+class InstagramImpersonationTests(unittest.TestCase):
+    """Instagram's page and API requests may go through curl_cffi with a
+    browser fingerprint; nothing else may. curl's own network call
+    (`CurlCFFIRH._send`) is replaced, so these never leave the machine."""
+
+    def _impersonated(self, url: str) -> Request:
+        return Request(url, extensions={"impersonate": ImpersonateTarget()})
+
+    def test_an_impersonation_target_is_available(self, _dns) -> None:
+        # yt-dlp's Instagram extractor only sends its logged-out API query
+        # when this is true.
+        with _ydl() as ydl:
+            self.assertTrue(ydl._impersonate_target_available(ImpersonateTarget()))
+
+    def test_an_instagram_page_request_goes_through_curl(self, _dns) -> None:
+        sent = []
+
+        def fake_send(handler, request):
+            sent.append(request.url)
+            return _curl_response(request.url, 200, body=b"page")
+
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send", fake_send), _ydl() as ydl:
+            body = ydl.urlopen(self._impersonated("https://www.instagram.com/p/abc")).read()
+
+        self.assertEqual(body, b"page")
+        self.assertEqual(sent, ["https://www.instagram.com/p/abc"])
+
+    def test_curl_is_never_used_off_instagram_or_without_impersonation(self, _dns) -> None:
+        handler = InstagramImpersonateRH(logger=MagicMock())
+        for request in (
+            self._impersonated("https://scontent.cdninstagram.com/v.mp4"),
+            self._impersonated("https://evil.instagram.com.attacker.test/"),
+            self._impersonated("http://www.instagram.com/p/abc"),
+            Request("https://www.instagram.com/p/abc"),
+        ):
+            with self.assertRaises(UnsupportedRequest, msg=request.url):
+                handler.validate(request)
+
+    @patch("app.infrastructure.media.net.socket.create_connection")
+    def test_other_sites_asking_for_impersonation_go_out_plain(self, connect, _dns) -> None:
+        # Once a target exists every extractor asks for one (TikTok does);
+        # off Instagram the request keeps the pinned urllib path.
+        connect.return_value = _FakeSocket(_response("200 OK", {"Content-Length": "2"}, b"ok"))
+
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send") as curl, _ydl() as ydl:
+            body = ydl.urlopen(self._impersonated("http://cdn.test/api")).read()
+
+        self.assertEqual(body, b"ok")
+        curl.assert_not_called()
+        self.assertEqual(connect.call_args.args[0], ("93.184.216.34", 80))
+
+    def test_an_instagram_name_resolving_inside_is_refused(self, _dns) -> None:
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send") as curl, _ydl() as ydl:
+            with self.assertRaises(Exception) as caught:
+                ydl.urlopen(self._impersonated("https://i.instagram.com/api/v1/x"))
+
+        self.assertTrue(_refused(caught.exception), caught.exception)
+        curl.assert_not_called()
+
+    def test_a_redirect_within_instagram_is_followed_hop_by_hop(self, _dns) -> None:
+        sent = []
+
+        def fake_send(handler, request):
+            sent.append(request.url)
+            if len(sent) == 1:
+                raise HTTPError(_curl_response(
+                    request.url, 302, {"Location": "/accounts/login/"}
+                ))
+            return _curl_response(request.url, 200, body=b"login")
+
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send", fake_send), _ydl() as ydl:
+            response = ydl.urlopen(self._impersonated("https://www.instagram.com/p/abc"))
+
+        self.assertEqual(sent, ["https://www.instagram.com/p/abc", "https://www.instagram.com/accounts/login/"])
+        # The extractor checks this to tell a login wall from a post.
+        self.assertEqual(response.url, "https://www.instagram.com/accounts/login/")
+
+    def test_a_redirect_off_instagram_is_refused(self, _dns) -> None:
+        sent = []
+
+        def fake_send(handler, request):
+            sent.append(request.url)
+            raise HTTPError(_curl_response(request.url, 302, {"Location": "http://meta.test/latest/"}))
+
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send", fake_send), _ydl() as ydl:
+            with self.assertRaises(RequestError):
+                ydl.urlopen(self._impersonated("https://www.instagram.com/p/abc"))
+
+        self.assertEqual(sent, ["https://www.instagram.com/p/abc"])
+
+    def test_curl_gets_what_is_left_of_the_deadline_as_its_timeout(self, _dns) -> None:
+        timeouts = []
+
+        def fake_send(handler, request):
+            timeouts.append(request.extensions.get("timeout"))
+            return _curl_response(request.url, 200)
+
+        deadline = MagicMock()
+        deadline.remaining.return_value = 4.0
+        with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send", fake_send):
+            with GuardedYoutubeDL({"quiet": True, "proxy": "", "socket_timeout": 30}, deadline=deadline) as ydl:
+                ydl.urlopen(self._impersonated("https://www.instagram.com/p/abc"))
+
+        self.assertEqual(timeouts, [4.0])
