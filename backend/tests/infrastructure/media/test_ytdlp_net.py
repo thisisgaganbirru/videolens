@@ -13,6 +13,7 @@ from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.utils import DownloadError
 
 from app.domain.errors import MediaValidationError
+from app.infrastructure.media.deadline import DownloadDeadline
 from app.infrastructure.media.ytdlp_net import (
     GuardedYoutubeDL,
     InstagramImpersonateRH,
@@ -367,8 +368,9 @@ class InstagramImpersonationTests(unittest.TestCase):
             timeouts.append(request.extensions.get("timeout"))
             return _curl_response(request.url, 200)
 
-        deadline = MagicMock()
-        deadline.remaining.return_value = 4.0
+        # A real deadline on a frozen clock: a mock hid that `remaining` is a
+        # property, and production failed every Instagram run on it.
+        deadline = DownloadDeadline(4.0, clock=lambda: 0.0)
         with patch("yt_dlp.networking._curlcffi.CurlCFFIRH._send", fake_send):
             with GuardedYoutubeDL({"quiet": True, "proxy": "", "socket_timeout": 30}, deadline=deadline) as ydl:
                 ydl.urlopen(self._impersonated("https://www.instagram.com/p/abc"))
