@@ -6,7 +6,7 @@ world, and framework-bound presentation in `app/` + `components/`. The one
 piece of DI is `infrastructure/container.ts`, which builds one instance of
 each adapter; hooks import from it and components never call an adapter.
 
-Next 16 App Router, React 19, Tailwind 3, Capacitor 8. Every route is
+Next 16 App Router, React 19, Tailwind 3, Capacitor 9. Every route is
 prerendered and the Capacitor build is a static export (`output: "export"`),
 which decides most of what follows.
 
