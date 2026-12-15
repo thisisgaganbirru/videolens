@@ -1014,7 +1014,9 @@ session; CI's `android / Android` job is the build check.
 
 - Gradle 9.8.2, AGP 9.4.1, google-services 4.5.0, compile and target SDK 37,
   and `variables.gradle` matches Capacitor 9's template. CI installs
-  `platforms;android-37` (`.github/actions/setup-android`).
+  `platforms;android-37.0` (`.github/actions/setup-android`). From API 37 the
+  SDK repository names platforms with the minor level; there is no
+  `platforms;android-37`, and asking for it fails the job.
 - **minSdk is now 26 (Android 8.0).** Capacitor 9 requires it, so Android 7.x
   phones (API 24-25) can no longer install new APKs. Installed copies keep
   working but will not update.
