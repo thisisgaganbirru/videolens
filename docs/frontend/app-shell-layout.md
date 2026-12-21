@@ -1005,6 +1005,36 @@ in the web build and the static export, and no inline script, so nothing
 for the CSP. The disconnect on unmount drops any pending record, so another
 route's title is left alone.
 
+## Capacitor 9 (2026-12-15)
+
+All `@capacitor/*` packages moved to 9.x together (Dependabot's split PRs
+#190-#193 could not install on their own). The native project was migrated by
+hand, following what `npx cap migrate` does, since no Gradle runs in a cloud
+session; CI's `android / Android` job is the build check.
+
+- Gradle 9.8.2, AGP 9.4.1, google-services 4.5.0, compile and target SDK 37,
+  and `variables.gradle` matches Capacitor 9's template. CI installs
+  `platforms;android-37.0` (`.github/actions/setup-android`). From API 37 the
+  SDK repository names platforms with the minor level; there is no
+  `platforms;android-37`, and asking for it fails the job.
+- **minSdk is now 26 (Android 8.0).** Capacitor 9 requires it, so Android 7.x
+  phones (API 24-25) can no longer install new APKs. Installed copies keep
+  working but will not update.
+- AGP 9 removed the old variant API, so the APK name comes from
+  `base.archivesName` in `app/build.gradle` instead of `applicationVariants`.
+  Debug APKs keep the same name; an unsigned release build ends in
+  `-release-unsigned.apk`, which the sign job renames anyway.
+- The empty `capacitor-cordova-android-plugins` project is gone from
+  `settings.gradle` and `app/build.gradle`; Capacitor 9 only adds it when a
+  Cordova plugin is installed. The release build type's ProGuard base file is
+  `proguard-android-optimize.txt` (AGP 9 dropped `proguard-android.txt`);
+  `minifyEnabled` stays false, unlike the Capacitor 9 template.
+- Capacitor 9 no longer turns edge-to-edge on itself, so
+  `MainActivity.onCreate` calls `EdgeToEdge.enable(this)` after
+  `super.onCreate`. `SystemBars.insetsHandling` stays `"css"` (Capacitor 9's
+  default is now `"native"`), so the WebView and the `--safe-*` tokens behave
+  as before. Not yet checked on a device.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1049,3 +1079,4 @@ route's title is left alone.
 - 2026-11-14 · frontend agent · idle Analyze column widened to 46rem (one line per intake line on desktop); Codex's single-column layout verified in the browser at 320-1440, both shells, both themes
 - 2026-11-20 · Claude (frontend agent) · `useDocumentTitle` re-asserts the view's title when something overwrites it (MutationObserver on head); removed the deleted `components/useMediaQuery.ts` from the file list
 - 2026-11-26 · frontend agent · Android QA run 25: More sheet rows (Gemini key, Releases) push on the native shell (`SelectTab` / `TabSwitchOptions` in `useMainTab.ts`), so hardware Back and the Back link return to the view the sheet was opened over instead of Analyze; sheet-to-sheet replaces. See "More sheet rows push"
+- 2026-12-15 · claude (dependabot overseer session) · Capacitor 9: all `@capacitor/*` to 9.x, native project migrated by hand (Gradle 9.8.2, AGP 9.4.1, SDK 37, minSdk 26, `base.archivesName` for the APK name, explicit `EdgeToEdge.enable`); see "Capacitor 9"
