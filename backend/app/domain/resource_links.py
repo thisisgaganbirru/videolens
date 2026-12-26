@@ -40,6 +40,8 @@ _INSTAGRAM_HANDLES = (
     re.compile(r"^(?=[a-z0-9.]*_)([a-z0-9._]{0,29}[a-z0-9_])(?=\s|$)"),
     re.compile(r"^([a-z0-9._]{0,29}[a-z0-9_])(?=\s*\()"),
 )
+# A title that is nothing but an account: "@jane" or "Jane Doe (@jane)".
+_ACCOUNT_TITLE = re.compile(r"^(?:[^@]*\(\s*)?@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])\s*\)?$")
 
 _STOPWORDS = frozenset(
     "a an and the of to in on for with by at from is are be how what why your you my i "
@@ -60,7 +62,11 @@ def is_instagram_resource(resource: ReferencedResource) -> bool:
 def _instagram_handle(resource: ReferencedResource) -> Optional[str]:
     """The account's handle, when its title or creator clearly holds one: a
     bare name is not proof of a handle. Accounts only, since a post's
-    creator is not the post."""
+    creator is not the post. The model sometimes files an account under
+    `other`; its title then has to be the account and nothing else."""
+    if resource.kind is ResourceKind.OTHER:
+        match = _ACCOUNT_TITLE.match(resource.title.strip())
+        return match.group(1) if match else None
     if resource.kind is not ResourceKind.CHANNEL:
         return None
     for pattern in _INSTAGRAM_HANDLES:

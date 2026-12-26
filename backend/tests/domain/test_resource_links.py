@@ -81,6 +81,20 @@ class SearchLinkTests(unittest.TestCase):
         )
         self.assertTrue(link.url.startswith("https://www.google.com/search?q=site%3Ainstagram.com"))
 
+    def test_an_account_filed_as_other_still_links_to_its_profile(self) -> None:
+        for title in ("Jane Doe (@jane.doe_1)", "@jane.doe_1"):
+            link = search_link(
+                _resource(title=title, creator="Jane Doe", kind=ResourceKind.OTHER, platform="Instagram")
+            )
+            self.assertEqual(link.url, "https://www.instagram.com/jane.doe_1/")
+
+    def test_something_else_that_names_an_account_does_not_link_to_the_profile(self) -> None:
+        for title, creator in (("Giveaway with @jane", None), ("Summer giveaway", "@jane"), ("Jane Doe", None)):
+            link = search_link(
+                _resource(title=title, creator=creator, kind=ResourceKind.OTHER, platform="Instagram")
+            )
+            self.assertTrue(link.url.startswith("https://www.google.com/search?q=site%3Ainstagram.com"), title)
+
     def test_other_and_unknown_accounts_search_google(self) -> None:
         tiktok = search_link(_resource(title="Jane Doe", creator=None, kind=ResourceKind.CHANNEL, platform="TikTok"))
         self.assertEqual(tiktok.url, "https://www.google.com/search?q=Jane+Doe+TikTok")

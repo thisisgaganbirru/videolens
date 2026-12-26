@@ -119,3 +119,4 @@ links, and `_with_links` catches anything else and keeps the result without link
 
 - 2026-12-08 · claude (project thread) · created: `resources` on `VideoAnalysis`, `[[link:N]]` markers, grounded lookup, oEmbed/page checks through `net.py`, search-link fallback, `RESOURCE_LINKS` / `RESOURCE_LINKS_MAX`
 - 2026-12-26 · claude (project thread) · an account is linked on its own platform: Instagram accounts no longer get a YouTube search; markers are also removed from the title and summary (both seen on a live dev run)
+- 2026-12-26 · claude (project thread) · an Instagram account the model files under `other` links to its profile when its title is only the handle or ends in it (seen on a live dev run); the prompt names `channel` as the kind for accounts
