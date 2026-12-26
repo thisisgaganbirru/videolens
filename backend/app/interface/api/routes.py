@@ -8,6 +8,7 @@ from ...domain.entities import (
     ApiKey,
     BillingPrices,
     CapabilityReport,
+    InstagramReelPage,
     Price,
     Principal,
     ReleaseIndex,
@@ -259,6 +260,21 @@ async def get_run(
         ),
         usage=run.usage,
     )
+
+
+@router.get("/api/instagram/accounts/{username}/reels", response_model=InstagramReelPage)
+@limiter.limit(f"{container.settings.instagram_lookups_per_hour}/hour")
+async def list_account_reels(
+    request: Request,
+    username: str,
+    posts: int = Query(default=25, ge=1, le=50),
+    cursor: str | None = Query(default=None, max_length=512),
+    principal: Principal = Depends(get_signed_in_principal),
+) -> InstagramReelPage:
+    """The reels among an Instagram business or creator account's latest
+    `posts` posts (docs/backend/instagram-accounts.md). Signed in or an API
+    key only: Meta's quota is shared. Analyse one with `POST /api/runs`."""
+    return await container.list_account_reels_use_case.execute(username, posts=posts, cursor=cursor)
 
 
 @router.get("/api/me", response_model=AccountResponse)

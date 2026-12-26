@@ -24,6 +24,7 @@ from .entities import (
     CaptionTrack,
     FreeRunClaim,
     FreeRunStatus,
+    InstagramReelPage,
     MediaSlide,
     MediaVisuals,
     PendingAccountPurge,
@@ -607,6 +608,16 @@ class CapabilityProbe(Protocol):
     def name(self) -> str: ...
 
     async def check(self) -> Capability: ...
+
+
+class InstagramAccounts(Protocol):
+    """Where an Instagram account's list of posts comes from. `username` and
+    `cursor` are already validated. Raises `InstagramAccountsError`s only."""
+
+    @property
+    def enabled(self) -> bool: ...
+
+    async def recent_reels(self, username: str, *, posts: int, cursor: str | None) -> InstagramReelPage: ...
 
 
 class ReleaseCatalog(Protocol):

@@ -58,6 +58,12 @@ read (checkout cannot be offered; runs are unaffected). Like `auth`, a
 `degraded` billing row does drag the overall state to `degraded`.
 `log_detail` says test or live mode; the key never appears.
 
+## `instagram_accounts` (2026-12-26)
+
+`InstagramAccountsProbe` (`docs/backend/instagram-accounts.md`): `disabled`
+without the Meta settings, else `ok` with `probed: false`. A live check would
+spend the shared Meta quota from an unauthenticated endpoint.
+
 ## Relationship to the existing health endpoints
 
 Unchanged and still separate:
@@ -81,3 +87,4 @@ Unchanged and still separate:
 - 2026-11-13 · backend agent · `billing` row (`BillingProbe`): disabled / ok (prices read, cached) / degraded
 - 2026-11-20 · Claude (backend agent) · `/api/readiness` reports the startup schema check (`schema`)
 - 2026-12-10 · Claude (backend agent) · `url_download` reports Instagram impersonation and degrades without it
+- 2026-12-26 · claude (project thread) · `instagram_accounts` row (`InstagramAccountsProbe`)

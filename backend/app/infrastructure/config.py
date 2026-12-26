@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The Capacitor Android WebView serves the bundled Next.js export from the
@@ -261,6 +261,18 @@ class Settings(BaseSettings):
 
     github_repo: str = "thisisgaganbirru/videolens"
     github_token: str = ""
+
+    # Listing an Instagram account's reels through Meta's official API
+    # (docs/backend/instagram-accounts.md). Off unless the token and the user
+    # id are both set. SecretStr, so printing the settings never shows them.
+    instagram_graph_token: SecretStr = SecretStr("")
+    # The numeric id of our own Instagram business account, the one asking.
+    instagram_business_user_id: str = ""
+    # Optional: signs each call (appsecret_proof), so a stolen token alone is
+    # useless once "Require app secret" is on in the Meta app's settings.
+    meta_app_secret: SecretStr = SecretStr("")
+    # Lookups per account per hour. Meta's quota is shared by every caller.
+    instagram_lookups_per_hour: int = Field(default=30, ge=1)
 
     ytdlp_cookies_file: str = ""
     ytdlp_cookies_from_browser: str = ""

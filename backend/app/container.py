@@ -18,6 +18,7 @@ from .application.get_releases import GetReleasesUseCase
 from .application.get_run import GetRunUseCase
 from .application.handle_billing_webhook import HandleBillingWebhookUseCase
 from .application.identify_caller import IdentifyCallerUseCase
+from .application.list_account_reels import ListAccountReelsUseCase
 from .application.list_api_keys import ListApiKeysUseCase
 from .application.list_runs import ListRunsUseCase
 from .application.open_billing_portal import OpenBillingPortalUseCase
@@ -32,6 +33,8 @@ from .infrastructure.auth.jwt_verifier import JwtVerifier
 from .infrastructure.billing.stripe_gateway import StripeBillingGateway
 from .infrastructure.byok.key_vault import ByokKeyStore
 from .infrastructure.config import Settings, settings
+from .infrastructure.instagram.graph_accounts import GraphInstagramAccounts
+from .infrastructure.instagram.lookup_cache import CachedInstagramAccounts
 from .infrastructure.logging_config import configure_worker_logging as _configure_worker_logging
 from .infrastructure.health.probes import (
     AnalysisEngineProbe,
@@ -39,6 +42,7 @@ from .infrastructure.health.probes import (
     BillingProbe,
     DailyBudgetProbe,
     DatabaseProbe,
+    InstagramAccountsProbe,
     MediaToolsProbe,
     ObjectStoreProbe,
     RunStoreProbe,
@@ -92,6 +96,8 @@ class Container:
         # Failed credentials per client IP (AUTH_FAILURE_LIMIT_PER_IP).
         self.credential_failures = CredentialFailureCounter(settings)
         self.release_catalog = GithubReleaseCatalog(settings)
+        # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
+        self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
         # Off (every call refused, the SDK never imported) unless the
         # required STRIPE_* settings are all set (docs/backend/billing.md).
         self.billing_gateway = StripeBillingGateway(settings)
@@ -289,6 +295,7 @@ class Container:
             spend_cap=self.spend_cap,
         )
         self.list_runs_use_case = ListRunsUseCase(runs=self.run_repository)
+        self.list_account_reels_use_case = ListAccountReelsUseCase(accounts=self.instagram_accounts)
         self.get_releases_use_case = GetReleasesUseCase(catalog=self.release_catalog)
         # Probe order is the order they appear in the response: the media
         # pipeline first, then the things a run depends on downstream.
@@ -303,6 +310,7 @@ class Container:
                 AuthProbe(self.jwt_verifier),
                 DatabaseProbe(self.database, distributed=settings.queue_enabled),
                 BillingProbe(self.billing_gateway, self.billing_accounts),
+                InstagramAccountsProbe(self.instagram_accounts),
             ],
             mode="distributed" if settings.queue_enabled else "local",
         )
@@ -325,6 +333,7 @@ class Container:
         await self.credential_failures.close()
         await self.free_runs.close()
         await self.long_runs.close()
+        await self.instagram_accounts.close()
         await self.account_free_runs.close()
         await self.billing_accounts.close()
         await self.database.close()
