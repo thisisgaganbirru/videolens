@@ -18,9 +18,14 @@ npm run build
   public media URL, blocks until the analysis finishes, returns
   `{ title, summary, transcript, screen_text, markdown }`. Exactly one of
   `file_path` or `url` is required.
-- **`list_recent_runs()`** — lists this machine's recent runs, newest first.
-  Scoped to a stable local client ID (`~/.videolens/client_id`), not an
-  account — only runs created from this machine are visible.
+- **`list_instagram_reels(username, posts?, cursor?)`**: recent reels of a
+  public Instagram business or creator account, with captions and view, like
+  and comment counts. `posts` (1 to 50, default 5) is how many of the latest
+  posts to look through; photos are skipped. Pass a reel's `url` to
+  `analyze_video` to analyse it. Needs `VIDEOLENS_API_KEY`.
+- **`list_recent_runs()`**: runs from the last hour, newest first. With
+  `VIDEOLENS_API_KEY` set, the runs made with that key; without it, the runs
+  made from this machine (`~/.videolens/client_id`).
 
 ## Configuration
 
@@ -39,6 +44,7 @@ MCP server's credential):
       "args": ["/absolute/path/to/videolens/mcp/dist/index.js"],
       "env": {
         "GEMINI_API_KEY": "your-gemini-api-key",
+        "VIDEOLENS_API_KEY": "your-videolens-api-key",
         "VIDEOLENS_API_BASE_URL": "https://your-videolens-backend.example.com"
       }
     }
@@ -46,14 +52,20 @@ MCP server's credential):
 }
 ```
 
-`VIDEOLENS_API_BASE_URL` defaults to `http://localhost:8000` (a local
+`VIDEOLENS_API_KEY` is optional and only `list_instagram_reels` requires it.
+Create one in the VideoLens web app: sign in, open Account, then API keys. A
+key belongs to one deployment, so a key from production does not work against
+dev. Never put either key in a file that git tracks.
+
+`VIDEOLENS_API_BASE_URL` must be https unless it is on localhost, because the
+keys travel in request headers. It defaults to `http://localhost:8000` (a local
 `backend/` dev server) if omitted — point it at a deployed backend
 (see `DEPLOYMENT.md`) to use a hosted instance instead.
 
 This repo's own root `.mcp.json` auto-registers the local build (`node
 mcp/dist/index.js`) for anyone working in this repo — you still need to
-supply your own `GEMINI_API_KEY` in your personal MCP client settings, since
-that value is never committed here.
+set `GEMINI_API_KEY` (and `VIDEOLENS_API_KEY`, if you use it) in your own
+environment, since neither value is ever committed here.
 
 ## Design notes
 
