@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import Depends, Header
 from starlette.requests import Request
 
@@ -6,6 +8,8 @@ from ...domain.entities import AuthMethod, Principal
 from ...domain.errors import AuthenticationError, ForbiddenError
 from ...domain.policies import bearer_credential
 from .rate_limiter import client_ip
+
+logger = logging.getLogger(__name__)
 
 
 async def get_principal(
@@ -27,6 +31,23 @@ async def get_principal(
         authorization=authorization, api_key=x_api_key, client_id=x_client_id, client_ip=client_ip(request)
     )
     request.state.principal = principal
+    return principal
+
+
+async def get_run_creator(request: Request, principal: Principal = Depends(get_principal)) -> Principal:
+    """`get_principal` for `POST /api/runs`, which also leaves on
+    `request.state.paid_plan` whether the caller is on the paid plan, so the
+    limiter can pick the hourly limit (`rate_limiter.on_paid_plan`). The
+    lookup is async and slowapi's hooks are not, hence here. If it fails the
+    caller gets the standard limit; admission reads the plan again and
+    decides everything else."""
+    paid = False
+    if principal.authenticated and principal.account_id:
+        try:
+            paid = (await container.billing.standing(principal.account_id)).paid
+        except Exception:  # noqa: BLE001 - never fail a request over which limit applies
+            logger.warning("Could not read the plan for the hourly run limit", exc_info=True)
+    request.state.paid_plan = paid
     return principal
 
 

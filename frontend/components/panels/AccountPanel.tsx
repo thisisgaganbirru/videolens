@@ -1080,8 +1080,8 @@ function BillingActionStatus({ actions }: { actions: ReturnType<typeof useBillin
    runs are priced and capped, and both are stated.
 
    The free count is the server's (`runs.limit` on a free body is the free
-   allowance); the paid 30 and the 200 cap are the sold constants, because
-   no body a free account can read carries them. */
+   allowance); the paid number is the server's too (`GET /api/limits`). The
+   200 cap is the sold constant: no body a free account can read carries it. */
 function UpgradeGroup({ billing, limits }: { billing: BillingDetails; limits: MediaLimitsState }) {
   const actions = useBillingActions();
   const month = billing.prices.month ? formatPrice(billing.prices.month) : null;
@@ -1115,7 +1115,7 @@ function UpgradeGroup({ billing, limits }: { billing: BillingDetails; limits: Me
                 <strong className="acct-figure">{billing.runs.limit}</strong>
               </td>
               <td>
-                <strong className="acct-figure">{PAID_RUNS_PER_DAY}</strong>
+                <strong className="acct-figure">{limits.paidRunsPerDay}</strong>
               </td>
             </tr>
           </tbody>
@@ -1192,7 +1192,7 @@ function UpgradeGroup({ billing, limits }: { billing: BillingDetails; limits: Me
             </div>
           </>
         )}
-        <p className="key-help acct-extra-terms">{extraRunTerms(PAID_RUNS_PER_DAY, extraRun)}</p>
+        <p className="key-help acct-extra-terms">{extraRunTerms(limits.paidRunsPerDay, extraRun)}</p>
         <BillingActionStatus actions={actions} />
       </div>
       <p className="key-help acct-group-note">

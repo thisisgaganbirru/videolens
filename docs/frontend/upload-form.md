@@ -374,7 +374,7 @@ Owner decision "Level 2": signed in **and** a Gemini key saved → videos up to
 
 - `GET /api/limits` (public, no caller identity) → `{"standard":
   {"max_duration_seconds", "max_file_size_mb"}, "signed_in_byok": {…},
-  "paid": {…}}`. `paid` (billing, 2026-11-13) is optional: missing or
+  "paid": {…, "runs_per_day"}}`. `paid` (billing, 2026-11-13) is optional: missing or
   unreadable becomes `paid: null`.
   Adapter `infrastructure/limitsGateway.ts` (`FetchLimitsGateway`, port
   `LimitsGateway`, `container.limitsGateway`) normalises: a missing or
@@ -544,3 +544,4 @@ one is one line).
 - 2026-11-14 · frontend agent · terms key bumped to `videolens-media-terms-v4` (Privacy/Terms: paid saved runs, 30-day hold), v3 added to `RETIRED_KEYS`; out-of-runs block extracted to `BlockedBlock`, with an inert `blockedHeld` stand-in (see free-runs.md "Remembered spent state")
 - 2026-11-20 · Claude (frontend agent) · `readMediaDuration` times out after 5 s and treats Infinity/NaN as unknown; upload cut-off message for a file upload with no response
 - 2026-11-20 · Claude (frontend agent) · the upload cut-off message is now used only when fetch itself fails; a sign-in that could not be confirmed has its own message (run-analysis-hook.md)
+- 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
