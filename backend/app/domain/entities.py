@@ -266,6 +266,13 @@ class InstagramReelPage(BaseModel):
     next_cursor: Optional[str] = None
 
 
+class ListedInstagramReel(BaseModel):
+    """A reel an account lookup returned, remembered for a run of its link."""
+
+    username: str
+    reel: InstagramReel
+
+
 class ReleaseEntry(BaseModel):
     name: str
     tag: str

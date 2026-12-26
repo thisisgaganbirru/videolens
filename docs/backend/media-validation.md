@@ -15,6 +15,8 @@ Everything about getting a valid media file onto local disk: upload handling, UR
 - `thumbnails.py` — history poster + display size (Phase 5a): `thumbnail_urls_from_info`, `dimensions_from_info`, `parse_video_dimensions`/`probe_dimensions` (ffprobe, rotation-aware), `fetch_image` (SSRF-guarded), `extract_frame`, `encode_thumbnail`, `build_thumbnail`; since 2026-11-27 also `slide_thumbnail`/`build_slide_thumbnails` for a carousel's per-slide pictures (`encode_thumbnail` and `extract_frame` take the size, steps and ceiling as keyword arguments, the poster's by default). See the section below and `run-processing.md`, "Slide pictures".
 - `service.py` — `MediaService`, the single adapter that composes all of the above into the `MediaProcessor` port the use cases depend on.
 
+**Listed Instagram reels** skip the chain at first: a reel that an account lookup returned in the last day is fetched from Meta's own video link through `DirectHttpResolver`, and the chain below runs only if that fails (`docs/backend/instagram-accounts.md`).
+
 **Resolver chain**: `MediaService.download_url` no longer calls yt-dlp directly — it delegates to a `ResolverChain` of `domain.ports.SourceResolver` implementations, tried in order. Each resolver declares `can_handle(url)` and is skipped when it says no; a resolver that raises `MediaValidationError` is treated as "this route did not work" and the chain moves on, while any other exception propagates immediately (a bug must not be silently retried away). Current order:
 
 | # | Resolver | Claims | Notes |
@@ -189,3 +191,4 @@ creates per-run subdirectories as before.
 - 2026-11-27 · Claude (backend agent) · CI fix: `test_ytdlp_carousel.py` patches `ytdlp_downloader._media_binary` (as the other downloader tests do), so its 11 download tests run on the FFmpeg-less CI runner instead of failing
 - 2026-12-10 · Claude (backend agent) · Instagram impersonation: `curl_cffi` installed, `InstagramImpersonateRH` for Instagram's page/API hosts only (checked hops, no curl redirects, deadline-capped timeout), impersonation stripped off every other URL; caption recovery skipped for Instagram links
 - 2026-12-12 · Claude (backend agent) · fix: `GuardedYoutubeDL.urlopen` called the deadline's `remaining` property as a method, so every impersonated Instagram request failed with `TypeError: 'float' object is not callable` (shown as the generic download error); the test now uses a real `DownloadDeadline`
+- 2026-12-26 · claude (project thread) · listed Instagram reels try Meta's own video link before the chain; `DirectHttpResolver` logs a refused link without its query
