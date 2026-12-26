@@ -16,6 +16,7 @@ from .application.get_free_runs import GetFreeRunsUseCase
 from .application.get_capabilities import GetCapabilitiesUseCase
 from .application.get_releases import GetReleasesUseCase
 from .application.get_run import GetRunUseCase
+from .application.get_run_media import GetRunMediaUseCase
 from .application.handle_billing_webhook import HandleBillingWebhookUseCase
 from .application.identify_caller import IdentifyCallerUseCase
 from .application.list_account_reels import ListAccountReelsUseCase
@@ -82,7 +83,9 @@ class Container:
         # for the lifetime of the process - same lifecycle as the module
         # singletons this replaces).
         self.run_repository = RunStore(settings)
-        self.media = MediaService(settings)
+        # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
+        self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
+        self.media = MediaService(settings, listed_reels=self.instagram_accounts)
         self.analysis_engine = GeminiEngine(settings)
         self.resource_linker = ResourceLinker(settings, self.analysis_engine)
         self.object_store = S3ObjectStore(settings)
@@ -96,8 +99,6 @@ class Container:
         # Failed credentials per client IP (AUTH_FAILURE_LIMIT_PER_IP).
         self.credential_failures = CredentialFailureCounter(settings)
         self.release_catalog = GithubReleaseCatalog(settings)
-        # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
-        self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
         # Off (every call refused, the SDK never imported) unless the
         # required STRIPE_* settings are all set (docs/backend/billing.md).
         self.billing_gateway = StripeBillingGateway(settings)
@@ -294,6 +295,7 @@ class Container:
             # ... and its daily cap unit, if it never reached Gemini.
             spend_cap=self.spend_cap,
         )
+        self.get_run_media_use_case = GetRunMediaUseCase(get_run=self.get_run_use_case, runs=self.run_repository)
         self.list_runs_use_case = ListRunsUseCase(runs=self.run_repository)
         self.list_account_reels_use_case = ListAccountReelsUseCase(accounts=self.instagram_accounts)
         self.get_releases_use_case = GetReleasesUseCase(catalog=self.release_catalog)

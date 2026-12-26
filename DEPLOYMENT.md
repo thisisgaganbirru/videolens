@@ -417,6 +417,8 @@ GITHUB_REPO=thisisgaganbirru/videolens
 INSTAGRAM_GRAPH_TOKEN=<secret or blank>
 INSTAGRAM_BUSINESS_USER_ID=<numeric id or blank>
 META_APP_SECRET=<secret or blank>
+# Worker: false stops yt-dlp for looked-up reels Meta gives no video for.
+INSTAGRAM_YTDLP_FALLBACK=true
 AUTH_JWKS_URL=<OIDC JWKS URL>
 AUTH_ISSUER=<OIDC issuer>
 AUTH_AUDIENCE=<OIDC audience>

@@ -129,6 +129,36 @@ class SlideVisual(BaseModel):
     thumbnail: Optional[str] = None
 
 
+class RunMediaKind(str, Enum):
+    """What a run's pictures are: key frames of one video, or the slides of
+    a multi-slide post."""
+
+    FRAMES = "frames"
+    SLIDES = "slides"
+
+
+class RunImage(BaseModel):
+    """One picture of the media a run looked at. `index` is 1-based: the
+    frame's place in time order, or the slide number the segments' `slide`
+    carry. `at_seconds` is where in the video a frame was taken (None for a
+    slide). `image` is a `data:image/jpeg;base64,...` URL (longest side
+    <= 1000 px), or None for a slide whose picture could not be made."""
+
+    index: int
+    kind: SlideKind
+    at_seconds: Optional[float] = None
+    image: Optional[str] = None
+
+
+class RunMedia(BaseModel):
+    """The pictures `GET /api/runs/{id}/media` returns. Stored beside the run
+    record, never in it, so polling a run stays a small text read. Kept for
+    the run's TTL only: never in saved history, never sent to Gemini."""
+
+    kind: RunMediaKind
+    images: list[RunImage]
+
+
 class TokenUsage(BaseModel):
     """A run's Gemini token counts, for the person who ran it (owner
     decision 2026-11-27): the counts only, never a cost. `input_tokens` is
@@ -194,6 +224,10 @@ class Run(BaseModel):
     # (docs/backend/saved-history.md). Server bookkeeping, never sent to the
     # client; None for anonymous runs and runs stored before it existed.
     account_id: Optional[str] = None
+    # The caller asked for the pictures `GET /api/runs/{id}/media` returns
+    # (`RunMedia`), so the worker makes them. Server bookkeeping, not sent
+    # to the client; False for a run stored before it existed.
+    include_media: bool = False
     # How many slides a multi-slide post (an Instagram carousel or a
     # single-image post) was analyzed as. A media fact like the duration,
     # which for such a post is the video slides' total and is left unset
@@ -264,6 +298,13 @@ class InstagramReelPage(BaseModel):
     username: str
     items: list[InstagramReel]
     next_cursor: Optional[str] = None
+
+
+class ListedInstagramReel(BaseModel):
+    """A reel an account lookup returned, remembered for a run of its link."""
+
+    username: str
+    reel: InstagramReel
 
 
 class ReleaseEntry(BaseModel):

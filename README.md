@@ -131,7 +131,8 @@ never a deployment manifest. See `docs/container-workflows.md`.
 ## API
 
 - `POST /api/runs` — multipart with exactly one of `file` (MP3/MP4/MOV) or
-  `url`, plus `accept_terms=true`. Returns `202 { run_id, status }`. Needs
+  `url`, plus `accept_terms=true` (and optionally `include_media=true`, see
+  `/media` below). Returns `202 { run_id, status }`. Needs
   `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
   before any download or FFmpeg work, in this order:
   - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
@@ -202,6 +203,11 @@ never a deployment manifest. See `docs/container-workflows.md`.
   counts (output includes thinking), once complete; null before that and
   when Gemini reported none. Counts only, never a cost; not on the list
   and never saved to a paid account's history.
+- `GET /api/runs/{run_id}/media` — pictures of the media, for a run created
+  with `include_media=true`: `{ run_id, status, kind: "frames" | "slides",
+  images: [{ index, kind, at_seconds, image }] }`, `image` a JPEG data URL of
+  at most 1000 px. For AI clients; the app does not use it. Not counted as a
+  run. See `docs/backend/run-media.md`.
 - `GET /api/runs` — the caller's runs still on the server, newest first,
   capped at 20.
 - `GET /api/history?limit=&cursor=` — a paid account's saved results

@@ -241,25 +241,33 @@ def frame_offset_seconds(duration_seconds: Optional[float]) -> float:
     return min(1.0, duration_seconds * 0.1)
 
 
+async def extract_frame_at(
+    settings: Settings, media_path: str, offset_seconds: float, *, max_side: int = MAX_SIDE
+) -> Optional[bytes]:
+    """The frame at `offset_seconds` as a PNG (lossless, already <= `max_side`
+    so it stays small in memory). ffmpeg applies the rotation itself, so a
+    portrait clip yields a portrait frame. None when there is none there."""
+    code, stdout = await _run(
+        [
+            _media_binary(settings, "ffmpeg"), "-v", "error",
+            "-ss", f"{offset_seconds:.3f}", *INPUT_PROTOCOLS, "-i", media_path,
+            "-frames:v", "1", "-an",
+            "-vf", _scale_filter(max_side),
+            "-f", "image2pipe", "-c:v", "png", "pipe:1",
+        ]
+    )
+    return stdout if code == 0 and stdout else None
+
+
 async def extract_frame(
     settings: Settings, media_path: str, duration_seconds: Optional[float], *, max_side: int = MAX_SIDE
 ) -> Optional[bytes]:
-    """One frame as a PNG (lossless, already <= `max_side` so it stays small
-    in memory). ffmpeg applies the rotation itself, so a portrait clip yields a
-    portrait frame. Retries at 0s when the first seek finds nothing."""
-    ffmpeg = _media_binary(settings, "ffmpeg")
+    """The frame the poster uses. Retries at 0s when the first seek finds
+    nothing."""
     for offset in dict.fromkeys((frame_offset_seconds(duration_seconds), 0.0)):
-        code, stdout = await _run(
-            [
-                ffmpeg, "-v", "error",
-                "-ss", f"{offset:.3f}", *INPUT_PROTOCOLS, "-i", media_path,
-                "-frames:v", "1", "-an",
-                "-vf", _scale_filter(max_side),
-                "-f", "image2pipe", "-c:v", "png", "pipe:1",
-            ]
-        )
-        if code == 0 and stdout:
-            return stdout
+        frame = await extract_frame_at(settings, media_path, offset, max_side=max_side)
+        if frame is not None:
+            return frame
     return None
 
 
@@ -357,7 +365,13 @@ def _read_file(path: str) -> bytes:
         return handle.read()
 
 
-async def slide_thumbnail(settings: Settings, slide: MediaSlide) -> Optional[bytes]:
+async def slide_thumbnail(
+    settings: Settings,
+    slide: MediaSlide,
+    *,
+    side_steps: tuple[int, ...] = SLIDE_SIDE_STEPS,
+    max_bytes: int = MAX_SLIDE_THUMBNAIL_BYTES,
+) -> Optional[bytes]:
     """One slide's JPEG, or None. An image slide is re-encoded from its file
     (enforce_slides_cap has already probed it as a real JPEG/PNG/WebP); a
     video slide gives the frame the poster would (~1s in, 0s when that finds
@@ -367,15 +381,15 @@ async def slide_thumbnail(settings: Settings, slide: MediaSlide) -> Optional[byt
         if slide.kind is SlideKind.IMAGE:
             source = await asyncio.to_thread(_read_file, slide.path)
         else:
-            source = await extract_frame(settings, slide.path, None, max_side=SLIDE_MAX_SIDE)
+            source = await extract_frame(settings, slide.path, None, max_side=side_steps[0])
         if not source:
             return None
         return await encode_thumbnail(
             settings,
             source,
-            side_steps=SLIDE_SIDE_STEPS,
+            side_steps=side_steps,
             quality_steps=SLIDE_QUALITY_STEPS,
-            max_bytes=MAX_SLIDE_THUMBNAIL_BYTES,
+            max_bytes=max_bytes,
         )
     except asyncio.CancelledError:
         raise

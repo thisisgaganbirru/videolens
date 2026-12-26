@@ -33,7 +33,8 @@ card shows, derived from a stored run), `schema_revision.py` (the Alembic chain 
 save, enqueue, clean up and refund on partial failure), `process_run` (the
 pipeline: fetch → normalize → analyze → persist, with the caption-only fallback
 and the concurrent poster capture; identical under the local runner and the
-arq worker), `get_run` (ownership plus the abandoned-run backstop),
+arq worker), `get_run` (ownership plus the abandoned-run backstop), `get_run_media`
+(a run's frames or slides),
 `list_runs`, `list_account_reels`, `get_free_runs`, `get_capabilities`, `get_releases`,
 `identify_caller` (API key, then bearer token, then client id → `Principal`),
 `get_account` + `entitlements`, and the API-key use cases (`create_api_key`,
@@ -83,7 +84,7 @@ intake and the pipeline). `check_schema`
 | `SavedRunRepository` | `persistence/saved_run_repository.py` | A paid account's saved results (migration `0006_saved_history`): insert-once on `(account_id, run_id)`, keyset pages, the post-cancel expiry on `accounts`; SQL or in-memory |
 | — | `persistence/database.py`, `schema.py` | One async engine (pool `DATABASE_POOL_SIZE` + `DATABASE_MAX_OVERFLOW`; `sslmode=` passed to asyncpg as `ssl=`); schema owned by Alembic (`backend/migrations/`, a release step) |
 | `SchemaRevisionReader` | `persistence/schema_revision.py` | Reads `alembic_version` (catalog first: table present, SELECT privilege); never raises |
-| `InstagramAccounts` | `instagram/graph_accounts.py`, behind `instagram/lookup_cache.py` (one hour, shared by every caller) | An Instagram business or creator account's reels through Meta's official Graph API; token in a header, redirects refused, `net.py`'s pinned connections; off unless `INSTAGRAM_*` is set. `docs/backend/instagram-accounts.md` |
+| `InstagramAccounts` | `instagram/graph_accounts.py`, behind `instagram/lookup_cache.py` (one hour, shared by every caller; each listed reel for a day, read by `MediaService`) | An Instagram business or creator account's reels through Meta's official Graph API; token in a header, redirects refused, `net.py`'s pinned connections; off unless `INSTAGRAM_*` is set. `docs/backend/instagram-accounts.md` |
 | `BillingGateway` | `billing/stripe_gateway.py` | Stripe-hosted Checkout and Portal, Price reads (cached), webhook signature check, subscription re-fetch, cancel, meter events (identifier = run id); stripe-python `StripeClient` in a thread; off unless `STRIPE_*` is set |
 | `BillingAccounts`, `ExtraRunLedger` | `persistence/billing_store.py` | SQL (migration `0004_billing`) or in-memory (local only); conditional `held -> due` / `held -> void` writes make billing exactly-once |
 | `CapabilityProbe` | `health/probes.py` | One per dependency (`auth` the seventh, `database` the eighth, `billing` the ninth, `instagram_accounts` the tenth); `probed=False` where a check would cost money |
@@ -197,3 +198,4 @@ one-line shims so the Dockerfile, compose file and Railway configs reference
 - 2026-11-26 · Claude (session ccr-3d42b168) · multi-slide posts (Instagram carousels): `MediaSlide`/`SlideKind` and `SavedUpload.slides`, `MediaProcessor.enforce_slides_cap`/`normalize_slides`, `AnalysisEngine.analyze_slides_with_retry`, `RunRepository.set_slide_count`; `process_run` branches on slides at the cap, normalize and analyze steps
 - 2026-12-08 · claude (project thread) · `ResourceLinker` port and adapter; `ProcessRunUseCase` takes `links` and writes them into the notes (`domain/resource_links.py`) before `set_result`
 - 2026-12-26 · claude (project thread) · `InstagramAccounts` port and adapter, `ListAccountReelsUseCase`, the `instagram_accounts` probe
+- 2026-12-26 · claude (project thread) · `MediaService` takes the lookup cache and downloads listed reels from Meta's own link first

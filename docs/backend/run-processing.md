@@ -89,3 +89,4 @@ The read-time staleness check (`GetRunUseCase`, abandoned-run backstop 3 above) 
 - 2026-11-27 · Claude (backend agent) · slide pictures: `describe_visuals(slides=)` makes one ≤480 px JPEG per slide alongside the analysis (budget 1.2 MB, 25 s, nulls on failure), written with the poster before `complete` as `Run.slides`; single-file runs unchanged
 - 2026-11-27 · backend agent · one `TokenUsageMeter` per attempt on `AnalysisContext` (media, slides and caption paths); `set_result` stores its total as `Run.usage`
 - 2026-12-05 · frontend agent · slide pictures policy: no longer "not part of a share"; the browser attaches them to the user's Share and bundles them in Download (owner decision 2026-12-05), still never in `saved_runs` and never re-uploaded. Doc only, no backend change
+- 2026-12-26 · Claude (run media) · when the run asked for pictures, `capture_media` runs beside the analysis and is stored before `complete` (`run-media.md`)
