@@ -8,7 +8,8 @@ import { API_BASE_URL } from "./apiBase";
 
      {"standard":       {"max_duration_seconds": 180, "max_file_size_mb": 200},
       "signed_in_byok": {"max_duration_seconds": 600, "max_file_size_mb": 500},
-      "paid":           {"max_duration_seconds": 600, "max_file_size_mb": 500}}
+      "paid":           {"max_duration_seconds": 600, "max_file_size_mb": 500,
+                         "runs_per_day": 60}}
 
    Public and about the server, like `/api/capabilities`, so it carries no
    caller identity: no client id, no bearer, never the Gemini key.
@@ -42,7 +43,13 @@ function normalise(raw: unknown): MediaLimitsTable {
   if (!standard) throw new ApiError(UNREADABLE);
   /* `paid` (2026-11-13) is optional: missing or unreadable is null, and the
      paid plan then gets the same limits as everyone else. */
-  return { standard, signedInByok: tier(body.signed_in_byok) ?? standard, paid: tier(body.paid) };
+  const paid = (typeof body.paid === "object" && body.paid !== null ? body.paid : {}) as Record<string, unknown>;
+  return {
+    standard,
+    signedInByok: tier(body.signed_in_byok) ?? standard,
+    paid: tier(body.paid),
+    paidRunsPerDay: positive(paid.runs_per_day),
+  };
 }
 
 export class FetchLimitsGateway implements LimitsGateway {

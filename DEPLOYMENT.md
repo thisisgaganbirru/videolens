@@ -132,7 +132,7 @@ Complete these items before making the application publicly available.
       `https://<api>/api/billing/webhook`, then check `billing: ok` in
       `GET /api/capabilities` and run one test checkout. Not yet applied
       or configured in any environment. Since 2026-11-14 the paid plan's
-      included runs are `PAID_RUNS_PER_DAY` (default 30 per UTC day);
+      included runs are `PAID_RUNS_PER_DAY` (default 60 per UTC day);
       `PAID_RUNS_PER_MONTH` is no longer read. If an environment has
       `PAID_RUNS_PER_MONTH` set, delete it and set `PAID_RUNS_PER_DAY`
       instead (or leave it unset for 30), on the backend **and** worker.
@@ -437,7 +437,9 @@ STRIPE_PRICE_EXTRA_RUN_YEARLY=
 STRIPE_METER_EVENT_NAME=videolens_extra_run
 BILLING_RETURN_ORIGIN=https://app.example.com
 # Included runs per UTC day (replaces PAID_RUNS_PER_MONTH, no longer read).
-PAID_RUNS_PER_DAY=30
+PAID_RUNS_PER_DAY=60
+# Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
+PAID_RATE_LIMIT_PER_HOUR=60
 # Extra runs per account per UTC month; stays monthly.
 PAID_EXTRA_RUNS_MONTHLY_CAP=200
 PAID_MAX_DURATION_SECONDS=0
@@ -569,7 +571,7 @@ received (same as the 200 MB check always did).
       at 20, and does not leak another caller's runs.
 - [ ] Pasting a BYOK Gemini key via the API key tab produces a run that is
       exempt from `DAILY_RUN_CAP` and the free-run allowance but still
-      subject to `RATE_LIMIT_PER_HOUR`.
+      subject to `RATE_LIMIT_PER_HOUR` (`PAID_RATE_LIMIT_PER_HOUR` on Plus).
 - [ ] A BYOK key never appears in run records, logs, or the `GET
       /api/runs/{run_id}` response.
 - [ ] `GET /api/limits` returns both limit sets; signed in with a BYOK key,
@@ -1025,3 +1027,5 @@ The release is complete when:
 - 2026-11-21 · Claude (backend agent) · Database connections: a password with `?`, `&`, `=` or `#` works as written again; a refused parameter is named without its value or any other part of the URL
 - 2026-11-26 · ci-separation agent · Android release signing: the four `ANDROID_*` secrets go in the `production` GitHub environment (`gh secret set --env production`), not the repository; no `secrets:` passthrough; the signing jobs run in that environment and are skipped on the dev lane
 - 2026-11-26 · Claude (apk-supabase-config agent) · Frontend variables: the APK takes its backend and Supabase values from literal workflow inputs per lane, not Railway; changing an environment's Supabase project means updating both
+- 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)

@@ -166,7 +166,8 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
   through this route has not been tried live yet.
   The tests use fake replies shaped after Meta's documentation.
 - Analysing many reels at once is bounded by the run limits
-  (`RATE_LIMIT_PER_HOUR`, 20 by default, the plan's daily runs, and
+  (`RATE_LIMIT_PER_HOUR`, 20 by default, or `PAID_RATE_LIMIT_PER_HOUR`, 60,
+  on the paid plan; the plan's daily runs, and
   `WORKER_MAX_JOBS`), not by this endpoint.
 - The Graph API version is pinned in the adapter (`v26.0`). Meta retires
   versions after roughly two years.
@@ -181,3 +182,4 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 - 2026-12-26 · claude (project thread) · explained the on/off switch here and in the code
 - 2026-12-26 · claude (project thread) · added `video_url`, Meta's optional link to the file; first live lookups on dev
 - 2026-12-26 · claude (project thread) · listed reels download from Meta's own link first, yt-dlp second; `INSTAGRAM_YTDLP_FALLBACK`
+- 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
