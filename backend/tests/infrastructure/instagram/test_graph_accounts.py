@@ -68,6 +68,14 @@ class GraphInstagramAccountsTests(unittest.TestCase):
         self.assertEqual((page.items, page.next_cursor), ([], None))
         self.assertEqual(self._fetch(self._adapter(), body={"id": "2"})[0].items, [])
 
+    def test_video_link_is_optional_and_only_from_metas_cdn(self) -> None:
+        good = "https://scontent-a.cdninstagram.com/o1/v/x.mp4?oe=1"
+        bad = ["http://scontent-a.cdninstagram.com/x.mp4", "https://cdninstagram.com.evil.test/x.mp4", "https://[", 7]
+        posts = [_post("A", media_url=good), _post("B"), *(_post("C", media_url=url) for url in bad)]
+        page, request = self._fetch(self._adapter(), body=_payload(posts))
+        self.assertEqual([item.video_url for item in page.items], [good, None, None, None, None, None])
+        self.assertIn("media_url", request.full_url)
+
     def test_the_token_is_in_the_header_and_never_in_the_url(self) -> None:
         _, request = self._fetch(self._adapter(meta_app_secret=APP_SECRET), body=_payload([]), cursor="ABC")
         self.assertEqual(request.get_header("Authorization"), f"Bearer {TOKEN}")
