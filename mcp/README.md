@@ -3,7 +3,8 @@
 MCP server exposing VideoLens AI's video analysis to terminal AI agents —
 Claude Code, Cursor, Codex, Antigravity, or any MCP-speaking client.
 
-Not yet published to npm. Until it is, build and run it locally:
+Not yet published to npm. Until it is, build and run it locally
+(Node 22 or newer):
 
 ```bash
 cd mcp

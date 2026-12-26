@@ -3,7 +3,7 @@
 Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call VideoLens directly instead of going through the web UI.
 
 **Files**
-- `mcp/src/index.ts` — server entry; registers `analyze_video` and `list_recent_runs`, reads `GEMINI_API_KEY`/`VIDEOLENS_API_BASE_URL` from `process.env`, connects over stdio.
+- `mcp/src/index.ts` — server entry; registers `analyze_video` and `list_recent_runs`, reads `GEMINI_API_KEY`/`VIDEOLENS_API_BASE_URL` from `process.env`, serves over stdio with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), which answers both older clients and the 2026-07-28 protocol. Needs Node 22 or newer.
 - `mcp/src/client.ts` — `VideoLensClient`, a thin REST client over `POST /api/runs` / `GET /api/runs` / `GET /api/runs/{run_id}` — the same endpoints `frontend/infrastructure/runsGateway.ts` calls, different transport.
 - `mcp/src/poll.ts` — `pollUntilFinished`, polls a run every 5s up to `VIDEOLENS_POLL_TIMEOUT_SECONDS` (default 600s, matching the backend's `WORKER_JOB_TIMEOUT_SECONDS` default).
 - `mcp/src/clientId.ts` — `getOrCreateClientId`, persists a random `mcp:<uuid>` to `~/.videolens/client_id` on first run.
@@ -26,3 +26,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 ## Changelog
 - 2026-12-26 · Claude (MCP branch agent) · merged `dev` into `feature/mcp-server` (everything outside the MCP files taken from `dev`), `mcp/` un-ignored on this branch, recorded the one-hour run retention and the missing API key support; no MCP code changed
+- 2026-12-26 · Claude (MCP branch agent) · dependencies to latest: SDK v1 (`@modelcontextprotocol/sdk`) replaced by v2 (`@modelcontextprotocol/server` 2.6), zod 4, TypeScript 7, Node 24 types; minimum Node 18 -> 22 (18 and 20 are end of life); `npm audit` 10 findings -> 0. Tools and their inputs unchanged
