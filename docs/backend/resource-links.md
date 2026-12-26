@@ -52,21 +52,28 @@ shown when a fetch confirms it.
      40% when the channel also matches the creator. A deleted or private video
      (oEmbed 401/404) fails.
    - A resource of kind `youtube_video` answered with any other site fails.
+   - A resource on Instagram answered with any other site fails.
    - Any other address is fetched; it passes on a 200 whose page title (`og:title`
      and `<title>`) or final address holds 60% of the title's words. The final
      address (after redirects) is the one shown.
 4. **Fallback.** Everything not verified gets a search link from its own title and
-   creator: a YouTube search for YouTube videos and channels (kind, or platform
-   containing "youtube"), a Google search for the rest. Labels: "Watch on YouTube"
-   / "Open link" for checked links, "Find on YouTube" / "Search for it" for search
-   links, so the notes never present a search as the thing itself.
+   creator, for the platform it lives on: a YouTube search for YouTube videos (kind)
+   and anything whose platform contains "youtube"; for Instagram, the profile when
+   the account's handle was read (`@jane`, `jane_doe`,
+   `jane (Jane Doe)`), otherwise a Google search of instagram.com; a Google search
+   for the rest, with the platform's name added for an account. An account with no
+   known platform is never assumed to be on YouTube. Labels: "Watch
+   on YouTube" / "Open on YouTube" / "Open on Instagram" / "Open link" for checked
+   links, "Find on YouTube" / "Find on Instagram" / "Search for it" for the rest,
+   so the notes never present a search as the thing itself.
 5. **Into the notes.** `apply_resource_links` replaces the first marker of each
    resource with ` ([label](url))`, removes repeats and markers with no link or an
    unknown index, and appends a `## Links` section for any linked resource the
    model forgot to mark. Markers are removed on every path, including when linking
    is off, the linker raised, or no linker is wired, so a raw `[[link:N]]` never
-   reaches a user. The frontend renders markdown links already (`ResultsView.tsx`,
-   `target="_blank"`), so only its `VideoAnalysis` type changed (optional
+   reaches a user. The title and summary are plain text, so a marker the model put
+   there by mistake is only removed. The frontend renders markdown links already
+   (`ResultsView.tsx`, `target="_blank"`), so only its `VideoAnalysis` type changed (optional
    `resources`, `frontend/domain/entities.ts`).
 
 Linking never fails a run: the linker swallows its own errors and returns search
@@ -102,9 +109,13 @@ links, and `_with_links` catches anything else and keeps the result without link
 - A page check is a title match, so a page that copies a resource's title could
   pass. The same is true of an address shown on screen, which the user could type
   anyway.
+- An Instagram profile link built from a handle is not fetched, so a handle
+  misread off the screen gives a wrong or missing profile. Its label is "Find on
+  Instagram", never "Open".
 - Model-written raw URLs elsewhere in the notes are not removed; the instruction
   forbids them but nothing enforces it.
 
 ## Changelog
 
 - 2026-12-08 · claude (project thread) · created: `resources` on `VideoAnalysis`, `[[link:N]]` markers, grounded lookup, oEmbed/page checks through `net.py`, search-link fallback, `RESOURCE_LINKS` / `RESOURCE_LINKS_MAX`
+- 2026-12-26 · claude (project thread) · an account is linked on its own platform: Instagram accounts no longer get a YouTube search; markers are also removed from the title and summary (both seen on a live dev run)
