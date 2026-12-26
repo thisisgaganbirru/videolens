@@ -27,6 +27,7 @@ still have a `next_cursor`. A leading `@` in the name is accepted.
   "items": [
     {
       "url": "https://www.instagram.com/reel/ABC/",
+      "video_url": "https://....cdninstagram.com/...",
       "caption": "...",
       "posted_at": "2026-12-01T10:00:00Z",
       "view_count": 900,
@@ -51,6 +52,14 @@ by a stranger, so a client that hands it to a model must treat it as data.
 | 503 | `instagram_disabled` | The Meta settings are blank |
 | 503 | `instagram_busy` | Meta's shared quota is used up; carries `Retry-After` |
 | 503 | `instagram_unavailable` | Anything else on Meta's side, an expired token included (see the log) |
+
+`video_url` is Meta's own link to the video file (`media_url`). It is null
+when Meta leaves it out: Meta's
+[media reference](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media)
+names videos with copyrighted or licensed audio, and reels whose owner turned
+downloads off. The link is signed and temporary, so fetch it soon and never
+store it. Nothing downloads from it yet: runs still use yt-dlp. It is here to
+measure how often Meta provides it.
 
 ## Turning it on and off
 
@@ -129,8 +138,8 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 
 ## Known gaps
 
-- Never run against Meta: there is no token yet. The tests use fake replies
-  shaped after Meta's documentation.
+- Tried against Meta by hand only (2026-12-26, dev: nike and adidas listed).
+  The tests use fake replies shaped after Meta's documentation.
 - Analysing many reels at once is bounded by the run limits
   (`RATE_LIMIT_PER_HOUR`, 20 by default, the plan's daily runs, and
   `WORKER_MAX_JOBS`), not by this endpoint.
@@ -144,3 +153,4 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 ## Changelog
 - 2026-12-26 · claude (project thread) · added the endpoint, the Meta adapter and the capability row
 - 2026-12-26 · claude (project thread) · explained the on/off switch here and in the code
+- 2026-12-26 · claude (project thread) · added `video_url`, Meta's optional link to the file; first live lookups on dev

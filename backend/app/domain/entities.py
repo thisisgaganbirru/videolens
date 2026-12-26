@@ -247,9 +247,12 @@ class CapabilityReport(BaseModel):
 
 
 class InstagramReel(BaseModel):
-    """One reel of someone else's account. `caption` is untrusted text."""
+    """One reel of someone else's account. `caption` is untrusted text.
+    `video_url` is Meta's own temporary link to the file, None when Meta
+    leaves it out (licensed audio, or the owner turned downloads off)."""
 
     url: str
+    video_url: Optional[str] = None
     caption: Optional[str] = None
     posted_at: Optional[datetime] = None
     view_count: Optional[int] = None

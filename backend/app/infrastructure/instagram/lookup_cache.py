@@ -38,7 +38,8 @@ class CachedInstagramAccounts:
         return self._source.enabled
 
     async def recent_reels(self, username: str, *, posts: int, cursor: str | None) -> InstagramReelPage:
-        key = f"videolens:igreels:{username}:{posts}:{cursor or ''}"
+        # v2: entries written before `video_url` existed would read as "no link".
+        key = f"videolens:igreels:v2:{username}:{posts}:{cursor or ''}"
         cached = await self._read(key)
         if cached is not None:
             return InstagramReelPage.model_validate_json(cached)

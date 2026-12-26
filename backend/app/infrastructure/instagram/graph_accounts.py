@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -27,10 +28,14 @@ from ...domain.errors import (
 from ..config import Settings
 from ..media.net import PublicHTTPHandler, PublicHTTPSHandler
 
+logger = logging.getLogger("videolens")
+
 _BASE_URL = "https://graph.facebook.com/v26.0"
 _TIMEOUT_SECONDS = 15
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-_MEDIA_FIELDS = "permalink,caption,timestamp,media_product_type,view_count,like_count,comments_count"
+_MEDIA_FIELDS = (
+    "permalink,media_url,caption,timestamp,media_product_type,view_count,like_count,comments_count"
+)
 
 _USER_NOT_FOUND_SUBCODE = 2207013
 # App, user, page and Instagram-account level throttling.
@@ -136,6 +141,7 @@ def _reel(post: dict) -> InstagramReel | None:
     caption = post.get("caption")
     return InstagramReel(
         url=url,
+        video_url=_video_url(post.get("media_url")),
         caption=caption if isinstance(caption, str) else None,
         posted_at=_timestamp(post.get("timestamp")),
         view_count=_count(post.get("view_count")),
@@ -150,6 +156,22 @@ def _is_instagram(url: str) -> bool:
     except ValueError:
         return False
     return parts.scheme == "https" and parts.netloc in ("www.instagram.com", "instagram.com")
+
+
+def _video_url(value: object) -> str | None:
+    """Meta serves the files from its own CDN; any other host is dropped."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    if parts.scheme == "https" and host.endswith((".cdninstagram.com", ".fbcdn.net")):
+        return value
+    # The host alone: the link itself is signed.
+    logger.warning("Instagram video link dropped: unexpected host %r", host[:100])
+    return None
 
 
 def _dict(value: object) -> dict:
