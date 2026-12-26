@@ -67,6 +67,8 @@ interface UploadFormProps {
    *  hint under the drop title and the pre-upload checks both use them. The
    *  server re-checks every upload. Defaults to the standard limits. */
   limits?: MediaLimits;
+  /** Runs a day the paid plan includes, for the "upgrade" offer. */
+  paidRunsPerDay?: number;
   /** Set (to the larger tier's minutes) only where sign-in is offered and a
    *  key is saved but nobody is signed in: one quiet line under the limits
    *  says signing in allows longer videos. */
@@ -151,6 +153,7 @@ export default function UploadForm({
   handoff,
   onHandoffTaken,
   limits = FALLBACK_LIMITS.standard,
+  paidRunsPerDay,
   signInForMinutes = null,
 }: UploadFormProps) {
   const { maxDurationSeconds, maxFileSizeMb } = limits;
@@ -382,7 +385,7 @@ export default function UploadForm({
            works), upgrade (a free account where the plan is sold), else the
            Gemini key. One green button at most; Analyze link is disabled, so
            this is the screen's one enabled filled button. */
-        <BlockedBlock id="intake-blocked" offer={blockedOffer} onApiKey={openApiKey} onAccount={openAccount} />
+        <BlockedBlock id="intake-blocked" offer={blockedOffer} paidRunsPerDay={paidRunsPerDay} onApiKey={openApiKey} onAccount={openAccount} />
       ) : blockedHeld ? (
         <div className="intake-blocked-ghost" aria-hidden="true" inert>
           <BlockedBlock offer="key" />
@@ -589,11 +592,13 @@ export default function UploadForm({
 function BlockedBlock({
   id,
   offer,
+  paidRunsPerDay = PAID_RUNS_PER_DAY,
   onApiKey,
   onAccount,
 }: {
   id?: string;
   offer: "sign-in" | "upgrade" | "key";
+  paidRunsPerDay?: number;
   onApiKey?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onAccount?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
@@ -610,7 +615,7 @@ function BlockedBlock({
             <a className="btn btn-primary btn-pill" href={mainTabHref("account")} onClick={onAccount}>
               {offer === "sign-in"
                 ? `Sign in for ${ACCOUNT_FREE_RUNS_PER_DAY} runs a day`
-                : `Upgrade to Plus for ${PAID_RUNS_PER_DAY} runs a day`}
+                : `Upgrade to Plus for ${paidRunsPerDay} runs a day`}
             </a>
             <a className="text-link" href={mainTabHref("api-key")} onClick={onApiKey}>
               Use your own Gemini key

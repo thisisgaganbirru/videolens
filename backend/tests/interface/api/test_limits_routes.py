@@ -38,6 +38,7 @@ class LimitsEndpointTests(unittest.TestCase):
                 "paid": {
                     "max_duration_seconds": container.entitlements.paid.max_duration_seconds,
                     "max_file_size_mb": container.entitlements.paid.max_file_size_mb,
+                    "runs_per_day": settings.paid_runs_per_day,
                 },
             },
         )
@@ -58,7 +59,7 @@ class LimitsEndpointTests(unittest.TestCase):
             {
                 "standard": {"max_duration_seconds": 180, "max_file_size_mb": 200},
                 "signed_in_byok": {"max_duration_seconds": 600, "max_file_size_mb": 500},
-                "paid": {"max_duration_seconds": 600, "max_file_size_mb": 500},
+                "paid": {"max_duration_seconds": 600, "max_file_size_mb": 500, "runs_per_day": 60},
             },
         )
 
@@ -73,7 +74,12 @@ class LimitsEndpointTests(unittest.TestCase):
         )
         with patch.object(container, "entitlements", resolver):
             body = self.client.get("/api/limits").json()
-        self.assertEqual(body["paid"], {"max_duration_seconds": 900, "max_file_size_mb": 700})
+        self.assertEqual(body["paid"], {"max_duration_seconds": 900, "max_file_size_mb": 700, "runs_per_day": 60})
+
+    def test_paid_runs_per_day_follows_the_setting(self) -> None:
+        with patch.object(container.billing, "paid_runs_per_day", 45):
+            body = self.client.get("/api/limits").json()
+        self.assertEqual(body["paid"]["runs_per_day"], 45)
 
     def test_a_smaller_bigger_tier_reports_the_standard_numbers(self) -> None:
         resolver = EntitlementResolver(

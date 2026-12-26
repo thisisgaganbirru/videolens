@@ -208,10 +208,11 @@ record for invoices and tax. Terms "Plus" and Privacy "Payments" say so
 
 ## Known limits
 
-- The comparison's "60 a day" and the terms line's "200 a month" are constants (`PAID_RUNS_PER_DAY`,
-  `PAID_EXTRA_RUNS_PER_MONTH`), because the free-plan body's `runs.limit` is
-  the free allowance and the free body carries no extra-run cap
-  (`extra_runs` is null there). The paid card's "Extra runs this month" row
+- The comparison's "60 a day" is the server's `paid.runs_per_day` from
+  `GET /api/limits` (since 2026-12-26; the constant `PAID_RUNS_PER_DAY` is
+  only the stand-in until that read lands or from an older server). The terms
+  line's "200 a month" is still a constant (`PAID_EXTRA_RUNS_PER_MONTH`): the
+  free body carries no extra-run cap (`extra_runs` is null there). The paid card's "Extra runs this month" row
   uses the server's own `extra_runs.limit`; the terms sentence beside it
   still uses the constant. If the server's cap setting changes, change the
   constant too.
@@ -297,3 +298,4 @@ back on the free plan. See `saved-history.md`.
 - 2026-11-14 · frontend agent · paid plan is named Plus in the UI
 - 2026-11-14 · frontend agent · complimentary Plus: `complimentary` read from billing, free-runs and `/api/me` (a complimentary billing body reads as paid even with `enabled: false`); Account shows Plus with "Complimentary. Nothing to pay." and no Upgrade/Billing group; `data-plan-paid="complimentary"` stamp holds the layout; a 402 past the 30 keeps the plan (no upgrade offer); 409 `complimentary_plan` handled
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`

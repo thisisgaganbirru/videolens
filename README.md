@@ -166,7 +166,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
   among an Instagram business or creator account's latest posts, signed in or
   API key only. Off unless configured (`docs/backend/instagram-accounts.md`).
 - `GET /api/limits` — `{ standard: { max_duration_seconds, max_file_size_mb },
-  signed_in_byok: { ... }, paid: { ... } }` from settings. No auth, read-rate-limited,
+  signed_in_byok: { ... }, paid: { ..., runs_per_day } }` from settings. No auth, read-rate-limited,
   `Cache-Control: public, max-age=300`.
 - `GET /api/free-runs` — `{ device_token, enabled, scope, period, limit, used,
   remaining, resets_at }`; issues a token when the sent one is missing or

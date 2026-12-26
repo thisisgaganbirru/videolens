@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { MediaLimits, MediaLimitsTable } from "@/domain/entities";
 import { apiKeyStore, limitsGateway } from "@/infrastructure/container";
+import { PAID_RUNS_PER_DAY } from "./accountAllowance";
 
 /* Upload limits (owner decision 2026-11-13, "Level 2"): a signed-in person
    running on their own Gemini key may send longer and larger media than
@@ -17,7 +18,7 @@ import { apiKeyStore, limitsGateway } from "@/infrastructure/container";
    so advertising the larger tier there would be a promise it cannot keep. */
 
 const STANDARD: MediaLimits = { maxDurationSeconds: 180, maxFileSizeMb: 200 };
-export const FALLBACK_LIMITS: MediaLimitsTable = { standard: STANDARD, signedInByok: STANDARD, paid: null };
+export const FALLBACK_LIMITS: MediaLimitsTable = { standard: STANDARD, signedInByok: STANDARD, paid: null, paidRunsPerDay: null };
 
 let table: MediaLimitsTable = FALLBACK_LIMITS;
 let requested = false;
@@ -86,6 +87,9 @@ export type MediaLimitsState = {
    *  the standard tier; null when the server reports no longer tier. Unlike
    *  `upgradeMinutes` it does not depend on who is asking. */
   byokMinutes: number | null;
+  /** Runs a day the paid plan includes, as the server is set
+   *  (`PAID_RUNS_PER_DAY` there); the constant until it has answered. */
+  paidRunsPerDay: number;
 };
 
 /**
@@ -122,6 +126,7 @@ export function useMediaLimits(signedIn: boolean, paid = false): MediaLimitsStat
     settled: isSettled,
     standardSeconds: current.standard.maxDurationSeconds,
     byokMinutes: larger ? Math.floor(current.signedInByok.maxDurationSeconds / 60) : null,
+    paidRunsPerDay: current.paidRunsPerDay ?? PAID_RUNS_PER_DAY,
   };
 }
 

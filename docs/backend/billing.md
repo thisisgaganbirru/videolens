@@ -211,8 +211,11 @@ one simply replaces it (a resubscribe whose `deleted` event was missed).
   `period`, and the frontend assumes month for a paid response without
   it, so it is always sent). Anonymous callers
   never get `plan` or `overage`.
-- `GET /api/limits` gains `"paid": {"max_duration_seconds", "max_file_size_mb"}`,
-  listed whether or not billing is on.
+- `GET /api/limits` gains `"paid": {"max_duration_seconds", "max_file_size_mb",
+  "runs_per_day"}`, listed whether or not billing is on. `runs_per_day`
+  (2026-12-26) is `PAID_RUNS_PER_DAY`, so the app's upgrade copy follows the
+  setting: changing the plan's daily number is one variable on the API and a
+  restart, no code.
 - `GET /api/me`: `entitlement.plan` is `"paid"` (with `metered: true`) for
   a paid account, with the paid media limits. Since 2026-11-14
   `entitlement.complimentary` (bool): `true` with `plan: "paid"` and
@@ -650,3 +653,4 @@ Billing:
 - 2026-11-20 · Claude (backend agent) · re-review: the purge with billing off holds back an account with a live stored subscription (WARNING, retried hourly) instead of removing it; `flush_account` stops after one pass when `mark_reported` keeps failing
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`

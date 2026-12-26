@@ -45,6 +45,7 @@ from .schemas import (
     FreeRunsResponse,
     LimitsResponse,
     MediaLimitsResponse,
+    PaidLimitsResponse,
     PriceResponse,
     RunCreateResponse,
     RunListResponse,
@@ -169,9 +170,10 @@ async def limits(request: Request, response: Response) -> LimitsResponse:
             max_file_size_mb=resolver.signed_in_byok.max_file_size_mb,
         ),
         # Listed whether or not billing is on: the paid plan's own numbers.
-        paid=MediaLimitsResponse(
+        paid=PaidLimitsResponse(
             max_duration_seconds=resolver.paid.max_duration_seconds,
             max_file_size_mb=resolver.paid.max_file_size_mb,
+            runs_per_day=container.billing.paid_runs_per_day,
         ),
     )
 
