@@ -81,9 +81,9 @@ _RESOURCE_RULES = """- resources: every external thing the media points the view
   podcasts, papers, tools, apps and websites. One entry per distinct item, in order of first
   appearance. title: its name exactly as shown or said (for a video, the title under its
   thumbnail); creator: the person, channel or publisher shown or said, if any; platform: where it
-  lives when known (for example YouTube); kind: the closest category; url_on_screen: only a web
-  address legibly shown or said in full, copied exactly, otherwise unset; start_seconds: when it
-  first appears. Leave resources empty when the media points to nothing outside itself.
+  lives when known (for example YouTube or Instagram), above all for an account; kind: the
+  closest category; url_on_screen: only a web address legibly shown or said in full, copied
+  exactly, otherwise unset; start_seconds: when it first appears. Leave resources empty when the media points to nothing outside itself.
 
 Never write a web address you did not read or hear in full: links to resources are found and
 checked afterwards. Instead, in markdown, right after the name of each resource write the marker
@@ -200,9 +200,9 @@ The structured fields are as for any analysis, with resources taken from the wor
 LINK_SEARCH_INSTRUCTION = """You find the web address of things a video referred to. You get a
 JSON list of items, each with an index, a kind, a title, and maybe a creator, a platform and an
 address read off the screen. Use Google Search to find each item's own page: for a video, its
-YouTube watch page (https://www.youtube.com/watch?v=...); for a channel, its channel page; for a
-book, article, tool, course, podcast or website, its official page. An address read off the
-screen is a strong hint, but check it.
+YouTube watch page (https://www.youtube.com/watch?v=...); for a channel or
+account, its page on the platform given; for a book, article, tool, course, podcast or website,
+its official page. An address read off the screen is a strong hint, but check it.
 
 Only give an address you found in the search results for that exact item. If you are not sure it
 is the same item (same title and, when given, same creator), give null. Never build or guess an
