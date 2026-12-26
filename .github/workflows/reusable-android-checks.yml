@@ -1,0 +1,504 @@
+name: Reusable Android checks
+
+# Single definition of the Android build. Called two ways:
+#   development-environment.yml -> PRs into dev that touch frontend/:
+#     dev_artifact true, the APK is built against the dev backend with the
+#     `.dev` application id suffix and kept as a short-lived workflow artifact
+#     for testing on a device. Never a release.
+#   production-environment.yml  -> push to main, upload_apk true and
+#     environment production (where the signing secrets live), then a
+#     separate release job in that workflow consumes the artifact.
+# This workflow never creates a tag or a release; it is capped at contents: read.
+#
+# Three jobs, so that release signing material never shares a runner with
+# dependency code (npm packages, Gradle plugins, Capacitor from node_modules):
+#   signing -> production APK only, in `inputs.environment`: decides the
+#              signing variant from which ANDROID_* secrets exist. No
+#              checkout, no dependencies. Checks the keystore decodes and
+#              writes nothing to disk. Skipped for every other caller.
+#   android -> checkout, Gradle wrapper validation, npm ci, Capacitor sync,
+#              Gradle build and unit tests. Never sees a secret. For the
+#              release variant it builds an UNSIGNED release APK and uploads
+#              it as `<artifact>-unsigned`.
+#   sign    -> release variant only. No checkout, no npm, no Gradle: downloads
+#              the unsigned APK, zipaligns it, signs it with the Android SDK's
+#              apksigner, verifies the signature and uploads it under the
+#              artifact name the caller's release job downloads.
+# The debug paths (dev lane, plain gate, and the production fallback while the
+# release key does not exist) build and upload in `android` exactly as before;
+# `sign` is skipped there.
+
+on:
+  workflow_call:
+    inputs:
+      upload_apk:
+        description: >-
+          Build the production APK and upload it with the version manifest as
+          a workflow artifact for a downstream release job. Release-signed
+          (assembleRelease) when all four ANDROID_* secrets are set in
+          `environment`, which is then required;
+          debug-signed with the checked-in keystore, with a warning, when none
+          are; fails when only some are.
+        required: false
+        default: false
+        type: boolean
+      dev_artifact:
+        description: >-
+          Keep the APK as a workflow artifact for testing (14 days), built
+          with -PdevBuild=true so Gradle applies the `.dev` application id and
+          `-dev` version name suffixes and it installs beside the production
+          app. No version manifest, no release. Mutually exclusive with
+          upload_apk.
+        required: false
+        default: false
+        type: boolean
+      api_base_url:
+        description: >-
+          Backend URL compiled into the APK as NEXT_PUBLIC_API_BASE_URL.
+          Required whenever upload_apk or dev_artifact is true, because that
+          APK reaches real devices.
+        required: false
+        default: ""
+        type: string
+      supabase_url:
+        description: >-
+          Supabase project URL compiled into the APK as
+          NEXT_PUBLIC_SUPABASE_URL (sign-in; its origin also goes into the
+          export's CSP connect-src). Required whenever upload_apk or
+          dev_artifact is true: blank turns sign-in off in that APK with no
+          error anywhere (no Account tab).
+        required: false
+        default: ""
+        type: string
+      supabase_publishable_key:
+        description: >-
+          The same project's publishable key (sb_publishable_..., public by
+          design), compiled in as NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+          Required with supabase_url. Never a secret or service_role key:
+          validation rejects anything that does not start with
+          sb_publishable_.
+        required: false
+        default: ""
+        type: string
+      tag_prefix:
+        description: >-
+          Prefix for the release tag this build will be published under. Only
+          used to write the releaseUrl into version.json, so the manifest the
+          installed app reads points at a tag that actually exists. The caller
+          publishing the release must use the release_tag output rather than
+          rebuilding the string, or the two can drift apart.
+        required: false
+        default: "v"
+        type: string
+      environment:
+        description: >-
+          GitHub environment holding the four ANDROID_* release signing
+          secrets (`production`). Required when upload_apk is true; the
+          `signing` and `sign` jobs, and only they, run in it. Leave empty
+          otherwise: those two jobs are then skipped, so no job of the dev
+          lane ever names an environment.
+        required: false
+        default: ""
+        type: string
+    # No `secrets:` block, on purpose. The signing secrets are not passed by
+    # the caller: they are environment secrets of `inputs.environment`, which
+    # GitHub resolves for a job that runs in that environment (and, for
+    # `production`, only on main). All four set: the production APK is
+    # release-signed. None set: it falls back to the debug build signed with
+    # the checked-in keystore (the pre-2026-11-07 behaviour) and warns. Some
+    # set: the job fails.
+    outputs:
+      version_name:
+        description: Application version name read from frontend/package.json
+        value: ${{ jobs.android.outputs.version_name }}
+      version_sha:
+        description: Short commit SHA the APK was built from
+        value: ${{ jobs.android.outputs.version_sha }}
+      artifact_name:
+        description: >-
+          Name of the uploaded APK artifact, empty unless upload_apk is true.
+          For the release variant it is the artifact the sign job uploads
+          (the signed APK); a caller job that `needs:` this workflow only
+          starts after the sign job has finished.
+        value: ${{ jobs.android.outputs.artifact_name }}
+      version_code:
+        description: Android versionCode this APK was built with
+        value: ${{ jobs.android.outputs.version_code }}
+      release_tag:
+        description: Tag the caller's release job must publish this APK under
+        value: ${{ jobs.android.outputs.release_tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs only for the production APK, and only there in the environment that
+  # holds the signing secrets. For every other caller (the dev lane) the job
+  # is skipped rather than run with an empty `environment:`, so its output is
+  # empty and `android` falls back to the debug variant. With upload_apk but
+  # no environment it is skipped too, and `android`'s input validation fails.
+  signing:
+    name: Android signing mode
+    if: inputs.upload_apk && inputs.environment != ''
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # release or debug; empty when this job is skipped.
+      variant: ${{ steps.signing.outputs.variant }}
+    steps:
+      # TEMPORARY: remove the debug fallback once the release key exists
+      # (DEPLOYMENT.md, "Android release signing"); production then has one
+      # path, release-signed only, failing without the secrets.
+      # Picks how the production APK is signed. Release signing with a key that
+      # lives only in CI secrets is the goal: the checked-in debug keystore
+      # (password "android") lets anyone with the repository build an APK that
+      # installs as an update over the real one, and the debug build ships
+      # debuggable. The owner deferred creating that key (2026-11-07), so:
+      #   all four secrets set -> variant=release: `android` runs an unsigned
+      #                           assembleRelease, `sign` signs it
+      #   none set             -> variant=debug, assembleDebug with the
+      #                           checked-in keystore and no -PdevBuild, i.e.
+      #                           what production shipped before 2026-11-07;
+      #                           warns in the log and the step summary
+      #   some set             -> fail: that is a misconfiguration
+      # Values are only tested for emptiness here, never printed.
+      - name: Prepare release signing
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          present=()
+          missing=()
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -n "${!name}" ]; then present+=("ANDROID_${name}"); else missing+=("ANDROID_${name}"); fi
+          done
+          if [ "${#present[@]}" -eq 0 ]; then
+            msg="Production APK is debug-signed: release keystore not configured (DEPLOYMENT.md → Android release signing)"
+            echo "::warning::${msg}"
+            echo "- :warning: ${msg}" >> "$GITHUB_STEP_SUMMARY"
+            echo "variant=debug" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Release signing is partly configured. Set: ${present[*]}. Missing: ${missing[*]}. Set all four or none; see DEPLOYMENT.md, 'Android release signing'." >&2
+            exit 1
+          fi
+          # Decoded only to count its bytes. The keystore file is written in
+          # the sign job, which has no dependency code on its runner.
+          if ! bytes="$(printf '%s' "$KEYSTORE_BASE64" | base64 -d | wc -c)" || [ "$bytes" -eq 0 ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 did not decode to a keystore." >&2
+            exit 1
+          fi
+          echo "variant=release" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Android
+    needs: signing
+    # `signing` is skipped outside the production APK; that must not skip
+    # this job too. A failed signing check (secrets partly set) still stops it.
+    if: ${{ !cancelled() && needs.signing.result != 'failure' }}
+    runs-on: ubuntu-latest
+    # Generous: green runs take well under 10 minutes. The cap exists so a hung
+    # Gradle daemon costs 25 minutes, not GitHub's default 360.
+    timeout-minutes: 25
+    outputs:
+      version_name: ${{ steps.version.outputs.name }}
+      version_sha: ${{ steps.version.outputs.sha }}
+      artifact_name: ${{ steps.version.outputs.artifact }}
+      version_code: ${{ steps.version.outputs.code }}
+      release_tag: ${{ steps.version.outputs.tag }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Validate build inputs
+        shell: bash
+        # Runs before checkout, so it cannot use the job's `frontend`
+        # working-directory default — that path does not exist yet.
+        working-directory: .
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          SUPABASE_URL: ${{ inputs.supabase_url }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+          UPLOAD_APK: ${{ inputs.upload_apk }}
+          DEV_ARTIFACT: ${{ inputs.dev_artifact }}
+          SIGNING_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          if [ "$UPLOAD_APK" = "true" ] && [ "$DEV_ARTIFACT" = "true" ]; then
+            echo "upload_apk and dev_artifact are mutually exclusive: a release APK must not carry the .dev suffix." >&2
+            exit 1
+          fi
+          # Without it the signing job was skipped and the signing secrets
+          # were never looked up, so the APK would silently come out
+          # debug-signed even once the release key exists.
+          if [ "$UPLOAD_APK" = "true" ] && [ -z "$SIGNING_ENVIRONMENT" ]; then
+            echo "environment is required when upload_apk is true: it names the GitHub environment that holds the ANDROID_* signing secrets (production)." >&2
+            exit 1
+          fi
+          if [ "$UPLOAD_APK" != "true" ] && [ -n "$SIGNING_ENVIRONMENT" ]; then
+            echo "environment is only for the production APK (upload_apk true); a dev or gate build must not run in '${SIGNING_ENVIRONMENT}'." >&2
+            exit 1
+          fi
+          # Both failures below are silent at runtime, which is why they are
+          # caught here instead: a missing backend URL falls back to
+          # http://localhost:8000 (infrastructure/runsGateway.ts) - on a phone
+          # that is the phone - and a missing web URL makes updateCheck.ts
+          # no-op, so the app can never tell the user a newer build exists.
+          # Neither turns CI red on its own; the APK builds perfectly either way.
+          if [ "$UPLOAD_APK" = "true" ] || [ "$DEV_ARTIFACT" = "true" ]; then
+            test -n "$API_BASE_URL" || {
+              echo "api_base_url is required when upload_apk or dev_artifact is true: this APK is installed on real devices and must know where the backend lives." >&2
+              exit 1
+            }
+            # Same class of silent failure: with either Supabase value blank
+            # the bundle builds NullAuthSession, auth.enabled is false and the
+            # Account tab never appears. v2.3.0-build543 shipped that way.
+            case "$SUPABASE_URL" in
+              https://*.supabase.co) ;;
+              *)
+                echo "::error::supabase_url must be the https://<ref>.supabase.co project URL when upload_apk or dev_artifact is true (got '${SUPABASE_URL}'): without it sign-in is off in this APK." >&2
+                exit 1
+                ;;
+            esac
+            # The key is not printed: it is public, but a wrong value pasted
+            # here could be a secret one.
+            case "$SUPABASE_PUBLISHABLE_KEY" in
+              sb_publishable_?*) ;;
+              *)
+                echo "::error::supabase_publishable_key must be the project's sb_publishable_... key when upload_apk or dev_artifact is true. Never a secret or service_role key: it is compiled into a public APK." >&2
+                exit 1
+                ;;
+            esac
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # versionCode is the commit count below, which is 1 at the default
+          # fetch-depth of 1 - every build would claim to be version 1.
+          fetch-depth: 0
+      # Before anything runs the wrapper: fails unless gradle-wrapper.jar
+      # matches a checksum Gradle published for a real release.
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-frontend
+      - uses: ./.github/actions/setup-android
+      # `android:sync` runs `build:mobile`, and Next inlines NEXT_PUBLIC_* at
+      # build time — so these values are baked into the static export the APK
+      # ships, not read at runtime. They have to be set here, or the APK is
+      # permanently pointed at whatever the fallback is (localhost for the
+      # backend; sign-in off for Supabase). inject-csp.mjs reads the same
+      # environment, so the Supabase origin lands in the export's CSP.
+      # NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_NOINDEX, which the web Dockerfile
+      # also takes, are deliberately absent: they only feed canonical links,
+      # robots.txt and the sitemap, none of which an APK serves.
+      - run: npm run android:sync
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ${{ inputs.api_base_url }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.supabase_url }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+      # Proves the values reached the export the APK bundles, not just the
+      # step's environment: the Supabase host in the JS and its origin in the
+      # CSP meta of the entry page. Only for APKs that reach a device.
+      - name: Check sign-in is compiled into the export
+        if: inputs.upload_apk || inputs.dev_artifact
+        env:
+          SUPABASE_URL: ${{ inputs.supabase_url }}
+        run: |
+          origin="${SUPABASE_URL%/}"
+          host="${origin#https://}"
+          grep -rqF --include='*.js' "$host" out/_next/static || {
+            echo "::error::The mobile export's JS does not contain ${host}: sign-in would be off in this APK." >&2
+            exit 1
+          }
+          grep -o "connect-src[^;\"]*" out/index.html | grep -qF "$origin" || {
+            echo "::error::out/index.html's CSP does not allow ${origin}: sign-in requests would be blocked." >&2
+            exit 1
+          }
+          echo "Sign-in compiled in: ${host} in the JS, ${origin} in the CSP."
+      - id: version
+        env:
+          TAG_PREFIX: ${{ inputs.tag_prefix }}
+          # release for a release-signed production APK; debug for the
+          # debug-signed production fallback, the dev artifact and the plain
+          # gate (the signing step is skipped there, so its output is empty).
+          # Drives the Gradle task, the output directory and the artifact name.
+          VARIANT: ${{ needs.signing.outputs.variant || 'debug' }}
+        run: |
+          name="$(node -p "require('./package.json').version")"
+          sha="$(git rev-parse --short HEAD)"
+          code="$(git rev-list --count HEAD)"
+          {
+            echo "name=${name}"
+            echo "sha=${sha}"
+            echo "code=${code}"
+            echo "variant=${VARIANT}"
+            echo "tag=${TAG_PREFIX}${name}-build${code}"
+            echo "artifact=videolens-ai-v${name}-code${code}-${sha}-${VARIANT}"
+          } >> "$GITHUB_OUTPUT"
+      # Values reach Gradle through the environment, never interpolated into
+      # the command line, so a version string with shell metacharacters cannot
+      # run anything. No signing variable is ever set here: build.gradle
+      # configures release signing only when all four ANDROID_* variables are
+      # present, so assembleRelease produces an unsigned APK, which the sign
+      # job signs. The debug build uses the checked-in keystore as before.
+      - env:
+          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
+          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
+          BUILD_REF: ${{ steps.version.outputs.sha }}
+          VARIANT: ${{ steps.version.outputs.variant }}
+          DEV_BUILD: ${{ inputs.dev_artifact }}
+        run: |
+          case "$VARIANT" in
+            release) assemble=assembleRelease ;;
+            *) assemble=assembleDebug ;;
+          esac
+          dev_flag=""
+          if [ "$DEV_BUILD" = "true" ]; then dev_flag="-PdevBuild=true"; fi
+          # shellcheck disable=SC2086 # dev_flag is empty or one fixed flag
+          ./gradlew "$assemble" testDebugUnitTest \
+            "-PappVersionName=${APP_VERSION_NAME}" \
+            "-PappVersionCode=${APP_VERSION_CODE}" \
+            "-PbuildRef=${BUILD_REF}" \
+            $dev_flag
+        working-directory: frontend/android
+      - name: Write version manifest
+        if: inputs.upload_apk
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          COMMIT: ${{ steps.version.outputs.sha }}
+          RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}
+          VARIANT: ${{ steps.version.outputs.variant }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const out = "android/app/build/outputs/apk/" + process.env.VARIANT + "/version.json";
+            fs.writeFileSync(out, JSON.stringify({
+              versionCode: Number(process.env.VERSION_CODE),
+              versionName: process.env.VERSION_NAME,
+              commit: process.env.COMMIT,
+              releaseUrl: process.env.RELEASE_URL,
+            }, null, 2) + "\n");
+          '
+      # debug: the final, debug-signed artifact the release job downloads.
+      # release: the unsigned APK for the sign job, as `<artifact>-unsigned`,
+      # kept one day; the sign job uploads the signed APK as `<artifact>`.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.upload_apk
+        with:
+          name: ${{ steps.version.outputs.variant == 'release' && format('{0}-unsigned', steps.version.outputs.artifact) || steps.version.outputs.artifact }}
+          # release/ or debug/, whichever variant the signing job chose.
+          path: |
+            frontend/android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/*.apk
+            frontend/android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/version.json
+          if-no-files-found: error
+          retention-days: ${{ steps.version.outputs.variant == 'release' && 1 || 30 }}
+      # The dev/testing APK. Short retention, no manifest, never a release:
+      # it exists so a PR's change can be installed on a phone beside the
+      # production app, nothing more.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.dev_artifact
+        with:
+          name: videolens-ai-dev-v${{ steps.version.outputs.name }}-code${{ steps.version.outputs.code }}-${{ steps.version.outputs.sha }}
+          path: frontend/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  # Release variant only (all four ANDROID_* secrets set, upload_apk true).
+  # Besides the emptiness check in `signing`, the only job that receives the
+  # signing secrets. It checks nothing out and runs no npm or Gradle: its tools
+  # are the JDK and the Android SDK build-tools, pinned as in setup-android.
+  # Untested until the release key exists; DEPLOYMENT.md, "Android release
+  # signing", says what the first run does and how to check it.
+  sign:
+    name: Android release signing
+    needs: [signing, android]
+    if: needs.signing.outputs.variant == 'release'
+    # Never empty here: variant is only `release` when `signing` ran, which
+    # needs a non-empty environment.
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install Android build-tools
+        shell: bash
+        run: sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.android.outputs.artifact_name }}-unsigned
+          path: unsigned
+      - name: Align, sign and verify
+        shell: bash
+        env:
+          ARTIFACT: ${{ needs.android.outputs.artifact_name }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          bt="${sdk}/build-tools/36.0.0"
+          if [ ! -x "${bt}/zipalign" ] || [ ! -x "${bt}/apksigner" ]; then
+            echo "::error::zipalign/apksigner not found under '${bt}'." >&2
+            exit 1
+          fi
+          shopt -s nullglob
+          apks=(unsigned/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one unsigned APK, found ${#apks[@]}." >&2
+            exit 1
+          fi
+          test -f unsigned/version.json || { echo "::error::version.json is missing from the unsigned artifact." >&2; exit 1; }
+          ks="${RUNNER_TEMP}/release.keystore"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          test -s "$ks" || { echo "::error::ANDROID_KEYSTORE_BASE64 did not decode to a keystore." >&2; exit 1; }
+          mkdir -p signed
+          aligned="${RUNNER_TEMP}/aligned.apk"
+          out="signed/${ARTIFACT}.apk"
+          # zipalign before apksigner: a v2+ signature covers the whole file,
+          # so any change after signing breaks it. -P 16 page-aligns stored
+          # native libraries for 16 KB page devices.
+          "${bt}/zipalign" -P 16 -f 4 "${apks[0]}" "$aligned"
+          "${bt}/zipalign" -c -P 16 4 "$aligned"
+          # apksigner reads both passwords from the environment (env:NAME);
+          # they never appear on a command line.
+          "${bt}/apksigner" sign \
+            --ks "$ks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$out" \
+            "$aligned"
+          # Prints the signer certificate (public data): its DN and SHA-256
+          # digest are what DEPLOYMENT.md says to compare with the release key.
+          "${bt}/apksigner" verify --verbose --print-certs "$out" | tee "${RUNNER_TEMP}/verify.txt"
+          if grep -q 'CN=Android Debug' "${RUNNER_TEMP}/verify.txt"; then
+            echo "::error::The APK carries an Android debug certificate, not the release key." >&2
+            exit 1
+          fi
+          cp unsigned/version.json signed/version.json
+          {
+            echo "### Release-signed APK"
+            echo
+            echo '```'
+            grep -E 'Signer #1 certificate (DN|SHA-256 digest)' "${RUNNER_TEMP}/verify.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.android.outputs.artifact_name }}
+          path: |
+            signed/*.apk
+            signed/version.json
+          if-no-files-found: error
+          retention-days: 30

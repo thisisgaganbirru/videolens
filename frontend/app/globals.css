@@ -1,445 +1,5956 @@
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 */
+/* Hallmark · genre: editorial · theme: custom (owner handoff — see app/tokens.css)
+ * nav: flat top bar (web) / floating bottom dock + More sheet (installed app)
+ * footer: compact bar, web shell only
+ * reference: docs/frontend/design-direction-editorial.md, design/shots/*
+ *
+ * Phase 1 of the editorial redesign restyled BASE and SHELL/NAV/FOOTER;
+ * Phase 2 rebuilt Analyze (intake, progress, results — the ANALYZE section
+ * near the end of the components layer) and retired the legacy token
+ * aliases. Phase 3 rebuilt History as a poster grid (HISTORY block). Phase 4
+ * rebuilt API key, Releases, Privacy, Terms and Offline (PAGES block) and
+ * retired the Terminal-era panel frame (.tab-view/.surface/.pane): every view
+ * is a `.view-scroll` section. `.col-label`/`.card-label` stay for the two
+ * dev-only preview harnesses.
+ *
+ * Mobile-first @media (min-width: ...) throughout.
+ *
+ * pre-emit critique: P5 H4 E4 S5 R5 V4
+ */
 @import "./tokens.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+html {
+  height: 100%;
+  /* themed scrollbars — Firefox */
+  scrollbar-color: var(--color-border-strong) var(--color-paper);
+  scrollbar-width: thin;
+}
+
 html,
 body {
-  min-width: 20rem;
+  /* 320 CSS px, the narrowest phone width this layout is built for — in px,
+     not rem (refinement 10): as `20rem` it grew with the root font size, so
+     at Android font scale 1.3 the page claimed 416px on a 320px screen and
+     everything past 320 (the nav's theme toggle, the update prompt's right
+     edge) was cut off. */
+  min-width: 320px;
   overflow-x: clip;
 }
 
+/* The whole app is locked to exactly one viewport — the page itself never
+   scrolls. Every band below claims its height from this chain by measurement
+   (flex), never by subtracting a guessed constant from 100vh. */
+body {
+  margin: 0;
+  height: 100vh; /* fallback for engines without dvh */
+  height: 100dvh; /* mobile browser chrome grows and shrinks */
+  overflow: clip; /* not `hidden` — hidden creates a scroll trap on iOS */
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The blocking redirect script (application/landingRedirect.ts, in the root
+   layout's head) sets this on <html> as it navigates away, so the page is
+   never painted on its way through. Here rather than in landing.css because
+   the Capacitor `.html` hop can fire on whichever document answered. */
+:root[data-redirecting] body {
+  visibility: hidden;
+}
+
+/* No serif here on purpose. Most h2/h3 in the app are UI labels; headlines
+   and reading text opt in by class (`.view-title`, `.intake-title`,
+   `.run-title`, `.result-title`, `.prose-serif`). */
 h1,
 h2,
 h3 {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
-}
-
-body {
-  background: transparent;
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-size: 1rem;
 }
 
 ::selection {
   background: var(--color-accent);
-  color: var(--color-accent-ink);
+  color: var(--color-on-accent);
+}
+
+/* themed scrollbars — WebKit/Blink. Mouse-and-trackpad devices only. Styling
+   `::-webkit-scrollbar` at all turns an overlay scrollbar into a classic one
+   that takes 10px of layout width, and on a touch device (the Android WebView,
+   phones) that made the whole page jump ~10px sideways between a view that
+   scrolls and one that does not. Left unstyled there, the platform's overlay
+   scrollbar takes no width (refinement 1, item 8). */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-paper);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border: 2px solid var(--color-paper);
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-accent);
+  }
 }
 
 @layer components {
-  .safe-area-frame {
-    min-height: 100dvh;
-    padding-top: var(--safe-top);
-    padding-right: var(--safe-right);
-    padding-bottom: var(--safe-bottom);
-    padding-left: var(--safe-left);
-  }
+  /* ========================================================================
+     SHELL — nav band / active view (flex:1) / footer band, inside one viewport
+     ======================================================================== */
 
-  .page-shell {
-    width: min(100%, calc(var(--content-width) + (var(--page-gutter) * 2)));
-    margin-inline: auto;
-    padding-inline: var(--page-gutter);
-  }
+  /* The scroll container. Only place in the app allowed to scroll the page as
+     a whole; it exists so the stacked mobile layout has somewhere to go.
 
-  .surface-panel {
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
-  }
-
-  /* Hallmark · component: source-card · genre: atmospheric · theme: Midnight Glass
-   * states: default · hover · focus · active · expanded · unavailable-content
-   * contrast: token-paired text and focus treatments
-   */
-  .source-card {
-    display: flex;
+     `container-type: inline-size` is what lets the nav and footer hairlines
+     run edge to edge from inside the centred `.shell`: `100cqi` is this box's
+     content width with the scrollbar already excluded, where `100vw` would
+     include it and hand the page a horizontal scrollbar. */
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
     width: 100%;
-    min-width: 0;
+    display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    overflow: clip;
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    padding: var(--space-4);
+    overflow-y: auto;
+    container-type: inline-size;
   }
 
-  .source-card__header {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-3);
+  .shell {
+    width: 100%;
+    max-width: var(--shell-width);
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    /* safe areas: the footer sits at the very bottom, where the iOS home
+       indicator and Android gesture bar live */
+    padding-top: 0;
+    padding-inline: max(var(--page-gutter), var(--safe-left), var(--safe-right));
+    padding-bottom: max(var(--space-sm), var(--safe-bottom));
+    /* mobile default: the shell takes its natural height and .viewport scrolls
+       it. min-height keeps it at least a full frame tall so the footer lands
+       on the bottom edge of a short page. */
+    flex: 0 0 auto;
+    min-height: 100%;
   }
 
-  .source-card__origin {
+  /* Analyze is the exception on mobile: the results pane bounds itself and
+     scrolls its own content, so the nav and footer never travel. Exactly one
+     frame tall, not "at least" — with min-height the shell can still grow and
+     hand a scrollbar back to the page. */
+  .shell[data-frame="fixed"] {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .shell > main[data-view] {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+  }
+
+  .shell[data-frame="fixed"] > main[data-view] {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Analyze has no inner pane since Phase 2: the section itself is the
+     scroller from 32rem up (see the RESPONSIVE block), between the fixed nav
+     and footer, and only when its content is taller than the band. It is
+     pulled out to the viewport edges the same way the nav and footer bands
+     are, so its scrollbar sits at the window edge rather than inside the
+     gutter, and padded back in so content keeps the shell's left edge. */
+  .shell > main.view-scroll {
+    margin-inline: calc((100% - 100cqi) / 2);
+    padding-inline: calc((100cqi - 100%) / 2);
+    /* Refinement 3, #2: the containing block for absolutely positioned
+       descendants (Tailwind's `.sr-only` spans). Without it they resolved
+       against `.viewport`, escaped this scroller's clipping, and gave the
+       whole frame ~320px of scroll on API key (landscape, 360x640): nav and
+       dock rode up the screen. */
+    position: relative;
+  }
+
+  /* Full-bleed bands inside the centred shell: pull out to the viewport edge,
+     then pad back in by the same amount so their contents still line up with
+     the shell's content edge (the 48px / 16px gutter on the boards). */
+  .nav-wrap,
+  .page-end {
+    margin-inline: calc((100% - 100cqi) / 2);
+    padding-inline: calc((100cqi - 100%) / 2);
+  }
+
+  /* The footer isn't pinned to the viewport edge — it follows the active view,
+     and lands in the same place on every tab because each view occupies the
+     identical band between the nav and here. Sticky on mobile keeps it on the
+     bottom edge once the page IS long enough to scroll. */
+  .page-end {
+    flex-shrink: 0;
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: var(--color-paper);
+    border-top: var(--rule-w) solid var(--color-rule);
+    /* `.shell` already reserves the bottom safe gutter. Reach back into it and
+       re-apply the same value as padding rather than adding a second one:
+       without the negative margin the footer sits one whole gutter higher on a
+       `flow` route than on a `fixed` one. The padding stays because it is what
+       carries the band's background to the bottom edge while it is stuck
+       mid-scroll — drop it and content shows through underneath the footer. */
+    margin-bottom: calc(-1 * max(var(--space-sm), var(--safe-bottom)));
+    padding-bottom: max(var(--space-sm), var(--safe-bottom));
+  }
+
+  .shell[data-frame="fixed"] .page-end {
+    position: static;
+    margin-top: var(--space-sm);
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  /* ---- top bar (both shells) ----
+     A flat band with a hairline under it, as on every board: brand left,
+     controls right. Sticky so it stays put on a phone, where `.viewport`
+     scrolls the stacked layout; on wider screens nothing behind it scrolls and
+     sticky is inert. Carries the phone menu's open state (`data-menu-open`)
+     because the toggle that drives it lives here. */
+  .nav-wrap {
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-paper);
+    border-bottom: var(--rule-w) solid var(--color-rule);
+    /* On native Android/iOS the status bar sits right where the bar would
+       otherwise start; --safe-top is 0 in a normal browser tab. */
+    padding-top: var(--safe-top);
+  }
+
+  /* Refinement 13 (D-R12-1): the bar's chrome is capped in px so it stops
+     growing with the root font. At 320 px and 150% text the rem-sized bar
+     (28.5px wordmark, two 66px buttons, 24px gaps) needed 361px of a 272px
+     row and pushed Menu 41px off-screen; at 200% it was 161px off. Every
+     `min(<rem>, <px>)` below equals the old rem value at 100%, so normal
+     scale is pixel-identical; past it the bar holds still. The buttons stay
+     44px — a target does not get easier to hit by growing past that — and
+     the wordmark is a logotype, so it may stop at 22px while the body text
+     keeps scaling. Content-driven, not a breakpoint: nothing here reads the
+     viewport width. */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: min(var(--space-sm), 16px);
+    min-height: min(4.25rem, 68px);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: min(0.5rem, 8px);
+    font-size: min(1.1875rem, 22px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  .brand-mark {
+    /* 26px beside a 19px word at 100%; the same ratio at the 22px cap. */
+    width: min(1.625rem, 30px);
+    height: min(1.625rem, 30px);
+    flex-shrink: 0;
+  }
+  .brand-ring {
+    stroke: var(--color-ink);
+  }
+  .brand-dot {
+    fill: var(--color-accent);
+  }
+  /* Phase 5c: the brand is a link to the landing page in a browser tab and a
+     plain wordmark in the installed app, which has no landing page (`/`
+     redirects to `/app` there). Both are rendered; `data-shell` picks one. */
+  .brand--link {
+    text-decoration: none;
+    border-radius: var(--radius-control);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .brand--link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  .brand--static {
+    display: none;
+  }
+  :root[data-shell="app"] .brand--link {
+    display: none;
+  }
+  :root[data-shell="app"] .brand--static {
+    display: inline-flex;
+  }
+
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: min(0.5rem, 8px);
+  }
+
+  /* ---- desktop destinations (web shell only, from 48rem) ----
+     Four labels in a row; the current one is a filled ink pill. Hidden below
+     48rem, where the same four live in the full-screen menu instead. */
+  .nav-links {
+    display: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-right: 0.5rem;
+  }
+  .nav-tab {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1.125rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-muted);
+    transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+  }
+  .nav-tab[aria-current="page"] {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .nav-tab:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* The pressed frame. A link that navigates in place gives no other signal
+     that the tap landed. */
+  .nav-tab:not([aria-current="page"]):active {
+    background: var(--color-tint);
+  }
+
+  /* ---- round icon buttons in the bar (theme toggle, menu toggle) ---- */
+  .theme-toggle,
+  .menu-toggle {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+  .theme-toggle:focus-visible,
+  .menu-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .theme-toggle:active,
+  .menu-toggle:active {
+    background: var(--color-tint);
+  }
+  .theme-toggle svg,
+  .menu-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+  /* Which glyph shows is decided by the attribute the blocking script in
+     layout.tsx stamps, not by React state — that keeps the toggle free of any
+     hydration mismatch and correct on the very first paint. The boards draw
+     the moon in light mode (the action: go dark) and a sun in dark. */
+  .theme-toggle .icon-sun {
+    display: none;
+  }
+  :root[data-theme="dark"] .theme-toggle .icon-moon {
+    display: none;
+  }
+  :root[data-theme="dark"] .theme-toggle .icon-sun {
+    display: block;
+  }
+
+  /* ---- Account button (web top bar, from 48rem) ----
+     The fifth destination drawn as a round button at the far right, in the
+     same 44px frame as the theme toggle: the person glyph signed out, the
+     email's initial signed in. Current = the filled ink the text tabs use, so
+     "you are here" reads the same across the row. Hidden wherever the inline
+     tabs are (the phone menu keeps Account as a row, the installed dock as an
+     item); the unlayered 48rem rule at the end of the file shows it. */
+  .nav-account {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out);
+  }
+  .nav-account svg {
+    width: 18px;
+    height: 18px;
+  }
+  .nav-account__initial {
+    font-family: var(--font-ui);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .nav-account[aria-current="page"] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .nav-account:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .nav-account:not([aria-current="page"]):active {
+    background: var(--color-tint);
+  }
+  /* Signed out (owner, 2026-11-14): a labelled pill instead of the bare
+     glyph, which did not say what it did. The secondary button voice (ink
+     hairline, transparent, 600 weight) at the bar's 44px height and the text
+     tabs' 15px size, so it reads as the row's one call to action without a
+     second green fill competing with the view's own primary. Current = the
+     same filled ink as above. Shown and hidden by the `.nav-account` rules. */
+  .nav-account--signin {
+    width: auto;
+    padding: 0 1.125rem;
+    background: transparent;
+    border-color: var(--color-ink);
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* ---- phone menu (web shell, below 48rem) ----
+     Not a drawer over the page: it takes the content band's place, between
+     the top bar and the footer, as on the Web "Menu" board. It is a sibling of
+     `.nav-wrap` inside `.shell`, so the flex chain measures its height the
+     same way it measures every view — no constant subtracted from 100dvh.
+     While it is open the views are display:none (see the 48rem query), so
+     they leave the tab order and the accessibility tree with it. */
+  .menu-panel {
+    display: none;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding-block: var(--space-md);
+  }
+  .nav-wrap[data-menu-open="true"] + .menu-panel {
+    display: flex;
+  }
+  .menu-item {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: 3.75rem;
+    padding: 0 var(--space-sm);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .menu-item svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+  }
+  .menu-item[aria-current="page"] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .menu-item:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .menu-item:not([aria-current="page"]):active {
+    background: var(--color-tint);
+  }
+  /* The first of the two minor rows (Gemini key): extra space above it so the
+     menu reads as two groups (UX fix spec 6.1). After `.menu-item`, whose
+     `all: unset` would otherwise clear it. */
+  .menu-item--minor-first {
+    margin-top: var(--space-md);
+  }
+
+  /* `.icon-action` is the results view's copy/share button — not part of the
+     bar, kept on its own rule so restyling the bar can't move it. */
+  .icon-action {
+    all: unset;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    color: var(--color-ink);
+    border: var(--rule-w) solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out);
+  }
+  .icon-action:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .icon-action svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  /* Same confirmation the old text button gave by swapping its label to
+     "copied" — the icon swaps to a check, and this tints it so the change
+     reads at a glance rather than only on close inspection. */
+  .icon-action[data-state="copied"] {
+    color: var(--color-accent);
+  }
+
+  /* Micro-label for the panel tabs and legal pages (History, API key,
+     Releases, Privacy, Terms — Phases 3-4): small, tracked-out, muted, on a
+     rule. Analyze uses `.section-label` instead (no rule), as drawn. */
+  .col-label {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    margin: 0;
+    flex-shrink: 0;
+    padding-bottom: var(--space-2xs);
+    border-bottom: var(--rule-w) solid var(--color-rule);
+  }
+  .label-count {
+    float: right;
+    letter-spacing: 0.1em;
+    color: var(--color-muted);
+  }
+
+  /* ---- the four rungs of "something is not right", lightest first ----
+     Pick by what the thing IS, not by how bad it feels:
+
+       .pending-note  one line, neutral ink. Nothing is wrong: content is
+                      absent, pending, or not applicable yet.
+       .error-note    the same line at danger ink. Something WAS rejected, and
+                      the control that caused it is right there — so the note
+                      needs no box and no recovery control of its own.
+       .intake-alert  the intake card's one exception: a form-level submit
+                      failure (server unreachable, submit rejected), boxed in
+                      danger-soft at the top of the card, per the owner.
+                      Field-level rejections stay .error-note.
+       .error-inline  a panel-scoped failure region: danger rule, the panel's
+                      own reading size, and a retry control. Defined further
+                      down.
+       .run-notice    the whole run failed (or lost its connection): the
+                      progress view's notice card with its own actions. Lives
+                      in the ANALYZE section; do not reach for it in a panel.
+
+     .pending-note and .error-note share every metric on purpose — they are one
+     note in two inks, and a rejection should not also change size or rhythm. */
+  .pending-note,
+  .error-note {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-muted);
+  }
+  .error-note {
+    color: var(--color-danger);
+  }
+
+  .reset-link {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+    flex-shrink: 0;
+    width: fit-content;
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+  .reset-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* ========================================================================
+     MICRO-LABEL — used by the dev-only preview harnesses
+     ======================================================================== */
+
+  .card-label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    margin: 0 0 var(--space-sm);
+  }
+  /* ---- the panel-inline failure ----
+     Deliberately not the progress view's `.run-notice`, which is sized for a
+     whole run having failed and carries its own actions. Rendered around one
+     sentence inside a panel it would carry full-view weight.
+
+     So this speaks the system's own language instead: a rule and alignment, no
+     box, at the panel's own reading size (0.8rem, matching the old history row's
+     title — a notch above .pending-note's 0.74rem, because a failure outranks
+     "Loading…", and well below the 0.92rem of a failed view). The retry
+     control it now carries is what earns it the two-element stack rather than a
+     bare line; the danger rule is the only chromatic mark. */
+  .error-inline {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-1);
+    gap: var(--space-xs);
+    max-width: var(--measure);
+    /* 2px, not the 1px hairline every structural rule uses: at 1px with no fill
+       behind it this read as a stray divider rather than as a flag. */
+    border-left: calc(var(--rule-w) * 2) solid var(--color-danger);
+    padding: var(--space-2xs) 0 var(--space-2xs) var(--space-sm);
+  }
+  .error-inline p {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: var(--color-ink-2);
   }
 
-  .source-card__platform {
+  /* ========================================================================
+     CAPABILITIES - what this deployment says about itself (GET
+     /api/capabilities), shown only when part of it is degraded or
+     unavailable. There is deliberately no healthy rendering: a permanent
+     "all systems operational" strip is chrome that tells a user nothing they
+     can act on.
+
+     Editorial Phase 2 (2026-11-01): a compact surface card with the same edge
+     and radius family as .run-notice, one line by default (dot, sentence,
+     "Details"). Severity rides on the dot and the state word only, and only
+     `unavailable` is red: the palette has one danger token and no warning
+     token, and an amber here is how a one-accent system becomes a traffic
+     light. `degraded` is a neutral dot.
+     ======================================================================== */
+
+  .cap-notice {
+    padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    /* Refinement 15: the head stacks when the sentence would get too narrow
+       beside the toggle (see the @container rule after .cap-toggle). The
+       query is in em of this box, so font-size is pinned to the root; every
+       size inside is rem already, so nothing else moves. */
+    container: cap-notice / inline-size;
+    font-size: 1rem;
+  }
+  .cap-notice[data-tone="bad"] {
+    border-color: var(--color-danger-border);
+  }
+
+  /* The slot is the polite live region. It carries no `:empty` rule — that
+     would drop the region from the accessibility tree before the report lands.
+     An empty div is already zero-height; spacing lives on the notice. */
+  .cap-slot > .cap-notice {
+    margin-bottom: var(--space-md);
+  }
+  .cap-field-note {
+    margin-top: var(--space-2xs);
+  }
+  .cap-panel-note {
+    margin-bottom: var(--space-sm);
+  }
+
+  .cap-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+  .cap-dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--color-muted);
+  }
+  [data-tone="bad"] > .cap-dot,
+  .cap-notice[data-tone="bad"] .cap-head > .cap-dot {
+    background: var(--color-danger);
+  }
+  .cap-summary-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--color-ink);
+    /* Not `anywhere`: that let the 84px column at 412/200% split "Limite/d"
+       and "downl/oads". The stacking below keeps the column wide enough for
+       whole words; `break-word` only splits a single word longer than the
+       full line, which no real sentence here has. */
+    overflow-wrap: break-word;
+  }
+
+  /* Text button, 44px tall so it is a real target on any pointer. */
+  .cap-toggle {
+    all: unset;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    cursor: pointer;
+    font-family: inherit;
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    border-radius: 999px;
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    padding: var(--space-1) var(--space-3);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 1rem;
-    text-transform: uppercase;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-accent-strong);
+  }
+  .cap-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .cap-toggle:active {
+    opacity: 0.7;
+  }
+  .cap-chevron {
+    width: 1rem;
+    height: 1rem;
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .cap-toggle[aria-expanded="true"] .cap-chevron {
+    transform: rotate(180deg);
+  }
+  /* Refinement 15 (device round 16): the toggle scales with the text, so at
+     large text it took the line and left the sentence a sliver (84px at
+     412/200%, 32px at 360/200%). Measured in rem: dot + two gaps are 1.75,
+     the widest toggle ("Details" + chevron) 5.21, so the sentence gets the
+     box less ~6.96rem. Below 15em it would get under ~9em of its own 0.875rem
+     text (two or three words a line), so the toggle drops to its own line,
+     its label lined up under the sentence (dot 0.5 + gap 0.625 − the
+     toggle's own 0.625 padding). 320px at 100% has 16.6em and keeps the one
+     line it always had. */
+  @container cap-notice (width < 15em) {
+    .cap-head {
+      flex-wrap: wrap;
+      /* the toggle's own 44px box is the air above its label */
+      row-gap: 0;
+    }
+    .cap-summary-text {
+      flex-basis: calc(100% - 1.125rem);
+    }
+    .cap-toggle {
+      margin-inline-start: 0.5rem;
+    }
   }
 
-  .source-card__platform-icon {
+  .cap-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin: 0.25rem 0.5rem 0.5rem 0;
+    padding-top: var(--space-xs);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .cap-detail[hidden] {
+    display: none;
+  }
+  .cap-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+  .cap-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .cap-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem var(--space-sm);
+    min-width: 0;
+  }
+  .cap-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .cap-state {
+    font-size: 0.8125rem;
+    color: var(--color-ink-2);
+  }
+  .cap-state[data-tone="bad"] {
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  .cap-unchecked {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+  .cap-row-detail {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cap-legend {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+
+  /* The one-row note beside the control it affects (URL field, API key
+     panel): no card, just the dot and the sentence. */
+  .cap-callout {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .cap-callout > .cap-dot {
+    position: relative;
+    top: -0.0625rem;
+  }
+  .cap-callout strong {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  /* ========================================================================
+     CONTROLS
+     ======================================================================== */
+
+  /* Text input. 52px tall and 12px round, as drawn on the intake board; the
+     border is the darker --color-input-border (3:1 against both the card and
+     paper — a text field's edge is a UI boundary WCAG 1.4.11 measures). */
+  .field {
+    flex: 1 1 20rem;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 1rem;
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-input-border);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
+    padding: 0.75rem 1rem;
+    transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+  }
+  input.field {
+    height: 3.25rem;
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+  .field:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  /* The transcript search: same field, pill-shaped and one step shorter. */
+  input.field-pill {
+    height: 2.75rem;
+    border-radius: var(--radius-pill);
+    padding-inline: 1rem;
+  }
+
+  .btn {
+    all: unset;
+    /* `all: unset` also unsets box-sizing back to content-box, which silently
+       breaks the 44px minimum below: `min-height` would measure the CONTENT
+       and the button paints taller than drawn. Measured, not reasoned about. */
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.25;
+    min-height: 2.75rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-control);
+    text-align: center;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2xs);
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out), transform var(--dur-instant) var(--ease-in);
+  }
+  .btn svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+  }
+  .btn:active {
+    transform: translateY(1px) scale(0.99);
+  }
+  /* A control that is busy rather than unavailable stays focusable — a focused
+     element that becomes `disabled` gets blurred to <body>, which loses a
+     keyboard user's place mid-retry. It still has to stop looking pressable. */
+  .btn[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.55;
+  }
+  .btn[aria-disabled="true"]:active {
+    transform: none;
+  }
+  .btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* The one filled-green control per view: Analyze link, Download .md. */
+  .btn-primary {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .btn-primary:disabled {
+    background: var(--color-tint);
+    color: var(--color-muted);
+    cursor: not-allowed;
+  }
+  /* Near-black fill: the recovery actions on the progress boards (Try again,
+     Try now). Neutral on purpose — green there would read as "it worked". */
+  .btn-ink {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .btn-ink:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  /* Outlined. The ink border is the boards' "Browse files" / "Analyze another
+     file" — darker than --color-border-strong, which is for icon buttons. */
+  .btn-secondary {
+    background: transparent;
+    color: var(--color-ink);
+    border: var(--rule-w) solid var(--color-ink);
+  }
+  .btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-secondary[data-state="copied"] {
+    color: var(--color-on-accent);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+  .btn-pill {
+    border-radius: var(--radius-pill);
+  }
+  .btn-block {
+    width: 100%;
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: 1.25rem 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+  .divider::before,
+  .divider::after {
+    content: "";
+    flex: 1;
+    height: var(--rule-w);
+    background: var(--color-rule);
+  }
+
+  /* The drop zone: a compact dashed row, paper-filled (a well inside the white
+     card) — upload glyph in an accent-soft disc, title over limits, and the
+     outlined Browse button pinned right. On a narrow card the button wraps
+     onto its own full-width line rather than squeezing the text. */
+  .drop {
+    border: var(--rule-w) dashed var(--color-input-border);
+    border-radius: var(--radius-control);
+    background: var(--color-paper);
+    padding: var(--space-sm);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+  }
+  .drop-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+  .drop-text {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .drop p {
+    margin: 0;
+  }
+  .drop-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* "Drop …" only where dropping is possible: the drop zone's title and the
+     intake lede (refinement 2, #5) each carry both wordings, one shown.
+     `display: none` keeps the hidden one out of the accessibility tree. */
+  .only-touch {
+    display: none;
+  }
+  @media (hover: none) {
+    .only-pointer {
+      display: none;
+    }
+    .only-touch {
+      display: inline;
+    }
+  }
+  .drop .hint {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+  }
+  .drop .btn {
+    flex: none;
+  }
+  @media (max-width: 30rem) {
+    .drop .btn {
+      flex: 1 1 100%;
+    }
+  }
+  .drop[data-dragging="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+
+  /* Run-status pill: soft fill, strong ink, a dot. One per tone; none of them
+     is a solid fill any more — the pill labels the screen, the notice card
+     below it carries the weight. */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    padding: 0.375rem 0.875rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-accent-strong);
+    background: var(--color-accent-soft);
+  }
+  /* the pip inherits the pill's own text colour so it stays legible on every
+     tone */
+  .status .pip {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .status[data-tone="processing"] .pip,
+  .status[data-tone="queued"] .pip {
+    animation: pip-pulse 1.1s var(--ease-in-out) infinite;
+  }
+  .status[data-tone="failed"] {
+    color: var(--color-danger);
+    background: var(--color-danger-soft);
+  }
+  /* Connection lost is not a fourth severity — it is the processing pill with
+     its claim withdrawn: neutral tint, ink-2 text, a still muted dot. Never
+     danger-coloured; the run has not failed, we have only stopped hearing
+     about it. */
+  .status[data-tone="lost"] {
+    color: var(--color-ink-2);
+    background: var(--color-tint);
+  }
+  .status[data-tone="lost"] .pip {
+    background: var(--color-muted);
+  }
+
+  /* ---- what the analysis could actually look at ----
+     Rendered only when a run came back `captions_only`: every download route
+     failed, so the backend analyzed the subtitle track and there were no
+     frames. Nothing renders on the normal path, which is the same rule
+     .cap-notice follows on a healthy deployment — a permanent "this analysis
+     saw the video" band would be chrome.
+
+     Same left-ruled, boxless geometry as .error-inline and .cap-notice, and
+     restated rather than shared for the reason the third instance of it always
+     is: those two are namespaced to a panel failure and to
+     /api/capabilities, and borrowing either would couple this to a feature it
+     has nothing to do with.
+
+     Neutral --color-border-strong, never --color-danger. The run SUCCEEDED; the
+     salvage is the good outcome and the caveat is a qualifier on scope, much
+     closer to .cap-unverified's "read off configuration, not checked" than to
+     a fault. Danger ink here would say the result is broken, and the palette
+     still declares exactly one danger token and no warning token.
+
+     0.78rem matches .cap-line: below .prose's 0.86rem reading size because
+     this is a qualifier and not content, and no new type size. */
+  .completeness-note {
+    flex-shrink: 0;
+    max-width: var(--measure);
+    margin: 0 0 var(--space-sm);
+    /* 2px, matching .error-inline: at the 1px structural hairline with no fill
+       behind it a rule this short reads as a stray divider. */
+    border-left: calc(var(--rule-w) * 2) solid var(--color-border-strong);
+    padding: var(--space-2xs) 0 var(--space-2xs) var(--space-sm);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .completeness-note strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  /* ---- result tabs ----
+     Underlined tabs, not a segmented control: labels at their natural widths
+     with a fixed gap (28px desktop, 20px phone) on one full-width 1px rule;
+     the selected tab's 2px accent underline sits on that rule, overlapping it
+     by 1px with no gap.
+
+     The row is a sideways scroller so a very narrow phone scrolls rather than
+     wraps or truncates. A scroll container clips its descendants, which is
+     why two things are not done the obvious way:
+     - the rule is the list's own background (positioned on the content box's
+       bottom edge), not a border the tabs pull themselves over with
+       margin-bottom: -1px — that 1px is exactly what the clip removes;
+     - the list carries 4px of padding (cancelled by negative margin, so
+       nothing moves) so the focus ring's 2px offset is not clipped either. */
+  .tab-list {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 1.75rem;
+    flex-shrink: 0;
+    overflow-x: auto;
+    /* A tab brought into view (chosen, or focused by the arrow keys) stops
+       clear of the edge chevrons' fade, not underneath it (refinement 11). */
+    scroll-padding-inline: 48px; /* = .tab-more width: 44px + the list's 4px padding */
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 4px;
+    margin: -4px;
+    background-image: linear-gradient(var(--color-rule), var(--color-rule));
+    background-origin: content-box;
+    background-clip: content-box;
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% var(--rule-w);
+  }
+  .tab-list::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    all: unset;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-muted);
+    min-height: 2.75rem;
+    padding: 0.5rem 0 0.625rem;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+  .tab[aria-selected="true"] {
+    color: var(--color-ink);
+    border-bottom-color: var(--color-accent);
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  /* Refinement 11 (D-R10-2): when the row does not fit (a narrow phone with
+     large text) it says it scrolls. ResultsView sets data-more-start/-end
+     from the list's scroll position; the matching side gets a fade into the
+     card surface with a chevron on it. The fade stops one rule-width above
+     the bottom, so the 1px row rule stays continuous under it. Nothing shows
+     when the tabs fit: at the normal text size the row overflows only below
+     360 CSS px (at 320 it is 41px too wide, so the chevron shows there).
+     Refinement 12 (device QA): the list bleeds 4px past the wrapper on each
+     side (the focus-ring padding above, cancelled by -4px margin), and its
+     scrollport is that padding box. Pinned to the wrapper's edges, the fades
+     left those 4px open and tab text peeked past each chevron. They now
+     start at the list's outer edge (--tab-bleed) and are widened by the same
+     amount, so the covered band still ends where scroll-padding stops a
+     chosen tab: 48px in from the scrollport. The fade and chevron are fixed
+     px, not rem: they only appear when the text is large, and a rem fade
+     grew with it (61px a side at 130%, 92px at 200%) until no tab fit
+     between the two. */
+  .tab-scroller {
+    --tab-bleed: 4px; /* = .tab-list padding / negative margin */
+    position: relative;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .tab-more {
+    all: unset;
+    box-sizing: border-box;
+    position: absolute;
+    top: 0;
+    bottom: var(--rule-w);
+    z-index: 1;
+    width: calc(44px + var(--tab-bleed));
+    display: none;
+    align-items: center;
+    cursor: pointer;
+    color: var(--color-ink);
+  }
+  .tab-more svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tab-more--start {
+    left: calc(-1 * var(--tab-bleed));
+    justify-content: flex-start;
+    background: linear-gradient(to right, var(--color-surface) 70%, transparent);
+  }
+  .tab-more--end {
+    right: calc(-1 * var(--tab-bleed));
+    justify-content: flex-end;
+    background: linear-gradient(to left, var(--color-surface) 70%, transparent);
+  }
+  .tab-scroller[data-more-start="true"] .tab-more--start,
+  .tab-scroller[data-more-end="true"] .tab-more--end {
+    display: inline-flex;
+  }
+
+  .panel {
+    display: none;
+    opacity: 0;
+    padding-top: var(--space-md);
+  }
+  .panel[data-active="true"] {
+    display: block;
+    animation: panel-in var(--dur-mid) var(--ease-out) 50ms forwards;
+  }
+  .panel:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* ========================================================================
+     READING
+     ======================================================================== */
+
+  /* UI-face reading text — panels, legal pages, offline. */
+  .prose {
+    max-width: var(--measure);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: var(--color-ink-2);
+  }
+  .prose strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  /* The result's own reading text (Notes, TL;DR, transcript fallbacks), set in
+     Newsreader as drawn. Its measure is its own token: a serif sets narrower
+     per character than Hanken, so the UI measure would run long.
+     --measure-serif is checked in the browser, not assumed — see
+     results-view.md for the measured characters per line. */
+  .prose-serif {
+    max-width: var(--measure-serif);
+    margin: 0;
+    font-family: var(--font-serif);
+    /* 18px on a phone (ResultsWeb.png), 19px from tablet up (Results.png). */
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 48rem) {
+    .prose-serif {
+      font-size: 1.1875rem;
+    }
+  }
+  .prose-serif > :first-child {
+    margin-top: 0;
+  }
+  .prose-serif > :last-child {
+    margin-bottom: 0;
+  }
+  .prose-serif p {
+    margin: 0 0 var(--space-sm);
+  }
+  .prose-serif h3,
+  .prose-serif h4,
+  .prose-serif h5 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--color-ink);
+    margin: var(--space-lg) 0 var(--space-2xs);
+  }
+  .prose-serif h3 {
+    font-size: 1.5rem;
+  }
+  .prose-serif h4 {
+    font-size: 1.25rem;
+  }
+  .prose-serif h5 {
+    font-size: 1.1875rem;
+  }
+  /* Logical sides (refinement 6, RES-14): a list the notes mark dir="auto"
+     and that turns out right-to-left keeps its marker gutter on the right. */
+  .prose-serif ul,
+  .prose-serif ol {
+    margin: 0 0 var(--space-sm);
+    padding-inline-start: 1.5rem;
+  }
+  .prose-serif ul {
+    list-style: disc;
+  }
+  .prose-serif ol {
+    list-style: decimal;
+  }
+  .prose-serif li {
+    margin-bottom: 0.4rem;
+    padding-inline-start: 0.25rem;
+  }
+  .prose-serif li::marker {
+    color: var(--color-ink);
+  }
+  .prose-serif strong {
+    font-weight: 600;
+  }
+  /* A quote in the notes is the model's pull-out, drawn in the same panel as
+     the TL;DR's key takeaway (accent-soft, serif) but unlabelled: the label
+     belongs only to the TL;DR's first sentence (.takeaway below), which the
+     owner chose to call the key takeaway. Labelling every quote would invent
+     structure the result does not have. */
+  .prose-serif blockquote,
+  .takeaway {
+    margin: var(--space-lg) 0;
+    padding: var(--space-md);
+    border-radius: var(--radius-poster);
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+    font-size: 1.25rem;
+    line-height: 1.5;
+  }
+  .prose-serif blockquote p:last-child {
+    margin-bottom: 0;
+  }
+  /* TL;DR key takeaway: the summary's first sentence (split in
+     components/takeaway.ts) under a small-caps label, as on the boards. */
+  .takeaway {
+    margin-top: 0;
+  }
+  .takeaway:last-child {
+    margin-bottom: 0;
+  }
+  .takeaway-label {
+    display: block;
+    margin-bottom: var(--space-2xs);
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent-strong);
+  }
+  .takeaway .takeaway-text {
+    margin: 0;
+  }
+  .prose-serif code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    background: var(--color-tint);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+  }
+  .prose-serif pre {
+    margin: 0 0 var(--space-sm);
+    overflow-x: auto;
+    padding: var(--space-sm);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-paper);
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .prose-serif pre code {
+    background: transparent;
+    padding: 0;
+  }
+  .prose-serif hr {
+    margin: var(--space-lg) 0;
+    border: 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .notes-table {
+    margin: 0 0 var(--space-sm);
+    overflow-x: auto;
+  }
+  .notes-table table {
+    border-collapse: collapse;
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+  }
+  /* `start`, not `left` (refinement 6, RES-14): each cell is dir="auto", so
+     a right-to-left cell aligns right and the rest stay left. */
+  .notes-table th,
+  .notes-table td {
+    text-align: start;
+    padding: 0.4rem 0.6rem;
+    border-bottom: var(--rule-w) solid var(--color-rule);
+    vertical-align: top;
+  }
+  .notes-table thead {
+    border-bottom: var(--rule-w) solid var(--color-border-strong);
+  }
+  .notes-table th {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* ---- timestamped rows (Transcript, On-screen) ---- */
+  .t-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    max-width: var(--measure-serif);
+    margin-bottom: var(--space-xs);
+  }
+  .t-search {
+    position: relative;
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .t-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: var(--measure-serif);
+  }
+  .t-row {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--space-sm);
+    padding: 0.75rem 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .t-list[data-times="off"] .t-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A multi-slide post: "Slide 12" needs a wider column than "1:05", with a
+     video slide's time under it in muted. Times-off still wins. */
+  .t-list[data-slides="on"]:not([data-times="off"]) .t-row {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+  }
+  .t-time--slide {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .t-slide-time {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+  .t-time {
+    padding-top: 0.15rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .t-body {
+    min-width: 0;
+  }
+  .t-speaker {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .t-text {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    color: var(--color-ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .t-list mark {
+    background: var(--color-accent-soft);
+    color: inherit;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--color-accent-soft);
+  }
+  .t-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2xs);
+    padding: var(--space-md) 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+    max-width: var(--measure-serif);
+  }
+
+  /* On-screen, text only (design/newshots/ResultsOnScreenText*.png): a muted
+     line of context, then time | text rows on a 40rem measure with hairlines
+     between them and none under the last. The text keeps the model's line
+     breaks, one item per line. */
+  .t-intro {
+    margin: 0 0 0.875rem;
+    max-width: 40rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .t-list--screen {
+    max-width: 40rem;
+  }
+  .t-list--screen .t-row {
+    grid-template-columns: 3rem minmax(0, 1fr);
+    padding: 0.75rem 0;
+  }
+  .t-list--screen .t-time {
+    padding-top: 0.25rem;
+  }
+  .t-list--screen .t-text {
+    line-height: 1.65;
+  }
+  .screen-text {
+    max-width: 40rem;
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: var(--rule-w) solid var(--color-rule);
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--color-ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 48rem) {
+    .t-list--screen .t-row {
+      grid-template-columns: 3.75rem minmax(0, 1fr);
+    }
+  }
+
+  /* Slide pictures (2026-11-27): a carousel's On-screen rows carry the
+     slide's picture. Phone: picture above the text, as wide as the row up to
+     16rem. From 40rem: a 7.5rem picture column beside the text; the list
+     widens by that column (40 -> 46rem) so the serif text keeps roughly the
+     measure it had. The box is a fixed 4:5 (Instagram's tallest feed shape)
+     so rows never jump while pictures decode; the picture is `contain`ed in
+     it, never cropped, on the neutral tint that is also the no-picture
+     placeholder. No new tokens. The selectors repeat `.t-row` and the
+     attribute so they outrank `.t-list[data-slides="on"]` above. */
+  .t-list--screen[data-images="on"] {
+    max-width: 46rem;
+  }
+  .t-list--screen[data-images="on"] .t-row.slide-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  .slide-thumb {
+    position: relative;
+    width: min(100%, 16rem);
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background: var(--color-tint);
+    box-shadow: inset 0 0 0 var(--rule-w) var(--color-rule);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .slide-img,
+  .slide-placeholder {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+  }
+  .slide-img {
+    object-fit: contain;
+    -webkit-user-drag: none;
+  }
+  /* The History poster's duration badge, bottom-left so it never sits on a
+     slide's page-number corner. */
+  .slide-badge {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.125rem 0.4375rem;
+    border-radius: 0.4375rem;
+    background: var(--color-ink);
+    color: var(--color-surface);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .slide-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .slide-label {
+    padding-top: 0;
+  }
+  .slide-seg {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .slide-none {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  @media (min-width: 40rem) {
+    .t-list--screen[data-images="on"] .t-row.slide-row {
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: start;
+    }
+    .slide-thumb {
+      width: 100%;
+    }
+  }
+
+  /* The results title band: serif title left, actions right. On a phone the
+     actions drop under the title and Download takes the remaining width
+     (ResultsMobile.png). */
+  .result-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-sm) var(--space-md);
+    min-width: 0;
+    margin-bottom: var(--space-md);
+  }
+  .result-title {
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  /* Refinement 11 (D-R10-2): the row wraps. At 320-360 px with large text
+     the icons plus "Download .md" are wider than the card, and the pill used
+     to run out past the card edge ("Download .m"). Now Download drops to its
+     own line (and fills it on a phone) instead; at normal sizes everything
+     still fits on one line, so nothing moves there. max-width and a normal
+     white-space are the last resort for a pill wider than the card alone. */
+  .result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2xs);
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .result-download {
+    padding-inline: 1.125rem;
+    max-width: 100%;
+    white-space: normal;
+  }
+  /* Copy's visible confirmation (refinement 4, RES-05): "Transcript copied"
+     in a small ink label under the button for the tick's two seconds.
+     Absolutely placed, so it covers a sliver of the tab row rather than
+     pushing it down and back. Opacity only; reduced motion keeps the fade
+     short (the global reduced-motion rule). */
+  .copy-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .copy-flash {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    left: 0;
+    z-index: 2;
+    padding: 0.3125rem 0.625rem;
+    border-radius: var(--radius-control);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: copy-flash-in var(--dur-short) var(--ease-out);
+  }
+
+  .disclosure {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+  }
+  .disclosure:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .disclosure svg {
+    width: 1rem;
+    height: 1rem;
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .disclosure[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  /* ========================================================================
+     HISTORY — poster grid (Phase 3; design/shots/HistoryA*.png,
+     HistoryMobile.png, HistoryWeb.png). Serif page header, filter pills +
+     search + sort, day-bucketed groups of 3:4 posters (16:9 spanning two
+     columns for landscape runs). Thumbnails are flat --poster-N tints until
+     real thumbnails exist; the tint is a stable hash of run_id
+     (components/history.ts).
+     ======================================================================== */
+
+  .history {
+    padding-top: clamp(1.5rem, 0.9rem + 2.6vw, 3rem);
+    padding-bottom: var(--space-xl);
+    min-width: 0;
+  }
+  .history-lede {
+    margin: 0.5rem 0 0;
+    max-width: 30rem;
+    font-size: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .history-state {
+    margin-top: var(--space-lg);
+  }
+
+  /* ---- controls ----
+     Phone (HistoryWeb.png, HistoryMobile.png): search on the first row, then
+     the pill row, which scrolls sideways and bleeds off the right edge as
+     drawn. The boards drew no sort on a phone; refinement 4 (HIS-03) puts it
+     at the end of the search row, where it costs the field ~7rem and no new
+     row. From 48rem: pills left, search and sort right, one row. DOM order is
+     pills, search, sort — the desktop reading order. */
+  /* Refinement 11 (device QA): on a phone this is a wrapping flex row, not
+     the two-row grid it was. With large text at 320 px the sort select took
+     so much of the search row that the placeholder clipped ("Search your").
+     The field now has a floor (see .history-search; refinement 12 moved it
+     from 8.5rem to the placeholder's width in ch), and when
+     the field and the sort cannot both meet it the sort drops under the
+     field. At normal sizes the row is unchanged: search, sort, then pills. */
+  .history-controls {
+    margin-top: var(--space-md);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    align-items: center;
+  }
+  .history-filters {
+    grid-area: filters;
+    order: 1;
+    flex: 1 1 100%;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* room for the 2px + 2px focus ring, which a scroll box would clip */
+    padding: 0.25rem;
+    margin: -0.25rem;
+    margin-right: calc(-1 * var(--page-gutter));
+    padding-right: var(--page-gutter);
+  }
+  .history-filters::-webkit-scrollbar {
+    display: none;
+  }
+  /* Refinement 12 (device QA): the field's floor is measured in the
+     placeholder's own characters, not rem. "Search runs" is 11 characters;
+     12ch (ch tracks the field's actual font size, whatever scales it) plus
+     the pill's 1rem + 1rem padding is always wide enough for it, so the sort
+     drops under the field before the placeholder could clip. 8.5rem was not:
+     at Android font scale 1.5 the text outgrew it while the sort still fit
+     beside it ("Search ru"). Alone on its row the field takes the full
+     width. At 100% text the floor is ~140px, so the phone row is unchanged
+     at 320-430 px; from 48rem the grid below takes over. */
+  .history-search {
+    grid-area: search;
+    flex: 1 1 calc(12ch + 2rem);
+    min-width: 0;
+    font-size: 1rem; /* = .field, so ch here is the field's ch */
+  }
+  .history-search .field {
+    width: 100%;
+  }
+  /* Chromium's clear glyph is a fixed off-palette blue; Escape still clears
+     the field, and the no-matches state carries "Show all runs". */
+  .history-search .field::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .history-sort {
+    grid-area: sort;
+    flex: 0 0 auto;
+    position: relative;
+  }
+
+  .filter-pill {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1.125rem;
+    border-radius: var(--radius-pill);
+    border: var(--rule-w) solid var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .filter-pill[aria-pressed="true"] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .filter-pill:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .sort-select {
+    appearance: none;
+    box-sizing: border-box;
+    height: 2.75rem;
+    padding: 0 2.5rem 0 1.125rem;
+    border-radius: var(--radius-pill);
+    border: var(--rule-w) solid var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .sort-select:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .sort-chevron {
+    position: absolute;
+    right: 0.875rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.5rem;
+    color: var(--color-ink);
+    pointer-events: none;
+  }
+
+  /* ---- groups ---- */
+  .history-group {
+    margin-top: var(--space-md);
+  }
+  .history-group + .history-group {
+    margin-top: var(--space-lg);
+  }
+  .history-group-label {
+    margin: 0 0 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  /* ---- the grid ----
+     2 columns on a phone, 5 on the desktop board, 3 and 4 between. `dense`
+     back-fills the hole a two-column landscape poster leaves at a row's end;
+     `align-items: start` keeps a row from stretching posters to the tallest
+     title in it. */
+  .poster-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    align-items: start;
+    gap: 1.25rem 0.875rem;
+  }
+  .poster-item {
+    min-width: 0;
+  }
+  .poster-item[data-orientation="landscape"] {
+    grid-column: span 2;
+  }
+
+  .poster {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-poster);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poster:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+
+  .poster-thumb {
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 4;
+    border-radius: var(--radius-poster);
+    overflow: hidden;
+    background: var(--poster-1);
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .poster-item[data-orientation="landscape"] .poster-thumb {
+    aspect-ratio: 16 / 9;
+  }
+  .poster-thumb[data-tint="2"] { background: var(--poster-2); }
+  .poster-thumb[data-tint="3"] { background: var(--poster-3); }
+  .poster-thumb[data-tint="4"] { background: var(--poster-4); }
+  .poster-thumb[data-tint="5"] { background: var(--poster-5); }
+  /* The stored poster (Phase 5a): covers the whole thumb under the chips and
+     the hover veil; the tint behind it shows only while it decodes, and is
+     the whole poster when there is no image (audio, failed, older runs). */
+  .poster-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    user-select: none;
+  }
+  /* hover wash: an ink veil faded in by opacity, so nothing reflows */
+  .poster-thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-ink);
+    opacity: 0;
+    transition: opacity var(--dur-short) var(--ease-out);
+    pointer-events: none;
+  }
+  .poster:active .poster-thumb {
+    transform: scale(0.985);
+  }
+
+  /* Chips invert with the theme, as drawn: the platform chip and play disc
+     are surface-on-tint (white in light, near-black in dark); the duration
+     chip is the ink pill (dark in light, pale in dark). */
+  .poster-chip,
+  .poster-badge {
+    position: absolute;
+    z-index: 1;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .poster-chip {
+    top: 0.625rem;
+    left: 0.625rem;
+    max-width: calc(100% - 1.25rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.1875rem 0.5625rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .poster-badge {
+    right: 0.625rem;
+    bottom: 0.625rem;
+    padding: 0.125rem 0.4375rem;
+    border-radius: 0.4375rem;
+    background: var(--color-ink);
+    color: var(--color-surface);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Run state takes the duration's slot. Failed is the muted danger notice,
+     not a red alarm: red is for errors and this is one, quietly. */
+  .poster-badge[data-kind="failed"] {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    box-shadow: inset 0 0 0 var(--rule-w) var(--color-danger-border);
+  }
+  /* Expired (refinement 6, RUN-13) is the processing chip's neutral
+     surface: the server forgot the run, nothing failed that the user can
+     fix, so it is not drawn as an error. */
+  .poster-badge[data-kind="processing"],
+  .poster-badge[data-kind="expired"] {
+    background: var(--color-surface);
+    color: var(--color-ink-2);
+    font-weight: 600;
+  }
+
+  .poster-play {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -1.25rem 0 0 -1.25rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .poster-glyph {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .poster-glyph[data-glyph="play"] {
+    fill: currentColor;
+    /* a triangle's optical centre sits right of its box centre */
+    transform: translateX(1px);
+  }
+  .poster-glyph[data-glyph="audio"] {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .poster-title {
+    margin-top: 0.625rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.33;
+    color: var(--color-ink);
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  .poster-title[data-fallback] {
+    color: var(--color-muted);
+  }
+  .poster-date {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  /* ---- empty / no matches ---- */
+  .history-empty {
+    margin-top: var(--space-xl);
+    max-width: 28rem;
+  }
+  .history-empty-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  .history-empty-body {
+    margin: 0.5rem 0 var(--space-md);
+    line-height: 1.55;
+    color: var(--color-ink-2);
+  }
+
+  /* ---- saved to the account (2026-11-14, docs/frontend/saved-history.md) ----
+     Tokens only. The plan-ended and held notices are the quiet surface card
+     the Account page uses for plan notices; the browser-only group is the
+     same grid under a muted label and one line; the per-run delete is a
+     small surface disc in the thumb's empty top-right corner, a 44px target
+     around a 2rem disc, so it never covers the chip or the badge. */
+  .history-notice {
+    margin-top: var(--space-md);
+    max-width: 40rem;
+    padding: var(--space-sm) 1.25rem 0.25rem;
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    color: var(--color-ink-2);
+    line-height: 1.5;
+  }
+  .history-notice p {
+    margin: 0 0 0.25rem;
+  }
+  /* Holds the open-failure line; empty and zero-height otherwise. */
+  .history-saved-alert > .error-inline {
+    margin-top: var(--space-md);
+  }
+  .history-saved-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-md);
+    margin-top: var(--space-lg);
+  }
+  .history-saved-foot > .history-delete-all {
+    margin-left: auto;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+  /* 2026-11-20: sits beside "Delete all saved runs", in the same quiet voice. */
+  .history-saved-foot > .history-remove-copies {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+  .history-saved-foot > .history-delete-all:hover,
+  .history-saved-foot > .history-remove-copies:hover {
+    color: var(--color-danger);
+  }
+  .history-saved-note {
+    margin: var(--space-2xs) 0 0;
+    font-size: 0.875rem;
+    color: var(--color-ink-2);
+  }
+  .history-local {
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .history-local > .history-group-label {
+    margin-bottom: 0.25rem;
+  }
+  .history-local-note {
+    margin: 0;
+    max-width: 34rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .history-local > .history-group {
+    margin-top: var(--space-md);
+  }
+  .history-local > .history-group + .history-group {
+    margin-top: 1.25rem;
+  }
+
+  .poster-item[data-deletable] {
+    position: relative;
+  }
+  .poster-item[data-deletable] .poster-chip {
+    max-width: calc(100% - 3.5rem);
+  }
+  .poster-delete {
+    all: unset;
+    box-sizing: border-box;
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    border-radius: var(--radius-pill);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poster-delete__disc {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink-2);
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .poster-delete__icon {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  .poster-delete:hover .poster-delete__disc {
+    color: var(--color-danger);
+  }
+  .poster-delete:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+  .poster[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  /* First page on its way: blank posters the size of real ones. */
+  .history-ghost .poster {
+    cursor: default;
+  }
+  .history-ghost-label {
+    display: block;
+    width: 4.5rem;
+    height: 1em;
+    border-radius: 4px;
+    background: var(--color-tint);
+  }
+  .history-ghost-thumb {
+    background: var(--color-tint);
+  }
+  .history-ghost-line {
+    display: block;
+    width: 80%;
+    height: 0.875rem;
+    border-radius: 4px;
+    background: var(--color-tint);
+  }
+  .history-ghost-line--short {
+    width: 45%;
+    height: 0.75rem;
+    margin-top: 0.375rem;
+  }
+
+  .confirm-dialog__error {
+    margin-top: var(--space-sm);
+  }
+  .confirm-dialog .update-prompt__text p {
+    margin: 0;
+  }
+  .confirm-dialog .update-prompt__text p + p {
+    margin-top: var(--space-2xs);
+  }
+
+  @media (min-width: 40rem) {
+    .poster-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem 1.25rem;
+    }
+    .poster-play {
+      width: 2.75rem;
+      height: 2.75rem;
+      margin: -1.375rem 0 0 -1.375rem;
+    }
+  }
+  @media (min-width: 48rem) {
+    .history-controls {
+      margin-top: var(--space-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 16.25rem) auto;
+      grid-template-areas: "filters search sort";
+      gap: var(--space-2xs);
+    }
+    .history-filters {
+      flex-wrap: wrap;
+      overflow: visible;
+      margin-right: -0.25rem;
+      padding-right: 0.25rem;
+    }
+    .history-group {
+      margin-top: var(--space-lg);
+    }
+    .history-group + .history-group {
+      margin-top: var(--space-xl);
+    }
+  }
+  @media (min-width: 52rem) {
+    .poster-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .poster-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  /* ========================================================================
+     PAGES — Phase 4: API key, Releases, Privacy, Terms, Offline, built to
+     design/phase4-boards/ (desktop 1280, Web = phone browser, Mobile =
+     installed app). A centred 43.5rem column (the boards' 696px), a serif
+     title with the lede tight under it, white cards on paper, a tint panel
+     for asides. Same title rule as History (`.history-title`). The boards
+     were rendered with fallback fonts: sizes, weights and spacing are
+     matched, not glyph shapes.
+     ======================================================================== */
+
+  .view-head {
+    min-width: 0;
+  }
+  /* 36px on a phone, 48px from ~1280 — both boards' measured cap heights. */
+  .view-title,
+  .history-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2.25rem, 1.75rem + 1.6vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    color: var(--color-ink);
+  }
+  /* Tight under the title, as drawn: the lede is the title's second line,
+     not a new block. */
+  .view-lede {
+    margin: 0;
+    max-width: 43.5rem;
+    font-size: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+    line-height: 1.55;
+    color: var(--color-ink-2);
+  }
+  .view-state {
+    margin-top: var(--space-lg);
+  }
+
+  /* The centred page column. The title's cap line sits ~32px under the nav
+     on a phone and ~64px at 1280, as the boards measure. */
+  .key-page,
+  .releases,
+  .legal-page {
+    width: 100%;
+    max-width: 43.5rem;
+    margin-inline: auto;
+    padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
+    padding-bottom: var(--space-xl);
+    min-width: 0;
+  }
+
+  /* ---- API key ---- */
+  .key-notice {
+    margin: var(--space-md) 0 0;
+  }
+  .key-card {
+    margin-top: var(--space-md);
+    padding: 1.25rem;
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+  }
+  .key-label {
+    display: block;
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .key-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+  input.key-field {
+    flex: 1 1 auto;
+    height: 3rem;
+    /* the dots of a masked key read better tracked out, as drawn */
+    letter-spacing: 0.04em;
+  }
+  /* Chromium draws the mask bullets at the field's font size; one step up
+     matches the board's weight of dot. */
+  input.key-field[type="password"],
+  input.key-field[data-masked] {
+    font-size: 1.125rem;
+  }
+  input.key-field[type="text"]:not([data-masked]) {
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  /* 2026-11-20: where the engine can mask a text field, the key is one, so
+     no password manager offers to save it (ApiKeyPanel.tsx). */
+  input.key-field[data-masked] {
+    -webkit-text-security: disc;
+  }
+  .key-reveal {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-control);
+    border: var(--rule-w) solid var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+  .key-reveal svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .key-reveal[aria-pressed="true"] {
+    background: var(--color-tint);
+  }
+  .key-reveal:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .key-reveal:active {
+    transform: translateY(1px);
+  }
+  .key-error {
+    margin-top: 0.5rem;
+  }
+  .key-help {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+  }
+  /* The Gemini key page's sign-in line while it is not yet known whether it
+     applies: its space is held, unseen and inert (see ApiKeyPanel). */
+  .key-signin-ghost {
+    visibility: hidden;
+  }
+  /* A session is stored on this device (pre-paint stamp): a signed-in visit
+     never shows the line, so it holds nothing, from the first paint. */
+  :root[data-session] .key-signin-ghost {
+    display: none;
+  }
+  .key-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+  .key-actions .btn {
+    min-height: 3rem;
+    padding-inline: 1.5rem;
+  }
+  /* The board's Remove key has a grey edge, not the ink edge of the progress
+     view's secondary actions: removing is quieter than recovering. Still the
+     3:1 input-border tone, so the button's boundary is visible. */
+  .key-remove {
+    border-color: var(--color-input-border);
+  }
+  .key-status-slot {
+    margin: 0;
+    min-width: 0;
+  }
+  .key-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  .key-status[data-tone="saved"] {
+    padding: 0.3125rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .key-status svg {
     width: 0.875rem;
     height: 0.875rem;
     flex-shrink: 0;
   }
 
-  .source-card__action,
-  .source-card__creator-link,
-  .source-card__disclosure {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
+  .key-guide {
+    margin-top: 1.25rem;
+    padding: 1.25rem;
+    background: var(--color-tint);
+    border-radius: var(--radius-card);
   }
-
-  .source-card__action {
-    display: inline-flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--color-accent-hover);
-    font-size: 0.75rem;
-    font-weight: 650;
-    line-height: 1rem;
-    text-decoration: underline;
-    text-underline-offset: var(--space-1);
-    white-space: nowrap;
+  .key-guide-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--color-ink);
   }
-
-  .source-card__creator {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-    padding-top: var(--space-1);
+  .key-steps {
+    margin: 0.75rem 0 0;
+    padding-left: 1.375rem;
+    /* Tailwind's preflight strips list markers; the numbers are the point */
+    list-style: decimal;
+    line-height: 1.75;
+    color: var(--color-ink-2);
   }
-
-  .source-card__monogram {
-    display: grid;
-    width: 2.5rem;
-    height: 2.5rem;
-    place-items: center;
-    border-radius: 999px;
-    background: var(--color-paper-3);
-    color: var(--color-text-strong);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  .source-card__creator-link,
-  .source-card__creator-name {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-strong);
-    font-size: 0.9375rem;
-    font-weight: 700;
-    line-height: 1.25rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .source-card__creator-link {
-    min-height: 2.75rem;
-    align-content: center;
-    text-decoration: underline;
-    text-decoration-color: transparent;
-    text-underline-offset: var(--space-1);
-  }
-
-  .source-card__source-title {
-    overflow: hidden;
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .source-card__caption {
-    max-width: 65ch;
-    white-space: pre-wrap;
+  /* The safeguard line under the steps: same ink as the steps (contrast on
+     the tint is already measured for it), one size down so it reads as an
+     aside rather than a fourth step. */
+  .key-guide-note {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
     overflow-wrap: anywhere;
-    color: var(--color-text);
-    font-size: 1rem;
-    line-height: 1.55;
   }
-
-  .source-card__disclosure {
+  .key-guide-link {
     display: inline-flex;
-    min-height: 2.75rem;
     align-items: center;
-    align-self: flex-start;
-    gap: var(--space-1);
-    color: var(--color-accent-hover);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    line-height: 1rem;
-    white-space: nowrap;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    margin-top: 0.25rem;
+    font-weight: 600;
+    /* Refinement 6 (A11-07): it sits on the tint panel, where the plain
+       accent measured 4.22:1 in light. accent-strong is 6.14:1 there in
+       light and 10.1:1 in dark, so it is the link colour in both themes and
+       ink takes over on hover. */
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .key-guide-link svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .key-guide-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 
-  .source-card__chevron {
-    transition: transform var(--dur-short) var(--ease-in-out);
+  @media (min-width: 40rem) {
+    .key-card {
+      padding: 1.75rem;
+    }
+    .release-card {
+      padding: 1.75rem 1.75rem 1.25rem;
+    }
+    .key-guide {
+      padding: 1.5rem 1.75rem;
+    }
   }
 
-  .source-card__disclosure[aria-expanded="true"] .source-card__chevron {
-    transform: rotate(180deg);
+  /* ---- Account (auth phase 2, docs/frontend/auth-sign-in.md) ----
+     The API key page's anatomy (.key-page, .key-card, .key-label) with a
+     few additions: a card title, the code field, quiet text links, the
+     one-time secret and the key list. Tokens only. */
+  .acct-gap {
+    margin-top: var(--space-md);
   }
-
-  .source-card__footer {
+  .acct-gap-sm {
+    margin-top: 1rem;
+  }
+  .acct-card-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  .acct-help-top {
+    margin: 0 0 0.75rem;
+  }
+  .acct-card-title + .key-help {
+    margin-top: 0.5rem;
+  }
+  .acct-strong {
+    font-weight: 600;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .acct-field {
+    flex: 1 1 auto;
+    height: 3rem;
+  }
+  input.acct-code {
+    max-width: 14rem;
+    font-size: 1.25rem;
+    letter-spacing: 0.18em;
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-guard {
+    margin: 0.75rem 0 0;
+  }
+  .acct-links {
     display: flex;
-    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+  }
+  .acct-quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-link {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 600;
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .acct-link:hover {
+    color: var(--color-ink);
+  }
+  .acct-link[aria-disabled="true"] {
+    cursor: default;
+    color: var(--color-muted);
+  }
+  .acct-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .acct-email {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .acct-inline-code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    padding: 0.0625rem 0.3125rem;
+    border-radius: 4px;
+    background: var(--color-tint);
+    color: var(--color-ink-2);
+  }
+  .acct-create {
+    margin-top: 1.25rem;
+  }
+  .acct-create-btn {
+    flex: 0 0 auto;
+    min-height: 3rem;
+    padding-inline: 1.25rem;
+  }
+
+  /* The one-time secret: the soft-green panel the app uses for "this is
+     the thing to take away", the value itself in mono on the surface. */
+  .acct-secret {
+    margin-top: 1.25rem;
+    padding: 1.25rem;
+    border-radius: var(--radius-card);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+  .acct-secret-lede {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .acct-secret .acct-strong {
+    color: inherit;
+  }
+  .acct-secret-value {
+    display: block;
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-control);
+    border: var(--rule-w) solid var(--color-rule);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    user-select: all;
+  }
+  .acct-secret .pending-note {
+    margin: 0.5rem 0 0;
+  }
+  .acct-secret-actions {
+    margin-top: 1rem;
+  }
+
+  .acct-key-list {
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-key {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: 0.75rem 1rem;
+    padding: 0.875rem 0;
+    border-bottom: var(--rule-w) solid var(--color-rule);
   }
-
-  .source-card__stats {
+  .acct-key-text {
     display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
     min-width: 0;
-    flex-wrap: wrap;
-    gap: var(--space-3);
+    flex: 1 1 14rem;
   }
-
-  .source-card__stat,
-  .source-card__date {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
+  .acct-key-name {
+    font-weight: 600;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .acct-key-meta {
+    font-size: 0.8125rem;
     color: var(--color-muted);
-    font-size: 0.75rem;
-    line-height: 1rem;
-  }
-
-  .source-card__stat strong {
-    color: var(--color-text-strong);
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
+  .acct-key[data-revoked="true"] .acct-key-name {
+    color: var(--color-muted);
+    font-weight: 500;
+  }
+  .acct-key .btn {
+    min-height: 2.75rem;
+    padding-inline: 1.125rem;
+  }
+  .acct-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .acct-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .acct-confirm-q {
+    font-size: 0.875rem;
+    color: var(--color-ink-2);
+  }
+  .acct-danger {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--color-danger-ink);
+  }
+  .acct-danger:hover:not([aria-disabled="true"]) {
+    background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+  }
 
-  .source-card__stat span {
+  /* Delete account (auth phase 3). Last on the page, collapsed behind a
+     secondary pill. Opened, two short lists split by a hairline (what goes,
+     what stays), the typed email, then the one solid-danger control on the
+     page: red is reserved for errors and for this, never for a primary. */
+  .acct-delete-body {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-delete-lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+  .acct-delete-head {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .acct-delete-list {
+    margin: 0;
+    padding-inline-start: 1.125rem;
+    /* Tailwind's preflight strips markers; as on .key-steps, restore them */
+    list-style: disc;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+  }
+  .acct-delete-list li + li {
+    margin-top: 0.25rem;
+  }
+  .acct-delete-list li::marker {
+    color: var(--color-muted);
+  }
+  .acct-delete-note {
+    margin-top: 0.5rem;
+  }
+  .acct-delete-label {
+    margin-bottom: 0.25rem;
+  }
+  .acct-delete .error-inline:focus {
+    outline: none;
+  }
+  .acct-delete .error-inline:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .acct-focus-title:focus {
+    outline: none;
+  }
+
+  @media (min-width: 40rem) {
+    .acct-secret {
+      padding: 1.5rem 1.75rem;
+    }
+    .acct-delete-lists {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem 2rem;
+    }
+  }
+
+  /* Account-only refinement; retains the editorial tokens and shared controls. */
+  .acct-page .acct-create {
+    padding-top: var(--space-md);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-empty {
+    margin: var(--space-md) 0 0;
+    padding-top: var(--space-sm);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-key-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-delete {
+    background: transparent;
+  }
+  .acct-page .acct-card-title {
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-field {
+    min-width: 0;
+  }
+  .acct-page .btn,
+  .acct-page .acct-link {
+    white-space: nowrap;
+  }
+  @media (max-width: 30rem) {
+    .acct-page .acct-create .key-row {
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .acct-page .acct-create-btn {
+      align-self: flex-start;
+    }
+    .acct-page .acct-confirm-q {
+      flex-basis: 100%;
+    }
+  }
+  /* Account form states reuse the page's existing type and spacing scale. */
+  .acct-page .acct-form-intro {
+    margin: var(--space-2xs) 0 var(--space-md);
+  }
+  .acct-page .acct-field[readonly] {
+    background: var(--color-tint);
+    color: var(--color-muted);
+  }
+  .acct-page .acct-link:active:not([aria-disabled="true"]) {
+    color: var(--color-ink);
+  }
+
+  /* Option A, grouped list (owner's pick, 2026-11-09). Small uppercase group
+     labels (History's .history-group-label) over white grouped cards of
+     hairline rows. Keys is the only disclosure (chevron down, turns on
+     open); every other row is a link (chevron right). The page ends on two
+     quiet text controls: Sign out everywhere, then Delete account. */
+  .acct-page .acct-group {
+    margin-top: var(--space-lg);
+  }
+  .acct-page .acct-group-label {
+    margin: 0 0 var(--space-2xs);
+  }
+  .acct-page .acct-card {
+    margin-top: 0;
+    padding: 0;
+    overflow: clip;
+  }
+  .acct-page .acct-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 3.5rem;
+    padding: var(--space-xs) 1.25rem;
+    color: var(--color-ink);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .acct-page .acct-card > .acct-row + .acct-row {
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-disclosure-toggle {
+    list-style: none;
+  }
+  .acct-page .acct-disclosure-toggle::-webkit-details-marker {
+    display: none;
+  }
+  .acct-page .acct-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .acct-page .acct-row > .acct-row-title {
+    flex: 1 1 auto;
+  }
+  .acct-page .acct-row-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-row-description {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-row-meta {
+    flex: 0 0 auto;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .acct-page .acct-row-meta[data-fresh="true"] {
+    color: var(--color-accent-strong);
+    font-weight: 600;
+  }
+  .acct-page .acct-row > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: 0 0 auto;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-disclosure[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+  .acct-page .acct-details-body {
+    margin: 0 1.25rem;
+    padding: var(--space-md) 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+    min-width: 0;
+  }
+  .acct-page .acct-help-flush {
+    margin: 0;
+  }
+  /* The card clips its corners, so the ring sits inside the row. */
+  .acct-page .acct-row:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+  .acct-page .acct-row:active {
+    background: var(--color-tint);
+  }
+  @media (hover: hover) {
+    .acct-page .acct-row:hover {
+      background: var(--color-tint);
+    }
+  }
+  /* A row that only states something ("Tokens on your key", 2026-11-27):
+     the row's box and hairline, none of its pointer affordances. Counts use
+     tabular figures so the two numbers do not shimmer as they change. */
+  .acct-page .acct-row-static {
+    cursor: default;
+  }
+  .acct-page .acct-row-static:active,
+  .acct-page .acct-row-static:hover {
+    background: transparent;
+  }
+  .acct-page .acct-row-static .acct-row-description {
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-group-note {
+    margin-top: var(--space-2xs);
+  }
+
+  /* Plan (2026-11-13, docs/frontend/billing.md). One plan, so one card of
+     plain text and at most two buttons, padded like a row; no pricing table.
+     The checkout-return notice is a quiet accent line under the header; its
+     slot is always mounted (live region) and takes no space when empty. */
+  .acct-page .acct-plan {
+    padding: var(--space-md) 1.25rem;
+  }
+  .acct-page .acct-plan > .key-help {
+    margin: var(--space-2xs) 0 0;
+  }
+  .acct-page .acct-plan > .key-actions {
+    flex-wrap: wrap;
+  }
+  .acct-page .acct-plan > .key-status-slot:empty {
+    display: none;
+  }
+  /* The plan's name, in the card-title serif. Its line is held while the
+     plan is still unknown, so the rows under it do not move. */
+  .acct-page .acct-plan-name {
+    margin: 0;
+    min-height: 1.2em;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  /* Complimentary Plus (2026-11-14): one muted line under the name. The
+     held copy (plan not yet named) takes space only when the pre-paint
+     stamp says the last read here was complimentary. */
+  .acct-page .acct-plan-sub {
+    margin: var(--space-2xs) 0 0;
+    min-height: 1.5em;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-plan-sub-held {
+    display: none;
+  }
+  :root[data-plan-paid="complimentary"] .acct-page .acct-plan-sub-held {
+    display: block;
+  }
+  .acct-page .acct-plan-warning {
+    margin-top: var(--space-xs);
+  }
+  .acct-page .acct-plan-notice {
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) 1.25rem;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-weight: 600;
+  }
+  .acct-page .acct-plan-notice[data-tone="quiet"] {
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+  @media (min-width: 40rem) {
+    .acct-page .acct-plan,
+    .acct-page .acct-plan-notice {
+      padding-inline: 1.75rem;
+    }
+  }
+
+  /* Refinement, 2026-11-14 (owner's six items). Tokens only.
+     The title sits a little higher than on the other pages: this one is a
+     list to act on, and the board's gap pushed the plan card down. */
+  .acct-page {
+    padding-top: clamp(1.25rem, 0.75rem + 2.4vw, 2.75rem);
+  }
+  /* Who is signed in and the way out: one line, no card. */
+  .acct-page .acct-id {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-sm);
+    margin-top: var(--space-2xs);
+    min-width: 0;
+  }
+  .acct-page .acct-id .acct-email {
+    flex: 1 1 12rem;
+    min-width: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .acct-page .acct-signout {
+    flex: 0 0 auto;
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--color-ink-2);
+  }
+  .acct-page .acct-signout:hover {
+    color: var(--color-ink);
+  }
+  .acct-page .acct-signout[aria-disabled="true"] {
+    color: var(--color-muted);
+  }
+  .acct-page .acct-id > .acct-guard {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  .acct-page .acct-id + .acct-group,
+  .acct-page .acct-id + .sr-only + .acct-group {
+    margin-top: var(--space-sm);
+  }
+
+  /* Label left, value right, a hairline between rows. Every row is drawn
+     from the first paint; a value that has not arrived leaves its line
+     empty (min-height), so nothing moves when it lands. */
+  .acct-page .acct-facts {
+    margin: var(--space-sm) 0 0;
+  }
+  .acct-page .acct-facts-flush {
+    margin-top: 0;
+  }
+  .acct-page .acct-fact {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-sm);
+    /* Not baseline: an empty value has none, and the row would change
+       height when its text arrived. Both cells share one line box. */
+    align-items: start;
+    padding: var(--space-xs) 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-facts-flush > .acct-fact:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .acct-page .acct-fact:last-child {
+    padding-bottom: 0;
+  }
+  .acct-page .acct-fact > dt {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-fact > dd {
+    margin: 0;
+    min-height: 1.5em;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--color-ink);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-fact > .acct-fact-note {
+    grid-column: 1 / -1;
+    min-height: 1.5em;
+    font-size: 0.875rem;
+    font-weight: 400;
     color: var(--color-muted);
   }
 
-  .source-card__date {
-    white-space: nowrap;
+  /* The two tiers side by side: two equal columns, a feature label over
+     each pair of values, a hairline between features. A real table, so the
+     pairing is announced; it never scrolls sideways (fixed layout, text
+     wraps inside its half). */
+  .acct-page .acct-compare {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .acct-page .acct-compare th,
+  .acct-page .acct-compare td {
+    padding: 0;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-compare th + th,
+  .acct-page .acct-compare td + td {
+    padding-left: var(--space-sm);
+  }
+  .acct-page .acct-compare thead th {
+    padding-bottom: var(--space-xs);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+  .acct-page .acct-compare tbody th {
+    padding-top: var(--space-xs);
+    border-top: var(--rule-w) solid var(--color-rule);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-compare td {
+    padding-top: 0.125rem;
+    padding-bottom: var(--space-xs);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-compare tbody:last-child td {
+    padding-bottom: 0;
+  }
+  .acct-page .acct-compare td > strong {
+    display: block;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .acct-page .acct-compare td > .acct-figure {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-price {
+    margin: var(--space-sm) 0 0;
+    padding-top: var(--space-sm);
+    border-top: var(--rule-w) solid var(--color-rule);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: var(--color-ink-2);
+  }
+  .acct-page .acct-price > strong {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  .acct-page .acct-plan > .key-actions {
+    gap: var(--space-2xs) var(--space-md);
+    margin-top: var(--space-sm);
+  }
+  .acct-page .acct-plan > .acct-extra-terms {
+    margin-top: var(--space-sm);
+  }
+  /* The yearly price is a second way to pay, not a second call to action. */
+  .acct-page .acct-yearly {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--color-ink-2);
+  }
+  .acct-page .acct-yearly:hover {
+    color: var(--color-ink);
+  }
+  /* The narrowest phones: give the two columns the card's spare padding so
+     "Up to 10 minutes" keeps to one line. */
+  @media (max-width: 22.5rem) {
+    .acct-page .acct-plan {
+      padding-inline: var(--space-sm);
+    }
+    .acct-page .acct-compare th + th,
+    .acct-page .acct-compare td + td {
+      padding-left: var(--space-2xs);
+    }
+    .acct-page .acct-compare td > strong:not(.acct-figure) {
+      font-size: 0.9375rem;
+    }
+  }
+  /* Holds a group's height while its read is on the way: laid out, never
+     seen, never announced (aria-hidden + inert in the markup). */
+  .acct-page .acct-ghost {
+    visibility: hidden;
   }
 
-  .source-card__action:focus-visible,
-  .source-card__creator-link:focus-visible,
-  .source-card__disclosure:focus-visible {
-    outline-color: var(--color-focus);
+  /* Signed out: the way on without an account, then what else one unlocks. */
+  .acct-page .acct-continue-row {
+    margin: var(--space-2xs) 0 0;
+  }
+  .acct-page .acct-continue {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    color: var(--color-ink-2);
+  }
+  .acct-page .acct-continue:hover {
+    color: var(--color-ink);
+  }
+  .acct-page .acct-also {
+    margin: var(--space-2xs) 0 0;
+    max-width: 36rem;
+  }
+  .acct-page .acct-optional {
+    font-weight: 400;
+    color: var(--color-muted);
   }
 
-  .source-card__action:active,
-  .source-card__creator-link:active,
-  .source-card__disclosure:active {
-    transform: translateY(1px);
+  .acct-page .acct-end {
+    margin-top: var(--space-lg);
+    padding-top: var(--space-md);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-end-item + .acct-end-item {
+    margin-top: var(--space-xs);
+  }
+  .acct-page .acct-end-control {
+    color: var(--color-ink);
+  }
+  .acct-page .acct-end-control:hover {
+    color: var(--color-accent-strong);
+  }
+  .acct-page .acct-end-control[aria-disabled="true"] {
+    color: var(--color-muted);
+  }
+  .acct-page .acct-end-help {
+    margin: 0;
+    max-width: 36rem;
+  }
+  .acct-page .acct-delete-link {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-delete-link:hover {
+    color: var(--color-ink);
   }
 
-  .source-card__action[aria-disabled="true"],
-  .source-card__creator-link[aria-disabled="true"],
-  .source-card__disclosure:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
+  /* Account refinements (2026-11-14). While the plan is read (or after the
+     read failed) the Upgrade / Billing group keeps its stand-in's exact
+     height: the stand-in's card frame is shown with its contents hidden,
+     and the static lines or the "unavailable" line are painted inside that
+     frame by an overlay that never enters flow. The overlay's top is the
+     stand-in's own offset to its card: the group's top margin, one label
+     line (0.8125rem at 1.5) and the label's margin. */
+  .acct-page .acct-loading-group {
+    position: relative;
+    display: flow-root;
+  }
+  /* No read has named the plan yet (2026-11-14): both stand-ins are in the
+     markup and the pre-paint `data-plan-paid` stamp (the last plan read on
+     this device) picks one; the Upgrade card when there is no stamp. */
+  .acct-page .acct-ghost-plan {
+    display: contents;
+  }
+  .acct-page .acct-ghost-plan[data-plan="paid"],
+  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="free"] {
+    display: none;
+  }
+  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="paid"] {
+    display: contents;
+  }
+  /* Complimentary Plus last time (2026-11-14): it has no Upgrade or Billing
+     card, so while nothing has named the plan no stand-in is held. */
+  :root[data-plan-paid="complimentary"] .acct-page .acct-loading-group[data-plan-unnamed] {
+    display: none;
+  }
+  .acct-page .acct-loading-group > .acct-ghost .key-card {
+    visibility: visible;
+  }
+  .acct-page .acct-loading-group > .acct-ghost .key-card > * {
+    visibility: hidden;
+  }
+  .acct-page .acct-loading-overlay {
+    position: absolute;
+    top: calc(var(--space-lg) + 0.8125rem * 1.5 + var(--space-2xs));
+    left: 0;
+    right: 0;
+    padding: var(--space-md) 1.25rem;
     pointer-events: none;
   }
-
-  .ambient-backdrop {
-    background-color: var(--color-wave-fallback);
-    background-image:
-      radial-gradient(circle at 82% 14%, var(--color-glow-indigo), transparent 34rem);
-    color: var(--color-text);
+  .acct-page .acct-loading-overlay > .key-help {
+    margin: 0;
+  }
+  .acct-page .acct-placeholder {
+    display: inline-block;
+    width: 8rem;
+    max-width: 100%;
+    height: 0.5rem;
+    vertical-align: middle;
+    border-radius: var(--radius-control);
+    background: var(--color-rule);
+  }
+  .acct-page .acct-loading-overlay .acct-placeholder {
+    display: block;
+    width: 65%;
+  }
+  .acct-page .acct-loading-overlay .acct-placeholder + .acct-placeholder {
+    margin-top: var(--space-md);
+  }
+  .acct-page .acct-loading-overlay .acct-placeholder:nth-last-child(2) {
+    width: 85%;
+  }
+  .acct-page .acct-usage {
+    padding: var(--space-xs) 0;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  /* The runs-left sentence is the card's largest line. Each value line holds
+     one line's height before its read lands. Measured at 320px (239px of
+     line): "30 of 30 runs left today" 212, "On your own Gemini key" 222,
+     "No daily limit with your Gemini key" 216, the video-length note 198,
+     so one line holds them all; only below 20rem does each hold two. (Two
+     everywhere under 40rem left a blank line under every value on a phone.)
+     The legacy monthly wording ("... this month", 257) can still wrap at
+     320 and move the rows under it, inside the card. */
+  .acct-page .acct-usage-count {
+    margin: 0;
+    min-height: 1.4em;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-usage-count[data-none] {
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .acct-page .acct-usage-reset {
+    margin: var(--space-2xs) 0 0;
+    min-height: 1.5em;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+  }
+  .acct-page .acct-group-primary .acct-fact-note {
+    min-height: 1.5em;
+  }
+  @media (width < 20rem) {
+    .acct-page .acct-usage-count { min-height: 2.8em; }
+    .acct-page .acct-usage-reset { min-height: 3em; }
+    .acct-page .acct-group-primary .acct-fact-note { min-height: 3em; }
+  }
+  .acct-page .acct-group-primary > .acct-group-label {
+    font-weight: 700;
+    margin-bottom: var(--space-xs);
+  }
+  .acct-page .acct-group-information > .acct-group-label {
+    font-weight: 400;
+  }
+  /* Signed-out sign-in card (owner's reference layout, 2026-11-22): one
+     column, every control full width at one height (3rem), so Google, the
+     email field and Continue with email line up as a single stack. Google is
+     the page's outlined button on the card's surface (a neutral ground for
+     the four-colour mark, Google's branding rule, in both themes); Continue
+     with email is the filled primary. The "or" is the intake's divider,
+     uppercase and centred. */
+  .acct-page .acct-sign-in-stack {
+    display: flex;
+    flex-direction: column;
+  }
+  .acct-page .acct-sign-in-stack .acct-google,
+  .acct-page .acct-sign-in-stack .acct-field,
+  .acct-page .acct-sign-in-stack .acct-send-code {
+    flex: none; /* .acct-field grows (flex: 1) in its usual row; not here */
+    width: 100%;
+    height: 3rem;
+  }
+  .acct-page .acct-google {
+    justify-content: center;
+    padding-inline: 1.5rem;
+    gap: 0.625rem;
+    background: var(--color-surface);
+  }
+  .acct-page .acct-google .acct-google-mark {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .acct-page .acct-google-status:not(:empty) {
+    margin-top: 0.5rem;
+  }
+  .acct-page .acct-or {
+    margin: 1.25rem 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .acct-page .acct-sign-in-stack .acct-send-code {
+    justify-content: center;
+    margin-top: 0.75rem;
+  }
+  .acct-page .acct-consent {
+    margin: 1rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    text-align: center;
+    color: var(--color-muted);
+    text-wrap: balance;
+  }
+  @media (width < 40rem) {
+    .acct-page .acct-sign-in .acct-send-code { width: 100%; }
+  }
+  @media (min-width: 40rem) {
+    .acct-page .acct-loading-overlay {
+      padding-inline: 1.75rem;
+    }
   }
 
-  .tap-target {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+  @media (min-width: 40rem) {
+    .acct-page .acct-row {
+      padding-inline: 1.75rem;
+    }
+    .acct-page .acct-details-body {
+      margin-inline: 1.75rem;
+    }
   }
 
-  .button-primary,
-  .button-secondary {
+  /* ---- Releases ----
+     One white card per release (Releases*.png): serif version title, the
+     Latest pill on the newest, the date, then what the API can say — the
+     release name when it adds anything, and a link to the notes. */
+  .release-list {
+    list-style: none;
+    margin: var(--space-lg) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .release-card {
+    padding: 1.375rem 1.25rem 0.75rem;
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    min-width: 0;
+  }
+  .release-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.625rem;
+    row-gap: 0.25rem;
+  }
+  .release-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.625rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .release-latest {
+    align-self: center;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .release-date {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .release-note {
+    margin: 0.625rem 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+  }
+  .release-link {
     display: inline-flex;
-    min-height: 3rem;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    margin-top: 0.25rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .release-link svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .release-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* ---- Privacy, Terms (Privacy*.png, Terms*.png) ----
+     Date line right under the title, then sections with no rules between
+     them: a serif head, Hanken body at the reading measure. */
+  .legal-meta {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  .legal-copy {
+    margin-top: var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 1.875rem;
+    max-width: var(--measure);
+  }
+  .legal-heading {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(1.5rem, 1.35rem + 0.5vw, 1.75rem);
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  .legal-text {
+    margin: 0.25rem 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    color: var(--color-ink-2);
+  }
+
+  /* ---- Offline (Offline*.png) ----
+     A tint disc with the wifi-off glyph, a serif title, two short lines,
+     the action. Neutral, never red. Centred in the band. */
+  /* The offline band fills the band at every width (below 32rem the
+     viewport, not the band, scrolls), so the block centres as drawn. The
+     404 page (app/not-found.tsx, refinement 6) is the same kind of page —
+     one state, one sentence, the ways out — so it shares every rule here
+     under its own class names. */
+  .shell > main[data-view="offline"],
+  .shell > main[data-view="not-found"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+  .offline,
+  .not-found {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 28rem;
+    margin: auto;
+    padding: var(--space-xl) 0;
+  }
+  .offline-frame,
+  .not-found-frame {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-2);
-    border-radius: var(--radius-md);
-    padding-inline: var(--space-4);
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+  .offline-frame svg,
+  .not-found-frame svg {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .offline-title,
+  .not-found-title {
+    margin: var(--space-md) 0 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2.25rem, 1.75rem + 1.6vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    color: var(--color-ink);
+  }
+  .offline-lede,
+  .not-found-lede {
+    margin: 0.5rem 0 0;
+    font-size: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+    line-height: 1.5;
+    color: var(--color-ink-2);
+    text-wrap: balance;
+  }
+  /* Try again (ink) + Open History (outline), side by side as drawn; they
+     wrap rather than squeeze on the narrowest phones. */
+  .offline-actions,
+  .not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: var(--space-md);
+  }
+  .offline-action,
+  .not-found-action {
+    min-height: 3rem;
+    padding-inline: 1.5rem;
+  }
+  /* The installed app never shows the landing page (refinement 8, NF-01). */
+  :root[data-shell="app"] .not-found-action--web {
+    display: none;
+  }
+
+  /* ========================================================================
+     FOOTER — web shell only: name left, legal links right, hairline above
+     (the hairline is on `.page-end`, which runs full-bleed)
+     ======================================================================== */
+
+  /* Refinement 13: at 320 px and 150% text "VideoLens AI" and the two links
+     cannot share a line (they need ~287px of 272 even with tighter gaps), so
+     the bar wraps; what it no longer does is grow its spacing with the text.
+     The rem gaps, the 3.5rem floor and the 2.75rem link height made the
+     wrapped footer 146px tall at 150% and 195px at 200%, leaving a ~330px
+     content band. Capped in px (each equal to the old value at 100%) and with
+     no row gap — the links' own 44px height spaces the two lines — it is
+     ~100px at 150%. Text still scales; targets stay 44px. */
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 min(var(--space-sm), 16px);
+    flex-wrap: wrap;
+    min-height: min(3.5rem, 56px);
     font-size: 0.875rem;
-    font-weight: 650;
-    line-height: 1.25rem;
-    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    color: var(--color-muted);
+  }
+  .foot-legal {
+    display: flex;
+    gap: min(var(--space-md), 24px);
+  }
+  .foot-legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .foot-legal a[aria-current="page"] {
+    color: var(--color-ink);
+  }
+  .foot-legal a:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
-  .button-primary {
-    border: 1px solid transparent;
+  /* ========================================================================
+     BOTTOM TAB BAR — installed-app shell only (App boards). A floating dock
+     inset from the screen edges and lifted off the gesture bar. Fixed, so it
+     never travels; the shell reserves its footprint (see SHELL MODE below) so
+     the last line of content can always scroll clear of it.
+     ======================================================================== */
+
+  /* Sticky, in the shell's flow, last thing in it — NOT position: fixed.
+     `.viewport` is a size container (`container-type: inline-size`), and size
+     containment includes layout containment, which makes it the containing
+     block for fixed-position descendants. A "fixed" dock inside it was really
+     pinned to the scroller's content, so it rode up the page with the scroll
+     and came to rest over the terms row and Retry (refinement 1, item 1).
+     Sticky needs nothing from its ancestors: below 32rem it sticks to the
+     bottom of `.viewport` while the stacked page scrolls under it, and from
+     32rem up (one measured viewport) it simply ends the column under the
+     scrolling section. Its own box is the clearance — at the end of the
+     scroll the last control sits above it, never underneath. */
+  /* Refinement 15: the dock is chrome, so it follows the refinement 13 rule —
+     text may scale, chrome does not grow. Every length is min(<old rem>,
+     <its px at 100%>), so normal scale is pixel-identical, and from 100% up
+     the dock holds still instead of growing 64 -> 128px (portrait) and
+     52 -> 104px (sideways) at 200%, which took that height off the content
+     band. Items keep a 44px floor; icons stop at 20px; labels may grow to
+     14px (from 12), which is what four labels fit in at 320px. */
+  .tabbar {
+    display: none;
+    position: sticky;
+    z-index: 20;
+    bottom: max(min(var(--space-sm), 16px), var(--safe-bottom));
+    flex-shrink: 0;
+    width: 100%;
+    margin: auto auto max(min(var(--space-sm), 16px), var(--safe-bottom));
+    max-width: 30rem;
+    height: min(var(--tabbar-height), 64px);
+    align-items: stretch;
+    gap: min(0.25rem, 4px);
+    padding: min(0.375rem, 6px);
+    background: var(--color-dock);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-floating);
+  }
+  :root[data-theme="dark"] .tabbar {
+    /* the dark dock is a raised tint, so it needs an edge to read as raised */
+    outline: var(--rule-w) solid var(--color-border-strong);
+    outline-offset: calc(-1 * var(--rule-w));
+  }
+  .tabbar-item {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: min(0.2rem, 3.2px);
+    min-height: 44px;
+    min-width: 0;
+    border-radius: var(--radius-pill);
+    font-size: min(0.75rem, 14px);
+    font-weight: 600;
+    color: var(--color-dock-muted);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .tabbar-item svg {
+    flex-shrink: 0;
+    width: min(1.25rem, 20px);
+    height: min(1.25rem, 20px);
+  }
+  /* `data-active` is More's version of aria-current: a button opens the sheet
+     rather than being a page, but while you are on API key, Releases or a
+     legal page, More is where you are. */
+  .tabbar-item[aria-current="page"],
+  .tabbar-item[data-active="true"] {
+    background: var(--color-dock-active);
+    color: var(--color-dock-ink);
+  }
+  .tabbar-item[aria-current="page"] svg,
+  .tabbar-item[data-active="true"] svg {
+    color: var(--color-dock-accent);
+  }
+  .tabbar-item:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .tabbar-item:active {
+    background: var(--color-dock-active);
+  }
+
+  /* ========================================================================
+     MORE SHEET — a native modal <dialog>: top layer, focus containment,
+     Escape and ::backdrop come from the platform rather than being rebuilt.
+     Bottom-anchored. The padding lives on `.sheet-body`, not the dialog, so a
+     click whose target is the <dialog> itself can only be a backdrop click.
+     ======================================================================== */
+
+  .sheet {
+    margin: auto auto 0;
+    padding: 0;
+    border: none;
+    width: 100%;
+    max-width: 32rem;
+    max-height: calc(100% - var(--safe-top) - var(--space-xl));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: var(--shadow-floating);
+  }
+  .sheet::backdrop {
+    background: var(--color-backdrop);
+  }
+  .sheet[open] {
+    animation: sheet-in var(--dur-mid) var(--ease-out);
+  }
+  .sheet-body {
+    padding: 0.625rem var(--space-sm) calc(max(var(--space-sm), var(--safe-bottom)) + var(--space-2xs));
+  }
+  .sheet-handle {
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin: 0 auto 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-border-strong);
+  }
+  .sheet-title {
+    margin: 0 0 0.375rem 0.25rem;
+    font-family: var(--font-serif);
+    font-size: 1.625rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  .sheet-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .sheet-list + .sheet-list {
+    margin-top: 0.375rem;
+    padding-top: 0.375rem;
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  /* Refinement 15 (device round 16): at 320/200% the label's box was squeezed
+     below its one word by the icon tile, the gaps and the chevron, all
+     growing with the text, and "Releases" ran 39px into its chevron. The
+     icon tile, gap and chevron are now capped like the top bar's
+     (min(<old rem>, <px at 100%>), identical at normal scale), so the label
+     takes what the text needs; the chevron keeps its own fixed box, and the
+     label may wrap between words but never into it. */
+  .sheet-row {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: min(0.875rem, 14px);
+    width: 100%;
+    min-height: 3.5rem;
+    /* inline padding left as rem: it matches .theme-choice's, whose content
+       box the refinement 13 container queries measure */
+    padding: 0.375rem 0.25rem;
+    border-radius: var(--radius-control);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .sheet-row:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .sheet-row:active {
+    background: var(--color-tint);
+  }
+  .sheet-row[aria-current="page"] .sheet-label {
+    color: var(--color-accent);
+  }
+  /* Shared by the rows and the theme row's head, so the icon column and the
+     label column stay one straight line down the sheet at any text size. */
+  .sheet-icon {
+    display: grid;
+    place-items: center;
+    width: min(2.5rem, 40px);
+    height: min(2.5rem, 40px);
+    flex-shrink: 0;
+    border-radius: min(0.625rem, 10px);
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+  .sheet-icon svg {
+    width: min(1.125rem, 18px);
+    height: min(1.125rem, 18px);
+  }
+  .sheet-label {
+    flex: 1;
+    min-width: 0;
+  }
+  .sheet-sublabel {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--color-muted);
+  }
+  .sheet-chevron {
+    width: min(1.125rem, 18px);
+    height: min(1.125rem, 18px);
+    color: var(--color-muted);
+    flex: none;
+  }
+  /* ---- the More sheet's theme choice (refinement 4, THM-01) ----
+     System / Light / Dark as one segmented radio group under the row's
+     icon + label. It replaced a switch that could only store light or dark,
+     so "Following your device" could never come back once touched. Native
+     radios (visually hidden, each covering its 44px segment) keep the arrow
+     keys, the single tab stop and the group name. The checked segment is a
+     raised surface on the tint track: no accent fill, because this is a
+     setting, not a call to action. */
+  .theme-choice {
+    margin: 0;
+    padding: 0.375rem 0.25rem;
+    border: none;
+    min-width: 0;
+    /* Refinement 13: the segmented control below sizes itself from the room
+       this fieldset has, measured in em, so the switch points move with the
+       text size rather than with the viewport. */
+    container: theme-choice / inline-size;
+    font-size: 1rem;
+  }
+  .theme-choice__legend {
+    padding: 0;
+    width: 100%;
+  }
+  .theme-choice__head {
+    display: flex;
+    align-items: center;
+    gap: min(0.875rem, 14px);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    /* the indent is the icon tile + head gap (3.375rem at 100%), capped with
+       them in refinement 15 so the track stays under the label */
+    margin: 0.5rem 0 0 calc(min(2.5rem, 40px) + min(0.875rem, 14px));
+    padding: 0.1875rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+  }
+  .segmented__option {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    min-width: 0;
+    padding-inline: 0.375rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .segmented__option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .segmented__option:has(input:checked) {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 var(--rule-w) var(--color-border-strong);
+  }
+  .segmented__option:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .segmented__option:active {
+    background: var(--color-paper);
+  }
+  /* Refinement 13: room for the three labels at any text size. Measured
+     need, in em of this fieldset: "System" (the widest label) is ~3.1em of
+     text at the 0.9375rem label size, plus 0.375rem padding a side, so a row
+     of three equal segments needs ~12.3em with the track's gaps and padding,
+     and ~15.7em with the 3.375rem indent that lines it up under the label.
+     The switch points below leave ~0.3–0.45em of slack for font metrics.
+     Tier 1: too narrow for the indent, the track takes the full width under
+     the icon. Tier 2: too narrow for a row, the three stack, each still a
+     full-width 44px target. 320 px at 100% keeps the indented row it has
+     always had. */
+  @container theme-choice (width < 16em) {
+    .segmented {
+      margin-left: 0;
+    }
+  }
+  @container theme-choice (width < 12.75em) {
+    .segmented {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 3px;
+      border-radius: var(--radius-control);
+    }
+    .segmented__option {
+      border-radius: calc(var(--radius-control) - 3px);
+    }
+  }
+
+  /* A switch's track and knob — the More sheet's theme row and the
+     transcript's Timestamps toggle. State is the owning `role="switch"`
+     button's own aria-checked, so what is drawn is exactly what is
+     announced. */
+  .switch {
+    position: relative;
+    width: 3rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-border-strong);
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  [role="switch"][aria-checked="true"] .switch {
     background: var(--color-accent);
-    color: var(--color-accent-ink);
-    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+  }
+  [role="switch"][aria-checked="true"] .switch::after {
+    transform: translateX(1.25rem);
+  }
+  :root[data-theme="dark"] .switch::after {
+    background: var(--color-ink);
+  }
+  /* The transcript's labelled switch: a 44px row, track then label. */
+  .switch-row {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-height: 2.75rem;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .switch-row:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
   }
 
-  .button-secondary {
-    border: 1px solid var(--color-rule-strong);
-    background: var(--color-paper-2);
-    color: var(--color-text);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+  /* ========================================================================
+     SHELL MODE — which chrome this display mode gets. `data-shell` is
+     stamped on <html> by the pre-paint script in app/layout.tsx, so the right
+     nav is on screen at first paint; both variants are always in the DOM and
+     the inactive one is display:none, which also takes it out of the tab
+     order and the accessibility tree. No attribute (script blocked) = web.
+     ======================================================================== */
+
+  /* The dock and its More sheet are a phone pattern. Only up to 37.5rem
+     (600px — a phone in portrait, or a narrow window) does an installed app
+     get the dock and lose the footer; Privacy and Terms are then rows in the
+     More sheet. A wider installed window (tablet, desktop PWA, phone in
+     landscape) gets the web shell's chrome whole: the top bar (links inline
+     from 48rem, the menu button between) AND the footer, which is its only
+     way to Privacy and Terms (owner decision 2026-11-01). */
+  /* `max-height: 31.25rem` (500px) is a phone held sideways (refinement 1,
+     item 10): wide, but still a phone, so it keeps the dock rather than
+     switching to the desktop chrome. A tablet or a wide installed window is
+     also tall and keeps the top bar and footer. The matching unlayered
+     overrides (inline nav links at 48rem+, compact nav) are in the RESPONSIVE
+     block at the end of the file. */
+  @media (max-width: 37.5rem), (max-height: 31.25rem) {
+    :root[data-shell="app"] .page-end {
+      display: none;
+    }
+    :root[data-shell="app"] .tabbar {
+      display: flex;
+    }
+    :root[data-shell="app"] .nav-links,
+    :root[data-shell="app"] .menu-toggle,
+    :root[data-shell="app"] .menu-panel {
+      display: none;
+    }
+    /* The dock is in the flow now (sticky, see BOTTOM TAB BAR) and carries
+       the gesture-bar gap as its own bottom margin, so the shell reserves
+       nothing: the dock's box IS the footprint. On a one-viewport frame it
+       shortens the measured band; on a flowing one it is the runway past the
+       last line. */
+    :root[data-shell="app"] .shell {
+      padding-bottom: 0;
+    }
+    /* While the soft keyboard is up (application/useSoftKeyboard.ts) the dock
+       steps out of the way, so it can never sit over the field being typed
+       into. display:none, not a transform: the band it frees is exactly the
+       room the keyboard took. */
+    :root[data-shell="app"][data-keyboard="open"] .tabbar {
+      display: none;
+    }
   }
 
-  .button-primary:focus-visible,
-  .button-secondary:focus-visible,
-  .icon-button:focus-visible,
+  /* The installed app's Back link (components/AppBackLink.tsx) above the
+     title of API key, Releases, Privacy and Terms. Hidden in the web shell —
+     display:none, so it is out of the tab order and the accessibility tree,
+     and since data-shell is stamped pre-paint it never flashes. Shown in the
+     app shell at every width: iOS standalone has no back button on an iPad
+     either.
+
+     Quiet by design: Hanken 15px in muted ink, no box. The 44px target is
+     padding, pulled back out with negative margins — 12px into the column's
+     top padding, 6px to the left so the chevron lines up with the title — so
+     the title moves down by only the link's visible line plus its gap
+     (~32px), not by the whole target. */
+  .app-back {
+    display: none;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    margin: calc(-1 * var(--space-xs)) 0 0 -0.375rem;
+    padding: 0 0.625rem 0 0.375rem;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-muted);
+    text-decoration: none;
+    border-radius: var(--radius-control);
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--dur-instant) var(--ease-out);
+  }
+  .app-back svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+  }
+  :root[data-shell="app"] .app-back,
+  .app-back--everywhere {
+    /* Refinement 10: Privacy and Terms show it on the web too (owner). */
+    display: inline-flex;
+  }
+  .app-back:active {
+    color: var(--color-ink);
+  }
+  .app-back:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+    color: var(--color-ink);
+  }
+
+  /* ========================================================================
+     PAGE-SCOPED — the document vocabulary the standalone routes add *inside*
+     the shared shell, not a replacement for it. Every one of these sits
+     between the app's own `.nav` and `.foot`; none of them draws chrome.
+     `.page-shell` used to live here and was deleted with its last caller when
+     /offline moved onto the shell — the same way the rest of the old Midnight
+     Glass class set went.
+     ======================================================================== */
+
   .text-link:focus-visible,
-  .tab-button:focus-visible,
-  .field:focus-visible,
   input[type="checkbox"]:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
-  .button-primary:active,
-  .button-secondary:active,
-  .icon-button:active {
-    transform: translateY(1px);
-  }
-
-  .button-primary:disabled,
-  .button-secondary:disabled,
-  .icon-button:disabled,
-  .field:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .icon-button {
-    display: inline-flex;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--color-rule-strong);
-    border-radius: var(--radius-md);
-    background: var(--color-paper-2);
-    color: var(--color-text);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-  }
-
-  .field {
-    min-height: 3rem;
-    width: 100%;
-    border: 1px solid var(--color-rule-strong);
-    border-radius: var(--radius-md);
-    outline: 2px solid transparent;
-    outline-offset: 1px;
-    background: var(--color-paper-2);
-    color: var(--color-text-strong);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    padding: 0.75rem 2.5rem 0.75rem 0.875rem;
-    font-size: 1rem;
-  }
-
-  .field::placeholder {
-    color: var(--color-faint);
-  }
-
-  .field[aria-invalid="true"] {
-    border-color: var(--color-danger);
-  }
-
-  .tab-button {
-    min-height: 3rem;
-    border-bottom: 2px solid transparent;
-    color: var(--color-muted);
-    font-size: 0.875rem;
-    font-weight: 650;
-  }
-
-  .tab-button[aria-selected="true"] {
-    border-color: var(--color-accent-hover);
-    color: var(--color-text-strong);
-  }
-
-  .tab-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .menu-dialog::backdrop {
-    background: var(--color-backdrop);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-
+  /* An inline link inside running prose, not a control. No min-height and no
+     inline-flex: a 44px-tall inline box mid-sentence blows out the line
+     spacing around it. WCAG 2.5.5's target-size rule exempts links inline in
+     a block of text, so the smaller target is correct here. */
   .text-link {
-    display: inline-flex;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    align-items: center;
-    color: var(--color-accent-hover);
+    color: var(--color-accent);
     text-decoration: underline;
-    text-decoration-color: transparent;
     text-underline-offset: 0.25rem;
   }
 
-  .legal-copy p {
-    margin-top: var(--space-2);
+  /* ========================================================================
+     ANALYZE — Phase 2 of the editorial redesign. Three states, each drawn on
+     its own boards (design/shots/): intake (Main, IntakeWeb), progress
+     (Progress*, ProgressFailed, ProgressLost), results (Results*, ResultsMobile,
+     ResultsTranscript). None of them scrolls on its own: the Analyze section
+     is the one scroller (see the SHELL rules and app-shell-layout.md).
+     ======================================================================== */
+
+  /* Shared tracked-out small caps labels. */
+  .eyebrow,
+  .section-label {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .eyebrow {
+    color: var(--color-accent);
+  }
+  .section-label {
+    color: var(--color-ink-2);
   }
 
-  .responsive-actions {
+  /* ---- intake ----
+     One centred task column at every width. The allowance remains above
+     the title; the existing service-notice slot is first and empty when
+     healthy. Neither grid track has an intrinsic minimum.
+
+     Width (owner, 2026-11-14: "don't wrap anything, extend the box"): 46rem
+     is the card's longest line, the consent sentence (625px at 14px), plus
+     the checkbox column (32px) and the card's padding and border (50px),
+     with ~29px to spare. The retention line under the card (688px) and the
+     allowance strip (same column, so the same width and left edge) fit too.
+     rem, so it scales with the text. Narrower windows simply fill the
+     gutters and wrap. */
+  .intake-layout {
+    width: 100%;
+    min-width: 0;
+    max-width: 46rem;
+    margin-inline: auto;
+    padding-block: var(--space-lg) var(--space-xl);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
+    grid-template-areas: "cap" "intake";
+    align-items: start;
+  }
+  .intake-layout > .cap-slot {
+    grid-area: cap;
+    min-width: 0;
+  }
+  .intake-layout > .intake {
+    grid-area: intake;
+  }
+  .intake {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .intake-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2.25rem, 1.75rem + 1.6vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    color: var(--color-ink);
+  }
+  .intake-retention {
+    margin: var(--space-sm) 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    text-wrap: pretty;
+  }
+  /* Where a phone has to wrap these lines, no single word is left alone on
+     the last line, and "Privacy Policy" (like "200 MB" in the hint, a
+     no-break space in UploadForm) never splits across two. */
+  .terms-row > span:last-child,
+  .drop .hint,
+  .free-runs__text,
+  .intake-blocked__text {
+    text-wrap: pretty;
+  }
+  .terms-row .text-link {
+    white-space: nowrap;
+  }
+  @media (min-width: 60rem) {
+    .intake-layout {
+      padding-block: var(--space-lg) var(--space-md);
+    }
+    .intake-layout .intake-card {
+      margin-top: var(--space-md);
+      padding: 1.25rem var(--space-md);
+    }
+    .intake-layout .terms-row {
+      margin-top: var(--space-sm);
+    }
+  }
+  @media (min-width: 60rem) and (max-height: 50rem) {
+    .intake-layout {
+      padding-block: var(--space-sm);
+    }
+    .intake-layout .intake-card {
+      margin-top: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .intake-layout .divider {
+      margin: var(--space-xs) 0;
+    }
+    .intake-layout .free-runs-slot {
+      margin-bottom: var(--space-sm);
+    }
+    .intake-layout .free-runs {
+      padding-block: var(--space-2xs);
+    }
+    .intake-layout .free-runs__text {
+      line-height: 1.35;
+    }
+  }
+  /* Desktop intake (owner, 2026-11-14, viewed at ~1900px).
+     1. Centred in the content band. While the scroller holds the intake it
+        is a size container, and the layout's top margin is half of what the
+        band has left over a fixed 27rem (the runs-left intake's height,
+        417-450px measured at 1280x800 and 1920x900), never below 0. Fixed,
+        not measured (auto margins in a flex column were tried first): the
+        out-of-runs card grows after the count lands, and true centring
+        moved the whole block up 57px (CLS 0.022); this way the block only
+        grows downward. A taller block than the band starts at the top and
+        scrolls; nothing is clipped (no align-items:center). The run, result
+        and failed views are other children and are untouched.
+     2. The allowance on the title's row, at its right end, sized to its
+        words (max two lines, then it wraps inside its own box; the title is
+        never pushed). The box is kept shorter than the title (0.875rem at
+        1.35, 4px padding: two lines are ~47px, the title 49-53px), so the
+        row is always the title's height: the card's top edge is the same
+        with the strip, with the stand-in, and with no strip at all (BYOK).
+     Below 60rem the strip stays stacked above the title, as before. */
+  @media (min-width: 60rem) {
+    .shell > main.view-scroll:has(> .intake-layout) {
+      container-type: size;
+    }
+    .shell > main.view-scroll > .intake-layout {
+      margin-top: max(0px, (100cqb - 27rem) / 2);
+    }
+    .intake-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "title runs";
+      align-items: center;
+      column-gap: var(--space-md);
+    }
+    .intake-head > .intake-title {
+      grid-area: title;
+    }
+    .intake-layout .intake-head > .free-runs-slot {
+      grid-area: runs;
+      justify-self: end;
+      min-width: 0;
+      max-width: 26rem;
+      margin-bottom: 0;
+    }
+    .intake-layout .intake-head .free-runs {
+      padding: var(--space-2xs) var(--space-sm);
+    }
+    .intake-layout .intake-head .free-runs__text {
+      font-size: 0.875rem;
+      line-height: 1.35;
+    }
+  }
+  /* Form-level submit error, first thing inside the intake card (owner fix
+     2026-11-01; it used to be a bare red line under the card). The failed
+     run notice's palette at the card's control size: danger-soft fill, a
+     hairline danger border, danger ink (5.6:1 light, 5.8:1 dark). Absent,
+     it is not rendered, so the card does not move. */
+  .intake-alert {
+    margin: 0 0 var(--space-sm);
+    padding: 0.625rem 0.875rem;
+    border: var(--rule-w) solid var(--color-danger-border);
+    border-radius: var(--radius-control);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  /* Refinement 9: why Analyze link and Browse files are disabled, inside the
+     card (the banner above the headline is off screen once the form is
+     scrolled to). Neutral, not danger: nothing the user did was rejected.
+     The disabled controls point at it with aria-describedby. */
+  .intake-blocked {
+    margin: 0 0 var(--space-sm);
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--radius-control);
+    background: var(--color-tint);
+    color: var(--color-ink-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  /* Ink, not the accent: green on the tint fill is ~4:1, under AA for 15px
+     text. The underline and weight still mark it as the link. */
+  .intake-blocked .text-link {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* UX fix spec (2026-11-14): the block names the one way out under its
+     sentence: a filled button and a text link, or one outline button. The
+     link gets a 44px hit row of its own; below 32rem the button is full
+     width. */
+  .intake-blocked__text {
+    margin: 0;
+  }
+  .intake-blocked__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+    margin-top: var(--space-xs);
+  }
+  .intake-blocked__actions .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  @media (width < 32rem) {
+    .intake-blocked__actions .btn {
+      width: 100%;
+    }
+  }
+
+  /* ---- free runs (Phase 5b · IntakeFreeApp.png, IntakeLimitApp.png) ----
+     A white strip of text above the title (the "Add key" pill was removed
+     2026-11-14, UX fix spec; the way out is in the intake card). The spent state only swaps the sentence and draws the strip's
+     hairline in --color-danger-border — a decorative edge, so its contrast is
+     not load-bearing; the words say the state. The slot is the live region
+     and is always rendered, empty (zero-height, no margin) when quiet. */
+  .free-runs-slot:empty {
+    display: none;
+  }
+  /* 2026-11-14 (Android QA run 22, CLS 0.08-0.12): before the first read the
+     slot holds an invisible stand-in strip (HomeScreen), so the real one
+     lands in reserved space at every width and font scale. A saved key never
+     shows the strip: the pre-paint `data-byok` stamp drops the reservation
+     before hydration, so a key holder's page does not collapse either. */
+  .free-runs-ghost {
+    visibility: hidden;
+  }
+  :root[data-byok] .free-runs-slot[data-pending] {
+    display: none;
+  }
+  /* 2026-11-14: three stand-ins, one shown, chosen by the pre-paint stamps
+     so a returning visitor reserves the strip they will get: the two-line
+     signed-out sentence by default, the one-line account sentence when a
+     session is stored, the spent sentence when this device was out of runs
+     last time (`data-runs-spent`, which expires at the stored reset). */
+  .free-runs-ghost:not([data-variant="signed-out"]) {
+    display: none;
+  }
+  :root[data-session] .free-runs-ghost[data-variant="signed-out"] {
+    display: none;
+  }
+  :root[data-session] .free-runs-ghost[data-variant="signed-in"] {
+    display: block;
+  }
+  :root[data-runs-spent]:not([data-byok]) .free-runs-ghost[data-variant] {
+    display: none;
+  }
+  :root[data-runs-spent]:not([data-byok]) .free-runs-ghost[data-variant="spent"] {
+    display: block;
+  }
+  /* The out-of-runs block's space in the card (UploadForm `blockedHeld`):
+     nothing unless the stamp says spent, then the copy for the stamped offer
+     (one outline button, or a button and a link), unseen. */
+  .intake-blocked-ghost {
+    display: none;
+    visibility: hidden;
+  }
+  :root[data-runs-spent]:not([data-byok]) .intake-blocked-ghost {
+    display: block;
+  }
+  .intake-blocked-ghost > .intake-blocked[data-offer="key"],
+  :root[data-runs-spent="key"] .intake-blocked-ghost > .intake-blocked[data-offer="pair"] {
+    display: none;
+  }
+  :root[data-runs-spent="key"] .intake-blocked-ghost > .intake-blocked[data-offer="key"] {
+    display: block;
+  }
+  .free-runs-slot {
+    margin-bottom: var(--space-md);
+    /* Font-size pinned to the root; everything inside is rem. (The
+       container query that stacked the "Add key" pill went with the pill,
+       2026-11-14.) */
+    font-size: 1rem;
+  }
+  .free-runs {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-poster);
+  }
+  .free-runs[data-state="spent"] {
+    border-color: var(--color-danger-border);
+  }
+  .free-runs__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+  }
+  .free-runs__text strong {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* The spent line's "sign in" link (signed out, sign-in offered;
+     2026-11-13). Ink like the blocked note's link: the underline and weight
+     mark it, and the strip's text stays one colour. */
+  .free-runs__text .text-link {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* The spent headline sits on a line of its own on phones, as on the board
+     (IntakeLimitApp.png is a phone board). From 32rem it flows like the
+     runs-left sentence: without the pill (2026-11-14) a two-line spent strip
+     was a line taller than the stand-in at desktop widths and pushed the
+     headline down when the count landed. On phones both are two lines
+     (measured at 320 and 412), so nothing above the card moves either way. */
+  @media (width < 32rem) {
+    .free-runs[data-state="spent"] .free-runs__text strong {
+      display: block;
+    }
+  }
+
+  /* ---- update prompt (native Android only; refinement 10) ----
+     A centred card in a native modal <dialog> (components/UpdatePrompt.tsx).
+     The top layer takes it out of .viewport's flow entirely, so the measured
+     nav / content band / footer frame never moves; it replaces the R9 band
+     that sat above the shell.
+
+     Sized for the worst cases device QA found on the band: 320 and 343 CSS px
+     wide with Android font scale 1.3. The actions wrap (each wants ~9.5em
+     before it shares a row) and stack full width when two do not fit, and the
+     button labels themselves may wrap rather than overflow. Sideways on a
+     phone (915x360) the dialog is capped to the viewport less a margin and
+     scrolls inside, so no button is ever cut off. */
+  .update-prompt {
+    box-sizing: border-box;
+    width: min(100% - 2 * var(--page-gutter), 24rem);
+    max-width: none;
+    max-height: calc(100% - 2 * var(--space-sm));
+    margin: auto;
+    padding: 0;
+    border: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-floating);
+  }
+  .update-prompt::backdrop {
+    background: var(--color-backdrop);
+  }
+  .update-prompt[open] {
+    animation: prompt-in var(--dur-mid) var(--ease-out);
+  }
+  .update-prompt__card {
+    padding: var(--space-md);
+  }
+  .update-prompt__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: var(--space-sm);
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+  .update-prompt__mark svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .update-prompt__title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.625rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .update-prompt__text {
+    margin: var(--space-2xs) 0 0;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .update-prompt__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-top: var(--space-md);
+  }
+  /* Refinement 11 (device QA): labels stay on one line. With `min-width: 0`
+     and a wrapping label, a 9.5em basis at 130% text squeezed "Get the
+     update" onto two lines (two 72px buttons) in landscape instead of
+     stacking. Now the label cannot wrap, so a flex item's automatic minimum
+     is the whole label: when both no longer fit side by side the row wraps
+     and each button fills its own line, the same stacking as portrait. Equal
+     widths are kept whenever both fit at the 9.5em basis. */
+  .update-prompt__btn {
+    flex: 1 1 9.5em;
+    white-space: nowrap;
+  }
+  /* Sideways: less air, so the card stays well inside 360px. */
+  @media (max-height: 31.25rem) {
+    .update-prompt__card {
+      padding: var(--space-sm) var(--space-md);
+    }
+    .update-prompt__mark {
+      display: none;
+    }
+    .update-prompt__actions {
+      margin-top: var(--space-sm);
+    }
+  }
+
+  .intake-card {
+    margin-top: var(--space-lg);
+    padding: 1.25rem;
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .intake-card__label {
+    display: block;
+    margin-bottom: var(--space-2xs);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* Field and Analyze button side by side; the button drops under the field
+     where the card is too narrow to keep the field usefully wide (IntakeWeb
+     at 390). Container query, not viewport: the card is what runs out of
+     room. */
+  .link-form {
+    container-type: inline-size;
+  }
+  /* Refinement 4 (INT-01): a grid, so a link error sits directly under the
+     field it is about in both arrangements — between the field and the
+     button when they stack, under the field+button row when they sit side by
+     side. It used to be a line at the foot of the card, where a soft keyboard
+     covered it. Spacing is margins, not row-gap: an absent error must not
+     leave an empty gap track behind. */
+  .link-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "field"
+      "error"
+      "button";
+  }
+  .link-row .field {
+    grid-area: field;
+  }
+  .link-row .field-error {
+    grid-area: error;
+  }
+  .link-row .btn {
+    grid-area: button;
+    margin-top: var(--space-xs);
+    min-height: 3.25rem;
+    font-size: 1.0625rem;
+    padding-inline: 1.5rem;
+  }
+  @container (min-width: 28rem) {
+    .link-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "field button"
+        "error error";
+      column-gap: var(--space-xs);
+    }
+    .link-row .btn {
+      margin-top: 0;
+    }
+  }
+
+  .terms-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    margin-top: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+  }
+  /* Refinement 6 (A11-13): a 44x44 tap target around the 20x20 box. The
+     negative margins give the room back, so the box sits exactly where it
+     did (0.1rem below the first line's top, flush with the row's left edge)
+     and the text keeps its place; the extra area overlaps only the card's
+     padding and the gap. Inside the label, so the whole square toggles. */
+  .terms-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.65rem -0.75rem -0.65rem -0.75rem;
+    cursor: pointer;
+  }
+  .terms-row input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
+  /* Field-level errors (refinement 4, INT-01/INT-03): each sits right under
+     the control it is about and is wired to it with aria-describedby. */
+  .intake-card .field-error {
+    margin-top: var(--space-2xs);
+  }
+  /* The terms box when it is the reason a run was refused: the same danger
+     edge as an invalid field. Outline, not border — a native checkbox has no
+     border to recolour, and outline does not move the row. Its focus ring
+     (below) wins while it has keyboard focus, as on the field. */
+  .terms-row input[type="checkbox"][aria-invalid="true"] {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+    border-radius: 0.1875rem;
+  }
+  .terms-row input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .terms-row:has(input[aria-invalid="true"]) > span:not(.terms-box) {
+    color: var(--color-ink);
+  }
+
+  /* Output rows and chips remain shared by the landing page. */
+  .wyg-row {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: var(--space-sm);
+    align-items: start;
+  }
+  .wyg-row dd {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .chip {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-accent-strong);
+    background: var(--color-accent-soft);
+    white-space: nowrap;
+  }
+  /* ---- progress ----
+     A centred column: pill, serif title, lede, filmstrip, source chip, then
+     the notice card or the reset link. */
+  .run-state {
+    width: 100%;
+    max-width: 56rem;
+    margin-inline: auto;
+    padding-block: var(--space-lg) var(--space-xl);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .run-title {
+    margin: var(--space-md) 0 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  .run-lede {
+    margin: var(--space-xs) 0 0;
+    max-width: 48rem; /* ProgressCaptions' lede is one line on desktop */
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+
+  /* The filmstrip. A dark strip with sprocket holes along both long edges;
+     the holes are painted (a repeating gradient in the strip's padding), not
+     elements, so the frame list stays the only thing in the a11y tree.
+     Stacked, one frame per row, until the strip is wide enough for four
+     across; the holes move to the sides with it. */
+  .filmstrip {
+    --hole-w: 0.5625rem;
+    --hole-h: 0.875rem;
+    --hole-pitch: 2rem;
+    position: relative;
+    width: 100%;
+    margin-top: var(--space-md);
+    padding: 0.875rem 1.75rem;
+    border-radius: var(--radius-poster);
+    background-color: var(--color-strip);
+    text-align: left;
+  }
+  .filmstrip::before,
+  .filmstrip::after {
+    content: "";
+    position: absolute;
+    top: 1rem;
+    bottom: 1rem;
+    width: var(--hole-w);
+    /* One hole per tile, `round` so the run always ends on a whole hole
+       instead of a sliver at the strip's end, whatever its length. */
+    background-image: linear-gradient(
+      to bottom,
+      var(--color-strip-hole) 0 var(--hole-h),
+      transparent var(--hole-h)
+    );
+    background-size: 100% var(--hole-pitch);
+    background-repeat: round;
+    border-radius: 2px;
+  }
+  .filmstrip::before {
+    left: 0.5625rem;
+  }
+  .filmstrip::after {
+    right: 0.5625rem;
+  }
+  .filmstrip-frames {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+  }
+
+  .frame {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1.625rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-xs);
+    min-height: 5.75rem;
+    padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-sm);
+    border-radius: 0.5rem;
+    background: var(--color-strip-waiting);
+    color: var(--color-strip-waiting-text);
+  }
+  .frame-num {
+    position: relative;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .frame-text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  /* Bold per the boards (owner decision 2026-11-01). No frame state overrides
+     the weight, so every state, both themes and the phone layout get it. */
+  .frame-label {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .frame-caption {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .frame-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .frame-icon:empty {
+    visibility: hidden;
+  }
+
+  .frame[data-state="done"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+  .frame[data-state="active"] {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  .frame[data-state="active"] .frame-num,
+  .frame[data-state="active"] .frame-caption {
+    color: var(--color-accent-strong);
+  }
+  /* The scan: a soft-green fill that sweeps left to right behind the text,
+     its leading edge the 2px accent line from the boards. One transform, so
+     it composites. Reduced motion: the global rule stops the animation and
+     the base transform leaves a still frame about 60% filled — the board's
+     own resting picture, with nothing moving. */
+  .frame-scan {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-accent-soft) 70%, var(--color-surface));
+    border-right: 2px solid var(--color-accent);
+    transform: translateX(-40%);
+    animation: frame-scan 2.4s var(--ease-in-out) infinite;
+  }
+  /* `missed` is the captions route's download frame (ProgressCaptions.png):
+     drawn as a failure because it was one, though the run carried on. */
+  .frame[data-state="failed"],
+  .frame[data-state="missed"] {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    box-shadow: inset 0 0 0 2px var(--color-danger);
+  }
+  /* Connection lost: dashed and neutral, never red — the frame is where the
+     run had got to when we stopped hearing about it. */
+  .frame[data-state="lost"] {
+    background: var(--color-tint);
+    color: var(--color-ink);
+    outline: 2px dashed var(--color-input-border);
+    outline-offset: -2px;
+  }
+  .frame[data-state="lost"] .frame-caption {
+    color: var(--color-ink-2);
+  }
+  /* Skipped (captions route): the step never ran. An empty slot in the strip
+     — no fill, a dashed edge, the waiting text colour. */
+  .frame[data-state="skipped"] {
+    background: transparent;
+    color: var(--color-strip-waiting-text);
+    outline: 1.5px dashed var(--color-strip-skipped-edge);
+    outline-offset: -1.5px;
+  }
+
+  /* UX fix spec 4.1 (2026-11-14): shorter frames on a phone, so the whole
+     strip and its fourth frame fit the first screen at 320x640. Still four
+     frames in every state, so nothing moves between stages. */
+  @media (width < 32rem) {
+    .frame {
+      min-height: 3.25rem;
+      padding-block: 0.375rem;
+    }
+    .frame-label {
+      font-size: 1rem;
+    }
+  }
+
+  /* Four across: holes along the top and bottom instead of the sides, and
+     each frame becomes a tall cell — number and mark on top, label at the
+     foot. */
+  @media (min-width: 46rem) {
+    .run-state {
+      padding-top: 4rem;
+    }
+    .filmstrip {
+      margin-top: var(--space-lg);
+    }
+    .source-chip {
+      margin-top: 1.75rem;
+    }
+    .filmstrip-frames {
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-template-columns: none;
+      gap: 0.75rem;
+    }
+    .frame {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr auto;
+      align-items: start;
+      min-height: 10rem;
+      padding: var(--space-sm) var(--space-sm) var(--space-sm) 1.125rem;
+    }
+    .frame-num {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .frame-icon {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .frame-text {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+  }
+  /* The strip's padding and holes follow the same switch (one viewport
+     breakpoint for both, so frames and holes can never disagree). */
+  @media (min-width: 46rem) {
+    .filmstrip {
+      padding: 1.875rem 1.125rem;
+    }
+    .filmstrip::before,
+    .filmstrip::after {
+      top: auto;
+      bottom: auto;
+      left: 1.75rem;
+      right: 1.75rem;
+      width: auto;
+      height: var(--hole-w);
+      background-image: linear-gradient(
+        to right,
+        var(--color-strip-hole) 0 var(--hole-h),
+        transparent var(--hole-h)
+      );
+      background-size: var(--hole-pitch) 100%;
+    }
+    .filmstrip::before {
+      top: 0.75rem;
+    }
+    .filmstrip::after {
+      bottom: 0.75rem;
+    }
+  }
+
+  /* What is being analyzed: a white chip with a Link/File tag. */
+  .source-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: 100%;
+    margin: 1.25rem 0 0;
+    padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+  .source-chip__kind {
+    flex-shrink: 0;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.375rem;
+    background: var(--color-tint);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .source-chip__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    color: var(--color-ink-2);
+  }
+  .run-state > .reset-link {
+    margin-top: 1.25rem;
+  }
+  /* One column of frames (ProgressWeb.png): the chip spans the strip's
+     width instead of floating centred under it. */
+  @media (max-width: 45.99rem) {
+    .source-chip {
+      display: flex;
+      width: 100%;
+    }
+  }
+
+  /* Failed / connection lost (ProgressFailed.png, ProgressLostWeb.png): the
+     message alone in a card, the actions centred under it — side by side from
+     40rem, full-width and stacked below. Danger edge only for failed. */
+  .run-notice {
+    width: 100%;
+    max-width: 40rem;
+    margin: 1.25rem 0 0;
+    padding: 0.875rem var(--space-sm);
+    text-align: left;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+  .run-notice[data-tone="failed"] {
+    /* UX fix spec 4.2: a failed run puts this card straight under the lede
+       (the strip moved below the actions), so the gap is the strip's. */
+    margin-top: var(--space-md);
+    border-color: var(--color-danger-border);
+  }
+  /* Refinement 9: "This didn't use one of your free runs", under the failed
+     notice, only once the server's count proves it. Neutral ink, not green —
+     it is reassurance, not a success. Empty (and taking no room) otherwise. */
+  .run-refund {
+    margin: var(--space-xs) 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+    text-align: center;
+  }
+  .run-refund:empty {
+    margin: 0;
+  }
+  .run-actions {
+    width: 100%;
+    margin-top: var(--space-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  .run-actions .btn {
+    min-height: 3rem;
+    border-radius: var(--radius-pill);
+  }
+  @media (min-width: 40rem) {
+    .run-actions {
+      width: auto;
+      margin-top: var(--space-md);
+      flex-direction: row;
+      justify-content: center;
+      gap: var(--space-xs);
+    }
+    .run-actions .btn {
+      padding-inline: var(--space-md);
+    }
+  }
+  /* UX fix spec 4.4: under the result card. The column's own gap
+     (var(--space-sm)) is the space above it, so no margin of its own. */
+  .result-saved {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-ink-2);
+  }
+  /* Own-key token counts (2026-11-27, results-view.md). A second quiet meta
+     line under the card, one step quieter than `.result-saved` (muted, not
+     ink-2) and pulled up to it so the two read as one footnote rather than
+     two column items. Counts only; never a cost. */
+  .result-tokens {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .result-saved + .result-tokens {
+    margin-top: calc(var(--space-2xs) - var(--space-sm));
+  }
+  /* Failed: the strip follows the actions (UX fix spec 4.2). */
+  .run-actions + .filmstrip,
+  .run-refund + .filmstrip {
+    margin-top: var(--space-md);
+  }
+
+  /* ---- results ----
+     Phone: source pill, the results card, then "Analyze another file".
+     From 56rem: a 300px source column beside the card, both labelled. */
+  .results-layout {
+    width: 100%;
+    padding-block: var(--space-md) var(--space-xl);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    align-items: start;
+  }
+  .source-col,
+  .results-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .results-layout .section-label,
+  .reset-wide {
+    display: none;
+  }
+  .source-panel {
+    display: none;
+    padding: 1.25rem var(--space-md);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+  }
+  .source-panel[data-open="true"] {
+    display: block;
+  }
+  /* A file run has no source card, and on a phone no pill to open one, so
+     the note would be orphaned — it shows only in the wide column. */
+  .source-col:not(:has(.source-toggle)) .source-panel {
+    display: none;
+  }
+
+  .source-toggle {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.5rem 1rem 0.5rem 0.75rem;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .source-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .source-toggle__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .source-toggle__chevron {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .source-toggle[aria-expanded="true"] .source-toggle__chevron {
+    transform: rotate(180deg);
+  }
+
+  .result-card {
+    min-width: 0;
+    padding: 1.25rem 1.25rem var(--space-md);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  @media (max-width: 35.99rem) {
+    /* Phone: actions under the title, Download takes what is left. */
+    .result-actions {
+      flex: 1 1 100%;
+    }
+    .result-download {
+      flex: 1 1 auto;
+    }
+    .tab-list {
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 56rem) {
+    .results-layout {
+      grid-template-columns: 18.75rem minmax(0, 1fr);
+      gap: var(--space-lg);
+      padding-top: 2.5rem;
+    }
+    .results-layout .section-label,
+    .reset-wide {
+      display: flex;
+    }
+    .reset-narrow,
+    .source-toggle {
+      display: none;
+    }
+    .source-panel,
+    .source-panel[data-open="false"],
+    .source-col:not(:has(.source-toggle)) .source-panel {
+      display: block;
+    }
+    .result-card {
+      padding: var(--space-lg) 2.5rem 2.5rem;
+    }
+  }
+
+  /* SourceCard's own BEM block (components/ResultsView.tsx). The card surface
+     is the parent's `.source-panel`, so the same block renders inside the
+     phone disclosure and the wide column alike. */
+  .source-card {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-xs);
+    color: var(--color-ink-2);
+  }
+  .source-card__origin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+  }
+  .source-card__platform {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-tint);
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .source-card__platform-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+  }
+  .source-card__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    color: var(--color-accent);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .source-card__action svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .source-card__action:focus-visible,
+  .source-card__creator-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .source-card__creator {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .source-card__monogram {
+    display: grid;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .source-toggle .source-card__monogram {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.75rem;
+  }
+  .source-card__creator-link,
+  .source-card__creator-name {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .source-card__source-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .source-card__caption {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--color-ink-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .source-card .disclosure {
+    margin-top: calc(-1 * var(--space-xs));
+  }
+  .source-card__footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding-top: var(--space-sm);
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .source-card__stats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.375rem var(--space-sm);
+  }
+  .source-card__stat {
+    color: var(--color-ink-2);
+    font-size: 0.9375rem;
+  }
+  .source-card__stat strong {
+    color: var(--color-ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .source-card__date {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+  /* FileSourceCard: an uploaded file's name. File names are long and have no
+     spaces to break at, so it wraps anywhere rather than truncating — the
+     name is the whole point of the card. */
+  .source-card__file-name {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 }
 
-@media (min-width: 25rem) {
-  .responsive-actions {
+/* ==========================================================================
+   RESPONSIVE — mobile-first. 32rem (512px) is where the two Analyze columns
+   become readable side by side; below it they stack.
+   ========================================================================== */
+
+@media (min-width: 32rem) {
+  /* The shell stops growing: one viewport, measured. Nothing scrolls but the
+     bands that opt in — the panes on the panel tabs, and the Analyze section
+     itself. */
+  .shell,
+  .shell[data-frame="fixed"] {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  .shell > main[data-view],
+  .shell[data-frame="fixed"] > main[data-view] {
+    flex: 1;
+    min-height: 0;
+  }
+  .shell > main.view-scroll {
+    overflow-y: auto;
+  }
+  /* The band runs to the bottom edge, as on every desktop board: reach back
+     through the shell's bottom gutter and keep only the safe-area inset. */
+  .page-end,
+  .shell[data-frame="fixed"] .page-end {
+    position: static;
+    margin-top: var(--space-sm);
+    margin-bottom: calc(-1 * max(var(--space-sm), var(--safe-bottom)));
+    padding-bottom: var(--safe-bottom);
+  }
+  /* With a page-wide scroller under it, the footer's top hairline is the
+     only edge between content and chrome; the gap above it would show
+     scrolled content stopping short of the rule, so it is closed here. */
+  .shell > main.view-scroll + .page-end {
+    margin-top: 0;
+  }
+
+}
+
+/* Refinement 3, #2. Below 32rem the installed app used to scroll `.viewport`
+   as a whole, with the dock sticky at its bottom edge. Sticky overlays: with a
+   view taller than the screen, whatever sat in the dock's last 64px at rest
+   was under the dock (on the run screen that was "Retry now", and a tap on it
+   landed on History). The phone app shell now uses the same measured frame as
+   32rem and up: the shell is exactly one viewport, the section between the top
+   bar and the dock is the only scroller, and the dock ends the column below
+   it, so no view can ever have content under the dock, at rest or scrolled.
+   The web shell (no dock) keeps the page-scroll model. */
+@media (width < 32rem) {
+  :root[data-shell="app"] .shell {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  :root[data-shell="app"] .shell > main[data-view] {
+    flex: 1;
+    min-height: 0;
+  }
+  :root[data-shell="app"] .shell > main.view-scroll {
+    overflow-y: auto;
+  }
+  /* The same 8px the landscape dock keeps above it, so the scroller visibly
+     ends before the dock and the last control never sits flush against it. */
+  :root[data-shell="app"] .tabbar {
+    margin-top: min(var(--space-2xs), 8px);
+  }
+}
+
+/* 48rem is where the four destinations fit inline beside the brand and the
+   theme toggle (the Desktop boards). Below it they live in the phone menu. */
+@media (min-width: 48rem) {
+  .nav {
+    min-height: min(4.75rem, 76px);
+  }
+  .brand {
+    font-size: min(1.3125rem, 24px);
+  }
+  /* Both shells: from Phase 2 an installed window this wide has the top bar
+     too (the app-shell hide is scoped to <=37.5rem, so this unlayered rule no
+     longer has a layered hide to beat). */
+  .nav-links {
     display: flex;
-    flex-wrap: wrap;
+  }
+  .nav-account {
+    display: inline-flex;
+  }
+  .menu-toggle,
+  .menu-panel,
+  .nav-wrap[data-menu-open="true"] + .menu-panel {
+    display: none;
+  }
+}
+
+/* The signed-out pill's optional short label (landing, 2026-11-14): "Get 10
+   free runs" is 148px, and from 48rem to 50rem the inline bar has only room
+   for ~135px before the right gutter, so "Sign up free" stands in there. Only
+   one span is ever displayed, so the accessible name is the visible text. */
+.nav-account__short {
+  display: none;
+}
+@media (min-width: 48rem) and (max-width: 49.99rem) {
+  .nav-account__long {
+    display: none;
+  }
+  .nav-account__short {
+    display: inline;
+  }
+}
+
+/* A phone held sideways in the installed app keeps the app chrome (the dock
+   rule above, item 10). From 48rem the unlayered `.nav-links` rule just above
+   would bring the inline tabs back beside the dock, so it is undone here, and
+   the bar is made compact: a 390px-tall screen cannot spare 76px of nav. */
+@media (max-height: 31.25rem) {
+  :root[data-shell="app"] .nav-links,
+  :root[data-shell="app"] .nav-account {
+    display: none;
+  }
+  :root[data-shell="app"] .nav {
+    min-height: min(3.5rem, 56px);
+  }
+
+  /* Refinement 2, #7. At ~390px tall the portrait dock (64px, stacked
+     icon-over-label, lifted 16px) plus the nav left a ~250px band, and the
+     two-line display headline ran into the dock: it read as the dock sitting
+     on the Analyze heading. Sideways, the dock goes one row (icon beside
+     label), 52px with 44px targets, lifted 8px, with an 8px gap above it so
+     the scroller visibly ends before the dock starts; the headline drops to
+     the bottom of its clamp so it fits on one line and the intake card starts
+     in the first screen. */
+  /* Refinement 15: capped like the portrait dock, at exactly its 100% size,
+     so sideways it is 52px at every text size (it was 104px at 200%, leaving
+     a 167px band on a 360px-tall screen). */
+  :root[data-shell="app"] .tabbar {
+    height: min(3.25rem, 52px);
+    padding: min(0.25rem, 4px);
+    margin-top: min(var(--space-2xs), 8px);
+    margin-bottom: max(min(var(--space-2xs), 8px), var(--safe-bottom));
+    bottom: max(min(var(--space-2xs), 8px), var(--safe-bottom));
+  }
+  :root[data-shell="app"] .tabbar-item {
+    flex-direction: row;
+    gap: min(0.5rem, 8px);
+    font-size: min(0.8125rem, 15px);
+  }
+  :root[data-shell="app"] .intake-title {
+    font-size: 2.25rem;
+  }
+
+  /* The More sheet held five rows stacked (~380px) in a ~340px frame, so it
+     opened scrolled-clipped with Terms half off the bottom edge and nothing
+     saying there was more. Sideways the two groups sit side by side under
+     the title, which fits a 300px frame with room to spare; it still scrolls
+     (overflow-y on .sheet) if a frame is shorter than that. */
+  :root[data-shell="app"] .sheet {
+    max-width: 44rem;
+    max-height: calc(100% - var(--safe-top) - var(--space-sm));
+  }
+  :root[data-shell="app"] .sheet-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-md);
+    align-items: start;
+    padding-top: 0.5rem;
+  }
+  :root[data-shell="app"] .sheet-handle,
+  :root[data-shell="app"] .sheet-title {
+    grid-column: 1 / -1;
+  }
+  :root[data-shell="app"] .sheet-handle {
+    margin-bottom: 0.5rem;
+  }
+  :root[data-shell="app"] .sheet-title {
+    font-size: 1.375rem;
+  }
+  :root[data-shell="app"] .sheet-row {
+    min-height: 3rem;
+  }
+  :root[data-shell="app"] .sheet-list + .sheet-list {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    padding-left: var(--space-md);
+    border-left: var(--rule-w) solid var(--color-rule);
+  }
+}
+
+/* The scroller keeps its scrollbar's room whether or not it is scrolling, so
+   a view that overflows and one that does not lay out at the same width
+   (item 8). Mouse/trackpad only: touch scrollbars are overlays and take no
+   room (see the scrollbar block at the top), so a gutter there would only be
+   empty space. Below 32rem `.viewport` is the scroller; from 32rem it is the
+   full-bleed section, and `.viewport` never overflows. */
+@media (hover: hover) and (pointer: fine) {
+  .viewport {
+    scrollbar-gutter: stable;
+  }
+  @media (min-width: 32rem) {
+    .viewport {
+      scrollbar-gutter: auto;
+    }
+    .shell > main.view-scroll {
+      scrollbar-gutter: stable;
+    }
+  }
+}
+
+/* While the phone menu is open it IS the content band: the views step out of
+   layout entirely. Scoped below 48rem so a menu left open while the window
+   widens can never blank the page. */
+@media (width < 48rem) {
+  .nav-wrap[data-menu-open="true"] ~ main[data-view] {
+    display: none;
+  }
+}
+
+/* Interaction capability, not width: a touch device gets touch ergonomics at
+   any size, and hover-revealed affordances stay permanent because there is no
+   hover to reveal them with. */
+@media (pointer: coarse) {
+  .tab,
+  .btn,
+  .cap-toggle {
+    min-height: 2.75rem;
+    /* Both axes, because WCAG 2.5.5 asks for both and — unlike `.text-link` —
+       this is a standalone control, not a link inline in a block of text, so it
+       gets no exemption. Load-bearing now that the trail's home link is a bare
+       icon: the house intrinsically measures 13.6px square, so these two
+       declarations are the entire target. `justify-content: center` on the base
+       rule keeps the glyph in the middle of the box they create rather than
+       leaving 30px of dead target hanging off one side. */
+    min-width: 2.75rem;
   }
 }
 
 @media (hover: hover) {
-  .button-primary:hover { background: var(--color-accent-hover); }
-  .button-secondary:hover,
-  .icon-button:hover { background: var(--color-paper-3); }
-  .field:hover { background: var(--color-paper-3); }
-  .text-link:hover { text-decoration-color: currentColor; }
-  .tab-button:hover { color: var(--color-text); }
-  .source-card__creator-link:hover { text-decoration-color: currentColor; }
-  .source-card__action:hover,
-  .source-card__disclosure:hover { color: var(--color-text-strong); }
+  .nav-tab:not([aria-current="page"]):hover {
+    color: var(--color-ink);
+    background: var(--color-tint);
+  }
+  .theme-toggle:hover,
+  .menu-toggle:hover,
+  .nav-account:not([aria-current="page"]):hover {
+    background: var(--color-tint);
+    border-color: var(--color-input-border);
+  }
+  .nav-account--signin:not([aria-current="page"]):hover {
+    border-color: var(--color-ink);
+  }
+  .menu-item:not([aria-current="page"]):hover,
+  .sheet-row:hover {
+    background: var(--color-tint);
+  }
+  .segmented__option:not(:has(input:checked)):hover {
+    color: var(--color-ink);
+  }
+  .app-back:hover {
+    color: var(--color-ink);
+  }
+  .brand--link:hover {
+    color: var(--color-ink-2);
+  }
+  .tabbar-item:not([aria-current="page"]):not([data-active="true"]):hover {
+    color: var(--color-dock-ink);
+  }
+  /* --color-focus IS --color-accent now, so the old "hover to focus colour"
+     rules were no-ops. Hover steps to the strong green instead. */
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
+  :root[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+    /* dark accent-strong is a pale green, still dark text on it */
+    color: var(--color-on-accent);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: var(--color-ink-2);
+  }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--color-tint);
+  }
+  .icon-action:hover {
+    background: var(--color-tint);
+    border-color: var(--color-input-border);
+  }
+  .source-toggle:hover {
+    border-color: var(--color-border-strong);
+  }
+  .drop:hover {
+    border-color: var(--color-accent);
+  }
+  .tab:hover {
+    color: var(--color-ink);
+  }
+  .reset-link:hover,
+  .disclosure:hover {
+    color: var(--color-accent-strong);
+  }
+  .cap-toggle:hover {
+    background: var(--color-tint);
+  }
+  .poster:hover .poster-thumb::after {
+    opacity: 0.04;
+  }
+  :root[data-theme="dark"] .poster:hover .poster-thumb::after {
+    opacity: 0.06;
+  }
+  .poster:hover .poster-play {
+    transform: scale(1.06);
+  }
+  .filter-pill:not([aria-pressed="true"]):hover,
+  .sort-select:hover {
+    background: var(--color-tint);
+  }
+  .foot-legal a:hover {
+    color: var(--color-ink);
+  }
+  .key-reveal:hover {
+    background: var(--color-tint);
+    border-color: var(--color-input-border);
+  }
+  .key-guide-link:hover {
+    color: var(--color-ink);
+  }
+  .release-link:hover {
+    color: var(--color-accent-strong);
+  }
+  .release-link:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+  }
+  .text-link:hover {
+    color: var(--color-accent-strong);
+  }
+  .source-card__creator-link:hover {
+    color: var(--color-accent);
+  }
+  .source-card__action:hover {
+    color: var(--color-accent-strong);
+  }
+}
+
+@keyframes pip-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes frame-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes copy-flash-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -453,18 +5964,18 @@ body {
   }
 }
 
-/* Custom Sleek Glass Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.35);
+/* Deletion hold card (2026-11-14, docs/frontend/saved-history.md). */
+@layer components {
+  .acct-page .acct-held-more {
+    margin-top: 0.5rem;
+  }
+  /* Window closed: the closed words over an unseen copy of the held ones,
+     one grid cell, so the card is as tall as the taller of the two. */
+  .acct-page .acct-held-layers {
+    display: grid;
+  }
+  .acct-page .acct-held-layer {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
 }

@@ -1,30 +1,75 @@
 # VideoLens AI
 
-Upload short audio/video or paste a public media URL and get a transcript, on-screen text extraction, a
-natural language summary, and formatted markdown notes — powered by Gemini's
-multimodal video understanding, so it captures speech, on-screen text, code,
-UI, and charts, not just audio.
+[![Production](https://github.com/thisisgaganbirru/videolens/actions/workflows/production-environment.yml/badge.svg?branch=main)](https://github.com/thisisgaganbirru/videolens/actions/workflows/production-environment.yml)
+[![Release](https://img.shields.io/github/v/release/thisisgaganbirru/videolens?label=release)](https://github.com/thisisgaganbirru/videolens/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-Users can upload MP3, MP4, or MOV files directly, or submit a public URL from
-a site supported by yt-dlp, including many Instagram, TikTok, and YouTube URLs.
-Media is limited to 3 minutes and 200MB. Private, expired, region-blocked, or
-login-only URLs may not be downloadable.
+Upload short audio/video or paste a public media URL and get a transcript,
+on-screen text extraction, a natural language summary, and formatted markdown
+notes — powered by Gemini's multimodal video understanding, so it captures
+speech, on-screen text, code, UI, and charts, not just audio.
+
+Users can upload MP3, MP4, or MOV files, or submit a public URL from a site
+yt-dlp supports, including many Instagram, TikTok, and YouTube URLs. Media is
+limited to 3 minutes and 200 MB. Private, expired, region-blocked, or login-only
+URLs may not be downloadable; when a platform blocks the video but still serves
+its subtitles, the run completes from the caption track and says so.
+
+It runs as a web app, an installable PWA, and an Android app (Capacitor), all
+against the same backend.
+
+<p align="center">
+  <img src="docs/images/readme-results.png" alt="A finished run: the source card on the left, the result with TL;DR, Notes, Transcript and On-screen tabs on the right" width="100%">
+</p>
 
 ## How it works
 
-1. The frontend sends either a media file or public URL to `POST /api/runs`,
-   which immediately returns `{ run_id, status: "queued" }` after validating
-   an uploaded file.
-2. For URL runs, the backend downloads the media first. It then validates and
-   normalizes audio/video with FFmpeg, uploads it to Gemini, and runs the analysis.
-3. The frontend polls `GET /api/runs/{run_id}` until `status` is `complete`
-   or `failed`.
-4. On completion the run result contains `title`, `summary`, `transcript`,
-   `screen_text`, and `markdown`.
+```mermaid
+flowchart LR
+    subgraph client["Browser · PWA · Android"]
+        UI[Next.js app]
+        H[(History<br/>IndexedDB)]
+    end
+    subgraph backend["Backend"]
+        API[FastAPI]
+        Q[(Redis<br/>queue + run state)]
+        W[arq worker]
+        S3[(S3 temp storage)]
+    end
+    G[Gemini]
+    SRC[yt-dlp / direct HTTP]
 
-Local development can use in-process run state. Production mode uses Redis,
-an ARQ analysis worker, and S3-compatible temporary object storage. Uploaded
-and downloaded files are deleted after every successful or failed run.
+    UI -- "POST /api/runs" --> API
+    API --> Q
+    Q --> W
+    API -. upload .-> S3
+    S3 -. download .-> W
+    W --> SRC
+    W -- "FFmpeg, then analyze" --> G
+    G --> W
+    W -- result --> Q
+    UI -- "GET /api/runs/{id}" --> API
+    API --> Q
+    UI --> H
+```
+
+
+1. A fresh anonymous client calls `GET /api/free-runs` once for a signed
+   device token and today's free-run allowance.
+2. The frontend sends a media file or public URL to `POST /api/runs`, which
+   returns `{ run_id, status: "queued" }` after validating an uploaded file.
+3. For URLs the backend downloads the media (yt-dlp, then a plain HTTP fetch
+   as fallback), then validates and normalizes with FFmpeg, uploads to
+   Gemini, and runs the analysis. A thumbnail is made server side alongside.
+4. The frontend polls `GET /api/runs/{run_id}` until `complete` or `failed`,
+   and stores every state in the browser's IndexedDB. History lives in the
+   browser; the server forgets a run an hour after delivering it.
+5. The result contains `title`, `summary`, `transcript` (with timestamped
+   segments), `screen_text` (with segments), and `markdown`.
+
+Local development runs entirely in-process. Production uses Redis, an arq
+worker, and S3-compatible temporary storage. Uploaded and downloaded files are
+deleted after every run, success or failure.
 
 ## Project layout
 
@@ -32,7 +77,15 @@ and downloaded files are deleted after every successful or failed run.
 backend/             FastAPI API, worker, FFmpeg, Gemini, Redis/S3 adapters
 frontend/            Next.js PWA and Capacitor source
 frontend/android/    Android API 36 native project
+docs/                Per-feature reference docs (index in docs/README.md)
+scripts/             workspace.ps1, the Docker Compose local-workspace lifecycle
+.github/             CI lanes, composite actions, Dependabot
+VideoLens-Security-Assessment-2026-11-07.xlsx   Security assessment tracker
 ```
+
+Both apps follow the same clean-architecture layering; `backend/ARCHITECTURE.md`
+and `frontend/ARCHITECTURE.md` are the codemaps. `CLAUDE.md` holds the rules
+for anyone (or any agent) changing the code.
 
 ## Running locally
 
@@ -46,14 +99,12 @@ cp .env.example .env   # fill in GEMINI_API_KEY
 uvicorn app.main:app --reload
 ```
 
-Requires `ffmpeg` and `ffprobe` on `PATH`, or set `FFMPEG_LOCATION` to the
-directory containing both executables. The backend validates them during startup.
-
-Some Instagram and other login-gated links require authenticated cookies. For
-local development, set `YTDLP_COOKIES_FROM_BROWSER=chrome` (or your browser)
-in `backend/.env`. For deployment, mount a Netscape-format cookie file as a
-secret and set `YTDLP_COOKIES_FILE` to its path. Configure only one source.
-Cookie files contain sensitive session data and must never be committed.
+Python 3.13 (`.python-version`). Needs `ffmpeg` and `ffprobe` on `PATH`, or
+`FFMPEG_LOCATION` pointing at the directory holding both; the backend checks
+at startup. Login-gated links (some Instagram URLs) need cookies: set
+`YTDLP_COOKIES_FROM_BROWSER=chrome` locally, or mount a Netscape-format cookie
+file and set `YTDLP_COOKIES_FILE` when deployed. Configure only one. Never
+commit a cookie file.
 
 ### Frontend
 
@@ -61,202 +112,205 @@ Cookie files contain sensitive session data and must never be committed.
 cd frontend
 npm install
 cp .env.example .env.local
-npm run dev
+npm run dev            # http://localhost:3005, allowed by the backend's default ALLOWED_ORIGINS
 ```
 
-The development server runs at `http://localhost:3005`; the backend allows
-that origin by default.
+Node 24 (`.nvmrc`).
 
 ### With Docker Compose
 
-```bash
+```powershell
 cp backend/.env.example backend/.env   # fill in GEMINI_API_KEY
-docker compose up --build
+.\scripts\workspace.ps1 up             # or: docker compose up --build
 ```
 
-This starts the frontend, API, analysis worker, Redis, and MinIO. Frontend is
-at `http://localhost:3000`, backend at `http://localhost:8000`, and the MinIO
-console at `http://localhost:9001`.
+Starts the frontend (`:3000`), API (`:8000`), worker, Redis, and MinIO
+(console `:9001`), all on loopback. This is the local workspace only; it is
+never a deployment manifest. See `docs/container-workflows.md`.
 
 ## API
 
-- `POST /api/runs` — multipart request with exactly one field: `file` (MP3,
-  MP4, or MOV) or `url` (a public HTTP(S) media URL). Returns `{ run_id,
-  status }` with `202 Accepted`. Upload validation errors return immediately;
-  URL download errors are reported through run status. Requires
-  `X-Client-ID` (used only to scope which runs a browser can see, not for
-  quota) and `accept_terms=true`. Rate limited per source IP, or per
-  authenticated token when signed in (`RATE_LIMIT_PER_HOUR`, default
-  20/hour). The limiter is Redis-backed when `REDIS_URL` is set, so the cap
-  holds across replicas instead of resetting per process. A separate
-  `DAILY_RUN_CAP` (default 200) bounds total accepted runs per UTC day
-  across every caller, regardless of IP — the backstop against total Gemini
-  spend once per-IP limits alone aren't enough. New runs are rejected with
-  `503` once either cap is hit, before any download or FFmpeg work happens.
-  An optional `X-Gemini-Api-Key` header (see "Bring your own key" below)
-  exempts that run from `DAILY_RUN_CAP`, since it doesn't spend the shared
-  quota; the per-IP/token rate limit still applies.
-- `GET /api/runs/{run_id}` — returns
-  `{ run_id, status, stage, result, error }`, where `status` is one of
-  `queued`, `processing`, `complete`, `failed`, and `stage` (only set while
-  `processing`) is one of `downloading`, `normalizing`,
-  `uploading_to_gemini`, `analyzing`.
-- `GET /api/runs` — returns `{ runs: [{ run_id, status, title, created_at }] }`,
-  the caller's own run history (newest first, capped at 20). Backs the
-  in-app History panel.
+- `POST /api/runs` — multipart with exactly one of `file` (MP3/MP4/MOV) or
+  `url`, plus `accept_terms=true`. Returns `202 { run_id, status }`. Needs
+  `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
+  before any download or FFmpeg work, in this order:
+  - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
+    default 20): `429` with `Retry-After`. The IP is taken from the
+    `X-Forwarded-For` entry the deployment's own proxy wrote
+    (`TRUSTED_PROXY_HOPS`), so a forged header cannot pick a fresh bucket;
+  - without a Gemini key of their own, callers need `X-Device-Token` and get
+    `FREE_RUNS_PER_DEVICE` (3) runs per UTC day, `FREE_RUNS_PER_IP` (10) as a
+    backstop: `401 {"code": "device_token_invalid"}` or
+    `402 {"code": "free_runs_used", "scope": "device", "period": "day", "limit", "used"}`.
+    A signed-in account (bearer JWT or API key) instead gets
+    `FREE_RUNS_PER_ACCOUNT_DAILY` (10) runs per UTC day, no device token
+    needed: `402 {"code": "free_runs_used", "scope": "account", "period": "day", "limit", "used"}`;
+  - `DAILY_RUN_CAP` (200) across all callers per UTC day: `503`.
+  An `X-Gemini-Api-Key` header exempts the run from the last two. A paid
+  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (30)
+  included runs a UTC day from its account counter, then each further run is
+  admitted and billed once it completes, up to `PAID_EXTRA_RUNS_MONTHLY_CAP`
+  (`402 {"code": "extra_runs_cap", "limit"}`); paid runs skip the daily cap
+  and get the paid media limits with or without a key.
+  Media limits depend on the caller: signed in (bearer JWT or account API
+  key) AND sending `X-Gemini-Api-Key` allows 10 minutes / 500 MB
+  (`SIGNED_IN_BYOK_MAX_*`); everyone else keeps 3 minutes / 200 MB
+  (`MAX_DURATION_SECONDS`, `MAX_FILE_SIZE_MB`). Over-limit refusals keep
+  their status and `{detail}` shape; the sentence may end with a hint such as
+  "Sign in and add your own Gemini key for videos up to 10:00." One run above
+  the standard limits may be in flight per account; a second is
+  `429 {"code": "long_run_in_progress"}` (a link only learns its length in the
+  worker, so there the same sentence arrives as the run's `error`).
+- `GET /api/instagram/accounts/{username}/reels?posts=25&cursor=` — the reels
+  among an Instagram business or creator account's latest posts, signed in or
+  API key only. Off unless configured (`docs/backend/instagram-accounts.md`).
+- `GET /api/limits` — `{ standard: { max_duration_seconds, max_file_size_mb },
+  signed_in_byok: { ... }, paid: { ... } }` from settings. No auth, read-rate-limited,
+  `Cache-Control: public, max-age=300`.
+- `GET /api/free-runs` — `{ device_token, enabled, scope, period, limit, used,
+  remaining, resets_at }`; issues a token when the sent one is missing or
+  forged. Never spends a run. `scope` is `device`, or `account` (today's
+  account runs) with a valid bearer; an invalid bearer is `401`. `period`
+  is `day` (device, free account and, since 2026-11-14, the paid plan;
+  `resets_at` = next UTC midnight); `month` stays in the contract but no
+  counter uses it now.
+  Signed in, also `plan` (`free` | `paid`) and `overage` (true on the paid
+  plan: runs past `limit` are billed, not refused).
+- `GET /api/billing` — the signed-in caller's plan: `{"enabled": false}`
+  with billing off, else `{ enabled, plan, status, interval,
+  current_period_end, cancel_at_period_end, runs: { limit, used, period },
+  extra_runs, prices: { month, year, extra_run } }` (amounts in cents, read
+  from Stripe; any may be `null`). `extra_runs` is `{ used, limit, period:
+  "month", resets_at }` on the paid plan (billed extra runs this UTC month,
+  `limit` null when the cap is off) and `null` otherwise. `POST /api/billing/checkout` `{ interval: "month" | "year" }`
+  and `POST /api/billing/portal` return `{ url }` for Stripe-hosted Checkout
+  or the Customer Portal (signed-in person only; `409 already_subscribed`,
+  `404 no_billing_account`). `POST /api/billing/webhook` is Stripe's,
+  verified by signature. `docs/backend/billing.md`.
+- `GET /api/runs/{run_id}` — `{ run_id, status, stage, result,
+  source_metadata, completeness, error, source_kind, platform,
+  duration_seconds, thumbnail, width, height, orientation, slide_count,
+  slides, usage }`. `slide_count` is set for a multi-slide post (an Instagram
+  carousel), whose result segments then carry `slide`. `slides` (same posts,
+  once complete; null otherwise) is `[{ slide, kind: "image" | "video",
+  thumbnail }]` in slide order, `thumbnail` a ≤480 px JPEG data URL or null;
+  it is not on the list and never saved to a paid account's history. `status` is
+  `queued` | `processing` | `complete` | `failed`; `stage` while processing is
+  `downloading` | `normalizing` | `uploading_to_gemini` | `analyzing` |
+  `analyzing_captions`; `completeness` is `full` | `captions_only`.
+  `usage` is `{ input_tokens, output_tokens }`, the run's Gemini token
+  counts (output includes thinking), once complete; null before that and
+  when Gemini reported none. Counts only, never a cost; not on the list
+  and never saved to a paid account's history.
+- `GET /api/runs` — the caller's runs still on the server, newest first,
+  capped at 20.
+- `GET /api/history?limit=&cursor=` — a paid account's saved results
+  (signed-in person only), newest first: `{ saving, expires_at, items:
+  [{ run_id, title, summary_snippet, completeness, created_at, source,
+  thumbnail }], next_cursor }` (`thumbnail` is the same poster data URL a
+  finished run returns, or null). `GET /api/history/{run_id}` adds `result`;
+  `DELETE /api/history/{run_id}` (204) and `DELETE /api/history`
+  (`{ deleted }`). Free accounts get `items: []`, `saving: false`; after the
+  plan ends `expires_at` says when they go (30 days).
+  `docs/backend/saved-history.md`.
+- `GET /api/me`, `DELETE /api/me`, `POST /api/me/restore` — the signed-in
+  account (with `saved_history`); deletion is a 30-day hold (`200 {status:
+  "pending_deletion", purge_at}`), during which every account endpoint is
+  `410 account_pending_deletion` and the restore takes it back.
+  `docs/backend/auth.md`.
+- `GET /api/capabilities` — which parts of this deployment work right now,
+  always `200`. `GET /api/releases` — the app's release index, read from
+  GitHub server-side. `GET /api/health`, `GET /api/readiness`. The read
+  endpoints share a looser per-IP limit (`READ_RATE_LIMIT_PER_MINUTE`, 120),
+  and every response carries security headers (`docs/backend/security-headers.md`).
 
-Run access is owner-bound. In distributed mode, Redis expires run state (and
-each caller's history entries) after `RUN_TTL_SECONDS` (default 7 days).
+Run access is owner-bound. Optional OIDC bearer tokens are verified when
+`AUTH_*` is configured; anonymous access stays on unless
+`ALLOW_ANONYMOUS=false`. Full contracts: `docs/backend/`.
 
 ### Bring your own key
 
-The in-app menu's "API key" panel lets someone paste their own Gemini API key
-(from [Google AI Studio](https://aistudio.google.com/apikey)). It's stored
-only in the browser's `localStorage` and sent as `X-Gemini-Api-Key` on run
-creation. The backend uses it in place of the shared `GEMINI_API_KEY` for
-that run only:
-
-- Never written to `RunStore` or logged.
-- In distributed mode it can't travel as a normal background-job argument
-  (arq logs job args/results), so it's held in a dedicated, single-use Redis
-  entry (`backend/app/infrastructure/byok/key_vault.py`) keyed by `run_id`, deleted the instant the
-  worker reads it, with a 15-minute safety-net TTL in case it's never read.
-- Exempt from `DAILY_RUN_CAP` (that cap protects the shared key's spend, not
-  a key someone brought themselves) but still subject to the normal per-IP
-  rate limit, since FFmpeg/bandwidth/worker capacity are still spent either way.
+The "API key" tab lets someone paste their own Gemini key (from
+[Google AI Studio](https://aistudio.google.com/apikey)). It is stored only in
+the browser's `localStorage`, sent as `X-Gemini-Api-Key`, never written to run
+storage or logs, and in distributed mode travels to the worker through a
+single-use Redis entry rather than as a job argument. BYOK runs skip the daily
+cap and the free-run allowance but keep the per-IP rate limit, since FFmpeg
+and worker capacity are spent either way. See `docs/backend/byok.md`.
 
 ## Use from an AI agent
 
-`mcp/` is an MCP server so terminal AI agents (Claude Code, Cursor, Codex,
-Antigravity, or any MCP client) can call VideoLens directly instead of going
-through the web UI — two tools, `analyze_video` and `list_recent_runs`. It
-requires your own Gemini API key (no shared-quota fallback, unlike the web
-BYOK panel above — see `mcp/README.md` for why) supplied via your agent's
-MCP config, never as a tool argument or file. Not yet published to npm;
-`mcp/README.md` covers building and pointing your agent at the local build
-in the meantime.
+An MCP server (`mcp/`) lets terminal AI agents (Claude Code, Cursor, Codex,
+Antigravity, any MCP client) call VideoLens directly with two tools,
+`analyze_video` and `list_recent_runs`. It requires the caller's own Gemini
+key via the agent's MCP config. It is parked on the unmerged
+`feature/mcp-server` branch until the frontend work settles and is not on npm;
+that branch's `mcp/README.md` covers building it.
 
 ## Configuration
 
-See `backend/.env.example` and `frontend/.env.example`. Key backend
-settings: `GEMINI_API_KEY`, `GEMINI_MODEL`, `MAX_FILE_SIZE_MB`,
-`MAX_DURATION_SECONDS`, `RATE_LIMIT_PER_HOUR`, `RUN_TTL_SECONDS`, `FFMPEG_LOCATION`,
-`REDIS_URL`, the `S3_*` variables, optional `AUTH_*` OIDC settings, and
-`ALLOWED_ORIGINS`.
+See `backend/.env.example` and `frontend/.env.example`. Every backend setting
+is documented there; the ones to set before going live are `GEMINI_API_KEY`,
+`ALLOWED_ORIGINS` (the API refuses to start in distributed mode with `*`),
+`DEVICE_TOKEN_SECRET`, `TRUSTED_PROXY_HOPS` (2 on Railway, the default), `REDIS_URL`, the
+`S3_*` variables, and `GITHUB_TOKEN` for the Releases tab. The frontend has one,
+`NEXT_PUBLIC_API_BASE_URL`, inlined at build time. Set a hard budget alert on
+the Gemini key itself; it is the only limit enforced outside this code.
 
 ## PWA and Android
 
-The production frontend is an installable PWA with offline fallback, launcher
-icons, and URL share-target support. API responses and submitted media are never
-cached by the service worker.
+<table>
+  <tr>
+    <td width="66%"><img src="docs/images/readme-landing.png" alt="The landing page in a browser tab: top nav, headline, sample result card"></td>
+    <td width="34%"><img src="docs/images/readme-phone.png" alt="The installed app on a phone: the same result with the bottom tab bar"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Browser tab</sub></td>
+    <td align="center"><sub>Installed app (PWA or Android)</sub></td>
+  </tr>
+</table>
 
-Build and synchronize the Android application:
+The frontend is an installable PWA with an offline fallback, launcher icons,
+and share-target support; the service worker never caches API responses or
+media. The installed app gets a phone-style shell with a bottom tab bar; a
+browser tab gets a top nav and footer.
 
 ```bash
 cd frontend
 npm run android:sync
-cd android
-./gradlew assembleDebug testDebugUnitTest
+cd android && ./gradlew assembleDebug testDebugUnitTest
 ```
 
-The debug APK is written to
-`frontend/android/app/build/outputs/apk/debug/videolens-ai-v<versionName>-code<versionCode>-<buildRef>-debug.apk`.
-The Android app targets API 36, accepts text/URL shares, uses the native media
-picker, and can share analysis results through the system share sheet. A
-production `.aab` still requires an operator-owned signing key and Play Console
-configuration.
-
-### Versioning
-
-`frontend/android/app/build.gradle` reads its `versionName` from
-`frontend/package.json`'s `version` field — that's the single source of truth
-for the app's semantic version. Bump it there for every release.
-
-`versionCode` must strictly increase on every Play Store upload, so it's
-supplied at build time rather than hardcoded:
-
-- CI passes `-PappVersionCode=<GitHub Actions run number>`, which is always
-  increasing across builds.
-- Local builds without that property default to `versionCode 1`.
-
-Both `versionName` and `versionCode`, plus the short git commit (`buildRef`),
-are baked into the output APK's filename so any build can be traced back to
-the exact version and commit it came from. CI additionally names the uploaded
-workflow artifact after the same values (see the `android` job in
-`.github/workflows/ci.yml`), downloadable from the Actions run summary.
-
-On every push to `dev`, CI also publishes the debug APK as a GitHub Release
-(tagged `dev-v<versionName>-build<run number>`, marked pre-release) under the
-repo's **Releases** page — a stable, non-expiring download link, unlike the
-30-day workflow artifact.
-
-### Debug signing
-
-`frontend/android/debug.keystore` is checked into the repo (not a secret —
-see the comment in `.gitignore`) and every debug build, local or CI, signs
-with it via the `debug` block in `signingConfigs`. Without this, Android
-Gradle Plugin falls back to an implicit `~/.android/debug.keystore` that's
-auto-generated per machine — meaning every CI runner would sign with a
-different key, and Android refuses to install a new APK over an existing
-one when the signing certificate doesn't match. A stable debug identity is
-what lets a newly downloaded APK actually install *as an update* over
-whatever's already on the phone, instead of failing and requiring an
-uninstall first.
-
-### In-app update check
-
-The app isn't distributed through Play Store, so nothing checks for updates
-automatically — that's Play Store's job normally. `frontend/lib/updateCheck.ts`
-does a lightweight version of it on native Android only: on launch, it reads
-the installed app's `versionCode` via `@capacitor/app`'s `App.getInfo()`,
-fetches the videolens GitHub repo's release list, and compares against the
-`version.json` manifest attached to the newest release (see the "Write
-version manifest" step in the `android` CI job). If a newer build exists,
-`components/UpdateBanner.tsx` shows a banner linking to that release's page.
-This is a check-and-link flow, not silent installation — Android doesn't
-allow apps to install APKs without the user going through the system
-installer UI outside of Play Store's own privileged path.
+The Android app targets API 36, accepts shared links, uses the native media
+picker, follows the system theme and font scale, and shares or saves results
+through the system share sheet. Every push to `main` publishes an APK
+(release-signed once the CI signing secrets exist, debug-signed until then)
+as a GitHub Release
+(`v<version>-build<code>`); every PR into `dev` keeps a debug-signed,
+`.dev`-suffixed test APK as a 14-day artifact. The installed app checks for a
+newer release on launch. Versioning, signing and the release pipeline are in
+`docs/container-workflows.md`; the update check in
+`docs/frontend/android-update-check.md`. A Play Store `.aab` still needs an
+operator-owned signing key and Play Console setup.
 
 ## Deployment
 
-Production requires frontend, API, worker, Redis, and S3-compatible bucket
-resources. Point the frontend's
-`NEXT_PUBLIC_API_BASE_URL` at the deployed backend URL, and set
-`ALLOWED_ORIGINS` on the backend to the deployed frontend origin.
+One Railway project, two environments: `dev` tracks the `dev` branch,
+`production` tracks `main`, each running the API (`backend/railway.json`),
+worker (`backend/railway.worker.json`), frontend (`frontend/railway.json`),
+Redis, and a bucket. Railway builds from source and holds a production deploy
+until the commit's CI is green. GitHub Actions runs three lanes: PRs into
+`dev` check what they touch with an advisory scan; the promotion into `main`
+runs everything with the scan enforced; the merge publishes images and the
+Android release. `DEPLOYMENT.md` has the variables and release checklist,
+`docs/railway-environments.md` the deploy triggers, `docs/container-workflows.md`
+the workflows.
 
-- **Railway API**: use `backend/railway.json`.
-- **Railway worker**: use `backend/railway.worker.json` with the same backend
-  image and variables.
-- **Railway frontend**: use `frontend/railway.json`.
-- Provision Redis and an S3-compatible bucket, then share their variables with
-  the API and worker services.
+## Contributing
 
-A GitHub Actions workflow (`.github/workflows/ci.yml`) runs backend tests,
-TypeScript checks, production and mobile builds, and an Android API 36 build.
-
-### Cost protection
-
-The app has no accounts and no paid tier, so nothing gates the Gemini calls
-that cost money except server-side limits. Before going live:
-
-- Set `ALLOWED_ORIGINS` to your real frontend origin(s) — never leave it as
-  `*` in production. The backend logs a startup warning if it detects a
-  distributed deployment (`REDIS_URL` set) still running with `*`.
-- Tune `RATE_LIMIT_PER_HOUR` and `DAILY_RUN_CAP` to what you're willing to
-  spend per hour/day at your Gemini model's per-request price.
-- Set a hard budget/quota alert on the Gemini API key itself in
-  [Google AI Studio](https://aistudio.google.com/) or Google Cloud Console
-  billing. This is the only layer enforced outside this app's own code — if
-  every app-level limit above somehow fails or gets bypassed, this is what
-  actually stops the bill.
-
-## Release gates
-
-OIDC verification is implemented, but the operator must choose and configure an
-identity provider before disabling anonymous access. Public release also requires
-verified contact details in the Privacy Policy, production domains and secrets,
-an Android signing key, Play Console declarations, physical-device testing, and
-the required closed-test group. See `DEPLOYMENT.md`.
+See `CONTRIBUTING.md`. Branch from `dev`, run the checks CI runs, keep the
+layering, update the `docs/` reference for anything you touch, plain commit
+messages with no attribution trailers.
 
 ## License
 

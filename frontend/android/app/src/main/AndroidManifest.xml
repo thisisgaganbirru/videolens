@@ -2,13 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -24,6 +26,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+
+            <!-- Google sign-in (auth phase 4): Supabase sends the system
+                 browser back to <applicationId>://auth/callback?code=...
+                 and this filter hands that link to the running app
+                 (singleTask, so the same activity; @capacitor/app's
+                 appUrlOpen). Exact host and path, so no other link of the
+                 scheme opens the app. The scheme is the build's own
+                 application id (ai.videolens.app, or ai.videolens.app.dev
+                 with -PdevBuild), so a dev APK installed beside production
+                 never receives production's return, or the reverse.
+                 infrastructure/authBrowser.ts reads the same id at runtime. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${applicationId}"
+                    android:host="auth"
+                    android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <provider
@@ -38,4 +60,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Refinement 5 (LCH-06d): Android WebView only feeds connectivity changes
+         to navigator.onLine / the online and offline events when the app holds
+         this (a normal, install-time permission; no prompt). Without it
+         navigator.onLine is always true in the installed app, so
+         application/serverReachability.ts could never say "You're offline". -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

@@ -1,0 +1,135 @@
+version: 2
+
+# Every entry targets `dev` explicitly. Until 2026-11-26 the default branch
+# was `main`, and without `target-branch` Dependabot opened PRs straight
+# against it, skipping the dev lane entirely; by 2026-10-29 that had piled up
+# 16 stale PRs, most of them superseded by later bumps on `dev`. The default
+# branch is `dev` now, but keep `target-branch`: main's ruleset rejects any PR
+# not from `dev` or `hotfix/*` (production-environment.yml, `source-branch`).
+# On `dev` they go through the normal PR checks and reach production with the
+# next promotion.
+#
+# Language and Actions updates are grouped into one weekly PR per ecosystem,
+# so a week of bumps costs one CI run, not one per package. Majors stay
+# ungrouped (npm and pip) so a breaking upgrade arrives as its own reviewable PR.
+#
+# Every entry has a 7-day cooldown: a version (or digest) must have been out
+# for a week before Dependabot proposes it. Non-major updates auto-merge into
+# dev (dependabot-auto-merge.yml) and dev deploys itself, so without it a
+# freshly hijacked release could be running on dev within days. Cooldown only
+# delays version updates; Dependabot security updates are not held back.
+#
+# There is no `gradle` entry for frontend/android yet, on purpose: its
+# settings.gradle includes Capacitor projects from ../node_modules, which do
+# not exist in Dependabot's checkout, and a failing Dependabot job blocks
+# Railway deploys (see the docker-compose note below). See
+# docs/container-workflows.md, "Dependabot coverage".
+
+updates:
+  # Dependabot's Dockerfile parser matches literal `FROM image:tag@sha256:...`
+  # references only. Both application Dockerfiles declare their base image
+  # exactly once in that shape (`FROM python:3.13-slim@sha256:... AS base`,
+  # `FROM node:24-alpine@sha256:... AS base`) and every other stage inherits it
+  # with `FROM base`, so these two entries propose digest bumps within the
+  # pinned tag. Between 2026-08 and 2026-11 the base sat behind a global `ARG`
+  # (`FROM ${PYTHON_IMAGE}`), which the parser does not resolve; no bump PR was
+  # ever opened and a Critical in CPython 3.13.16 went unnoticed until a scan
+  # went red. Keep the literal on the FROM line.
+  #
+  # Digest bumps stay inside the tag. The runtime majors are upgraded manually
+  # and deliberately — see docs/container-workflows.md, "Runtime versions".
+  - package-ecosystem: docker
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Runtime majors are a deliberate, manual upgrade (see "Runtime versions"
+      # in docs/container-workflows.md): /.python-version pins the major, the
+      # drift check in reusable-application-checks.yml fails any Dockerfile
+      # that disagrees, and a Dependabot PR to a new major would simply go red.
+      #
+      # Minor is ignored too: Python's "major" in this policy is 3.13 vs 3.15,
+      # which semver calls a minor. With only semver-major ignored, Dependabot
+      # opened #134 (3.13-slim -> 3.15-slim), which the pin check rejected and
+      # the auto-merge workflow had already queued. Digest bumps within the
+      # pinned 3.13-slim tag are not version updates and keep coming.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: docker
+    directory: /frontend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Same policy as the backend entry: newest LTS major only, pinned in
+      # /.nvmrc. Node's odd majors (25, 27, ...) are never LTS, and even an LTS
+      # major is upgraded by hand. Closed #93 (24 -> 25) is why this exists.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+  # `docker-compose`, not `docker`. The intent has always been the literal
+  # digests docker-compose.yml pins for redis, minio/minio and minio/mc - but
+  # the `docker` ecosystem scans Dockerfiles and Kubernetes YAML, not compose
+  # files, and there is no Dockerfile at the repo root. So every run failed
+  # with `dependency_file_not_found: No Dockerfiles nor Kubernetes YAML found
+  # in /`, and nothing was ever bumped.
+  #
+  # A failing scheduled job is not cosmetic here. Railway's Wait for CI skips a
+  # deploy when *any* workflow on the commit failed, including Dependabot's, so
+  # this silently blocked production - see docs/railway-environments.md.
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # minio/minio and minio/mc are no longer publicly pullable from Docker
+      # Hub (anonymous token -> 401 on tags/list, checked 2026-11-07), so every
+      # weekly job failed with private_source_authentication_failure and never
+      # got to redis. Ignored until the local MinIO service moves to a
+      # maintained image; that swap is a separate decision, see
+      # docs/container-workflows.md. redis keeps getting digest bumps.
+      - dependency-name: minio/minio
+      - dependency-name: minio/mc
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Deliberately staying on Tailwind 3 (see 40dc380). v4 replaces the
+      # config model and PostCSS plugin, so it is a planned migration, not a
+      # weekly bump. Remove this entry when that migration is picked up.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: pip
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      pip-minor-and-patch:
+        update-types: ["minor", "patch"]
