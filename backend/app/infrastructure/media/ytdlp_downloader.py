@@ -111,7 +111,12 @@ _REGION_LOCKED = "This video isn't available in this server's region."
 _KNOWN_DOWNLOAD_FAILURES = (
     (
         "Instagram sent an empty media response",
-        "This post isn't public - Instagram only serves it to signed-in viewers.",
+        # The same answer for a private, a deleted and a mistyped post.
+        "Instagram didn't show us this post. It may be private or deleted, or the link may be wrong.",
+    ),
+    (
+        "Unsupported URL",
+        "We couldn't find a video at this link.",
     ),
     (
         "Sign in to confirm you",

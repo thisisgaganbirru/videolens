@@ -242,6 +242,14 @@ class InstructionTests(unittest.TestCase):
             self.assertIn("- resources:", instruction)
             self.assertIn("Never write a web address you did not read or hear in full", instruction)
 
+    def test_every_instruction_wants_english_notes_and_an_original_transcript(self) -> None:
+        from app.infrastructure.ai import gemini_engine as g
+
+        for instruction in (g.SYSTEM_INSTRUCTION, g.CAROUSEL_SYSTEM_INSTRUCTION, g.CAPTION_SYSTEM_INSTRUCTION):
+            words = " ".join(instruction.split())
+            self.assertIn("always write title, summary and markdown in English", words.replace("Always", "always"))
+            self.assertIn("never translated", words)
+
     def test_summary_leads_with_the_takeaway(self) -> None:
         from app.infrastructure.ai import gemini_engine as g
 
