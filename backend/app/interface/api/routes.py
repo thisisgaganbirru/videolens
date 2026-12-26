@@ -194,12 +194,8 @@ async def create_run(
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
-<<<<<<< HEAD
     include_media: bool = Form(default=False),
-    principal: Principal = Depends(get_principal),
-=======
     principal: Principal = Depends(get_run_creator),
->>>>>>> origin/dev
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
     run = await container.create_run_use_case.execute(

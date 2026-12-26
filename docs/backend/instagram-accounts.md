@@ -182,8 +182,5 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 - 2026-12-26 · claude (project thread) · explained the on/off switch here and in the code
 - 2026-12-26 · claude (project thread) · added `video_url`, Meta's optional link to the file; first live lookups on dev
 - 2026-12-26 · claude (project thread) · listed reels download from Meta's own link first, yt-dlp second; `INSTAGRAM_YTDLP_FALLBACK`
-<<<<<<< HEAD
 - 2026-12-26 · Claude (run media) · corrected Known gaps: listed reels have been analysed live on dev
-=======
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
->>>>>>> origin/dev
