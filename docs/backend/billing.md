@@ -386,8 +386,9 @@ idempotency per run for free.
 `DAILY_RUN_CAP` bounds free spend on the shared key per day. Paid runs are
 paid for: included runs by the subscription, extra runs per run. Letting
 free traffic use up the cap and then refuse a paying customer with 503 is
-the wrong way round. Paid runs therefore skip it. The per-IP rate limit
-(`RATE_LIMIT_PER_HOUR`) still applies to everyone, and the extra-run cap
+the wrong way round. Paid runs therefore skip it. An hourly limit still
+applies, the plan's own (`PAID_RATE_LIMIT_PER_HOUR`, 60, instead of
+`RATE_LIMIT_PER_HOUR`; `cost-abuse-protection.md`), and the extra-run cap
 bounds a single account.
 
 ### Deletion cancels first, with no refund
@@ -497,6 +498,7 @@ falls back to complimentary Plus.
 | `STRIPE_METER_EVENT_NAME` | `videolens_extra_run` | the meter's event name. Required (it has a default). |
 | `BILLING_RETURN_ORIGIN` | blank | where Checkout and the portal return. Blank means the first non-`*` `ALLOWED_ORIGINS` entry, else `http://localhost:3005`. |
 | `PAID_RUNS_PER_DAY` | 30 | included runs per UTC day (replaces `PAID_RUNS_PER_MONTH`, 2026-11-14, no longer read) |
+| `PAID_RATE_LIMIT_PER_HOUR` | 60 | runs a paid account may start per hour, instead of `RATE_LIMIT_PER_HOUR`; never below it |
 | `PAID_EXTRA_RUNS_MONTHLY_CAP` | 200 | extra runs per account per month before 402 `extra_runs_cap`; 0 turns the cap off |
 | `PAID_MAX_DURATION_SECONDS` | 0 | 0 or less means `SIGNED_IN_BYOK_MAX_DURATION_SECONDS` |
 | `PAID_MAX_FILE_SIZE_MB` | 0 | 0 or less means `SIGNED_IN_BYOK_MAX_FILE_SIZE_MB` |
@@ -646,3 +648,4 @@ Billing:
 - 2026-11-20 · Claude (backend agent) · duplicate subscriptions: Checkout expires the customer's open sessions and lives 35 min; the webhook cancels a second live subscription (the newer one unless only it pays; prorated credit, no final invoice; ERROR log); deletion and purge flush all due rows and cancel every live subscription, and go ahead with a WARNING when billing is off; the extra-run cap is checked in the hold's INSERT under a row lock; held rows of completed runs are settled by the worker and by `reconcile`; due rows older than 34 days are voided with a WARNING; no migration
 - 2026-11-20 · Claude (backend agent) · tests: two live subscriptions through the webhook route, including the 503 and the retry
 - 2026-11-20 · Claude (backend agent) · re-review: the purge with billing off holds back an account with a live stored subscription (WARNING, retried hourly) instead of removing it; `flush_account` stops after one pass when `mark_reported` keeps failing
+- 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`

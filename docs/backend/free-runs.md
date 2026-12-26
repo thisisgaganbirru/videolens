@@ -129,7 +129,7 @@ caller and left out for anonymous ones).
 - **Clearing storage or a private window** gives a new device token and a fresh device count. This is bounded by the per-IP counter (10/day by default). `GET /api/free-runs` (which issues the token) is also rate-limited per IP since 2026-11-07 (`READ_RATE_LIMIT_PER_MINUTE`).
 - **New IP** (VPN, toggling mobile data, another network) gives a fresh IP counter. Combined with clearing storage, that resets both counters. Nothing here stops a determined user with many IPs.
 - **Forged or edited tokens** are rejected by the HMAC check. A client cannot invent device ids.
-- **The global `DAILY_RUN_CAP`** still bounds total spend regardless of devices or IPs, and the per-IP `RATE_LIMIT_PER_HOUR` still applies.
+- **The global `DAILY_RUN_CAP`** still bounds total spend regardless of devices or IPs, and the per-IP `RATE_LIMIT_PER_HOUR` still applies (`PAID_RATE_LIMIT_PER_HOUR` on the paid plan).
 - **False positives:** on shared networks (offices, campuses, carrier NAT) many people share one IP and can hit `FREE_RUNS_PER_IP` together. They see the same 402 and can add their own key.
 
 The purpose is to stop casual overuse of the shared key, not to authenticate anyone.
@@ -153,3 +153,4 @@ The purpose is to stop casual overuse of the shared key, not to authenticate any
 - 2026-11-14 · backend agent · the paid plan's included runs are daily too: `PAID_RUNS_PER_DAY` (30) replaces `PAID_RUNS_PER_MONTH` (100), on the same daily row as the free plan (each run counted once, each plan its own limit); paid `period` "day", `resets_at` next UTC midnight; extra-run cap still monthly; no migration
 - 2026-11-14 · backend agent · complimentary Plus (`billing.md`): counted on the same daily account row with `PAID_RUNS_PER_DAY`; past it 402 `free_runs_used` (scope `account`, period `day`), never billed; `GET /api/free-runs` reads `plan: "paid"`, `overage: false`, `complimentary: true` (the field is `false` for every other signed-in caller, absent for anonymous)
 - 2026-11-20 · Claude (backend agent) · tests: the Redis path over a fake client, and the job function's refund/retry/timeout
+- 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`

@@ -239,6 +239,11 @@ class Settings(BaseSettings):
     # longer read). Counted on the account's daily row, the same one the
     # free plan uses. Runs past it are extra runs, billed after success.
     paid_runs_per_day: int = 30
+    # Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
+    # Above PAID_RUNS_PER_DAY so the hourly limit never stands between a paid
+    # account and its included runs. A value at or below RATE_LIMIT_PER_HOUR
+    # means RATE_LIMIT_PER_HOUR: the paid plan is never the slower one.
+    paid_rate_limit_per_hour: int = 60
     # Media limits on the paid plan, with or without the person's own key.
     # <= 0 = the SIGNED_IN_BYOK_* values; never below the standard limits.
     paid_max_duration_seconds: int = 0

@@ -21,11 +21,12 @@ from ...domain.run_facts import describe_run
 from .dependencies import (
     get_optional_signed_in_principal,
     get_principal,
+    get_run_creator,
     get_signed_in_principal,
     require_person,
     require_person_even_if_deleted,
 )
-from .rate_limiter import client_ip, limiter
+from .rate_limiter import client_ip, limiter, not_on_paid_plan, on_paid_plan
 from .schemas import (
     AccountDeletionResponse,
     AccountResponse,
@@ -175,14 +176,21 @@ async def limits(request: Request, response: Response) -> LimitsResponse:
     )
 
 
+# Runs one caller may start per hour. Exactly one of the two applies: the paid
+# plan has its own, never below everyone else's.
+_RUN_LIMIT = f"{container.settings.rate_limit_per_hour}/hour"
+_PAID_RUN_LIMIT = f"{max(container.settings.rate_limit_per_hour, container.settings.paid_rate_limit_per_hour)}/hour"
+
+
 @router.post("/api/runs", response_model=RunCreateResponse, status_code=202)
-@limiter.limit(f"{container.settings.rate_limit_per_hour}/hour")
+@limiter.limit(_RUN_LIMIT, exempt_when=on_paid_plan)
+@limiter.limit(_PAID_RUN_LIMIT, exempt_when=not_on_paid_plan)
 async def create_run(
     request: Request,
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
-    principal: Principal = Depends(get_principal),
+    principal: Principal = Depends(get_run_creator),
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
     run = await container.create_run_use_case.execute(

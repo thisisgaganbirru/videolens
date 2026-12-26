@@ -135,7 +135,8 @@ never a deployment manifest. See `docs/container-workflows.md`.
   `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
   before any download or FFmpeg work, in this order:
   - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
-    default 20): `429` with `Retry-After`. The IP is taken from the
+    default 20; `PAID_RATE_LIMIT_PER_HOUR`, default 60, for a paid
+    account): `429` with `Retry-After`. The IP is taken from the
     `X-Forwarded-For` entry the deployment's own proxy wrote
     (`TRUSTED_PROXY_HOPS`), so a forged header cannot pick a fresh bucket;
   - without a Gemini key of their own, callers need `X-Device-Token` and get
