@@ -367,7 +367,7 @@ class GuardedYoutubeDL(YoutubeDL):
             elif self._deadline is not None:
                 # The deadline cannot shut a socket curl owns, so curl gets
                 # what is left of it as its own timeout.
-                remaining = max(self._deadline.remaining(), 1.0)
+                remaining = max(self._deadline.remaining, 1.0)
                 current = req.extensions.get("timeout") or self.params.get("socket_timeout") or remaining
                 req.extensions["timeout"] = min(float(current), remaining)
         return _cap_unsized_reads(super().urlopen(req))
