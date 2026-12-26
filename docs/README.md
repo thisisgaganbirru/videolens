@@ -27,6 +27,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `auth.md` | Caller identity (API key, Supabase bearer token, `X-Client-ID`), accounts and workspaces, API keys, `/api/me`, `/api/keys`, the identity database and its migration |
 | `cors.md` | `ALLOWED_ORIGINS` and the native WebView origins |
 | `capabilities.md` | `GET /api/capabilities` and the probes |
+| `instagram-accounts.md` | `GET /api/instagram/accounts/{username}/reels`: an account's reels through Meta's official API, setup, security, limits |
 | `releases.md` | `GET /api/releases`, read from GitHub server-side |
 | `security-headers.md` | The hardening headers every API response carries |
 
@@ -137,3 +138,4 @@ someone else's entry.
 2026-11-14 · frontend agent · indexed `frontend/saved-history.md`
 - 2026-11-20 · Claude (backend agent) · indexed `backend/startup-checks.md`
 - 2026-12-08 · claude (project thread) · indexed backend/resource-links.md
+- 2026-12-26 · claude (project thread) · indexed backend/instagram-accounts.md

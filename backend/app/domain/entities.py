@@ -246,6 +246,23 @@ class CapabilityReport(BaseModel):
     capabilities: list[Capability]
 
 
+class InstagramReel(BaseModel):
+    """One reel of someone else's account. `caption` is untrusted text."""
+
+    url: str
+    caption: Optional[str] = None
+    posted_at: Optional[datetime] = None
+    view_count: Optional[int] = None
+    like_count: Optional[int] = None
+    comment_count: Optional[int] = None
+
+
+class InstagramReelPage(BaseModel):
+    username: str
+    items: list[InstagramReel]
+    next_cursor: Optional[str] = None
+
+
 class ReleaseEntry(BaseModel):
     name: str
     tag: str
