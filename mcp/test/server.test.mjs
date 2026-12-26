@@ -26,8 +26,10 @@ let api, base, home, requests, reply;
 
 before(async () => {
   home = mkdtempSync(join(tmpdir(), "videolens-mcp-"));
-  api = http.createServer((req, res) => {
-    requests.push({ url: req.url, headers: req.headers });
+  api = http.createServer(async (req, res) => {
+    let sent = "";
+    for await (const chunk of req) sent += chunk;
+    requests.push({ url: req.url, headers: req.headers, sent });
     const { status = 200, headers = {}, body = {} } = reply(req);
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(body));
@@ -67,7 +69,10 @@ async function callTool(name, args, env = { GEMINI_API_KEY: GEMINI, VIDEOLENS_AP
         send({ method: "notifications/initialized" });
         send({ id: 2, method: "tools/call", params: { name, arguments: args } });
       }
-      if (message.id === 2) return { isError: !!message.result.isError, text: message.result.content[0].text };
+      if (message.id === 2) {
+        const { content, isError } = message.result;
+        return { isError: !!isError, text: content[0].text, content };
+      }
     }
     throw new Error("The server exited without answering.");
   } finally {
@@ -124,6 +129,70 @@ test("does not follow a redirect, which would hand over the keys", async () => {
   assert.equal(result.isError, true);
   assert.match(result.text, /redirected/);
   assert.equal(requests.length, 1);
+});
+
+const RESULT = { title: "T", summary: "S", transcript: "", screen_text: "", markdown: "# T" };
+const analysed = (req) =>
+  req.method === "POST"
+    ? { body: { run_id: "r1", status: "queued" } }
+    : { body: { run_id: "r1", status: "complete", result: RESULT } };
+
+test("an analysis asks for pictures only when told to, and then returns the run id", async () => {
+  reply = analysed;
+  const plain = await callTool("analyze_video", { url: "https://example.com/v" });
+  assert.deepEqual(JSON.parse(plain.text), RESULT);
+  assert.doesNotMatch(requests[0].sent, /include_media/);
+
+  requests = [];
+  const withMedia = await callTool("analyze_video", { url: "https://example.com/v", include_media: true });
+  assert.deepEqual(JSON.parse(withMedia.text), { run_id: "r1", ...RESULT });
+  assert.match(requests[0].sent, /name="include_media"\r\n\r\ntrue/);
+});
+
+test("returns frames as images, each after its time", async () => {
+  const image = "data:image/jpeg;base64,/9j/AA==";
+  reply = () => ({
+    body: { run_id: "r1", status: "complete", kind: "frames", images: [{ index: 1, kind: "video", at_seconds: 4.8, image }] },
+  });
+  const result = await callTool("get_run_media", { run_id: "../r1" });
+  assert.equal(requests[0].url, "/api/runs/..%2Fr1/media");
+  assert.deepEqual(result.content, [
+    { type: "text", text: "Frame 1, at 4.8 s" },
+    { type: "image", data: "/9j/AA==", mimeType: "image/jpeg" },
+  ]);
+});
+
+test("numbers slides and says which one has no picture", async () => {
+  const image = "data:image/jpeg;base64,/9j/AA==";
+  reply = () => ({
+    body: {
+      run_id: "r1",
+      status: "complete",
+      kind: "slides",
+      images: [
+        { index: 1, kind: "image", at_seconds: null, image: null },
+        { index: 2, kind: "video", at_seconds: null, image },
+      ],
+    },
+  });
+  const { content } = await callTool("get_run_media", { run_id: "r1" });
+  assert.deepEqual(
+    content.map((part) => part.text ?? part.type),
+    ["Slide 1: no picture available", "Slide 2 (a frame of its video)", "image"],
+  );
+});
+
+test("explains a run without pictures", async () => {
+  for (const [status, reason] of [
+    ["processing", /not finished/],
+    ["failed", /failed/],
+    ["complete", /include_media/],
+  ]) {
+    reply = () => ({ body: { run_id: "r1", status, kind: null, images: [] } });
+    const result = await callTool("get_run_media", { run_id: "r1" });
+    assert.equal(result.isError, true);
+    assert.match(result.text, reason);
+  }
 });
 
 test("bad settings stop the server without printing the value", async () => {

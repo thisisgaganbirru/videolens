@@ -23,6 +23,21 @@ export interface RunStatusResponse {
   error?: string | null;
 }
 
+export interface RunMediaImage {
+  index: number;
+  kind: "image" | "video";
+  at_seconds: number | null;
+  /** A JPEG data URL, or null when that picture could not be made. */
+  image: string | null;
+}
+
+export interface RunMediaResponse {
+  run_id: string;
+  status: "queued" | "processing" | "complete" | "failed";
+  kind: "frames" | "slides" | null;
+  images: RunMediaImage[];
+}
+
 export interface RunSummary {
   run_id: string;
   status: "queued" | "processing" | "complete" | "failed";
@@ -53,9 +68,10 @@ export class VideoLensClient {
     private readonly clientId: string,
   ) {}
 
-  async createRun(input: { filePath?: string; url?: string }): Promise<RunCreateResponse> {
+  async createRun(input: { filePath?: string; url?: string; includeMedia?: boolean }): Promise<RunCreateResponse> {
     const form = new FormData();
     form.set("accept_terms", "true");
+    if (input.includeMedia) form.set("include_media", "true");
 
     if (input.filePath) {
       const bytes = await readFile(input.filePath);
@@ -71,6 +87,13 @@ export class VideoLensClient {
 
   async getRun(runId: string): Promise<RunStatusResponse> {
     return this.request<RunStatusResponse>(`fetch run ${runId}`, `/api/runs/${encodeURIComponent(runId)}`);
+  }
+
+  async getRunMedia(runId: string): Promise<RunMediaResponse> {
+    return this.request<RunMediaResponse>(
+      `fetch the pictures of run ${runId}`,
+      `/api/runs/${encodeURIComponent(runId)}/media`,
+    );
   }
 
   async listRuns(): Promise<RunSummary[]> {
