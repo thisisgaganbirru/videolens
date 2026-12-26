@@ -82,8 +82,9 @@ _RESOURCE_RULES = """- resources: every external thing the media points the view
   appearance. title: its name exactly as shown or said (for a video, the title under its
   thumbnail); creator: the person, channel or publisher shown or said, if any; platform: where it
   lives when known (for example YouTube or Instagram), above all for an account; kind: the
-  closest category; url_on_screen: only a web address legibly shown or said in full, copied
-  exactly, otherwise unset; start_seconds: when it first appears. Leave resources empty when the media points to nothing outside itself.
+  closest category, channel for any account or profile, a person's included; url_on_screen: only a
+  web address legibly shown or said in full, copied exactly, otherwise unset; start_seconds: when it
+  first appears. Leave resources empty when the media points to nothing outside itself.
 
 Never write a web address you did not read or hear in full: links to resources are found and
 checked afterwards. Instead, in markdown, right after the name of each resource write the marker
