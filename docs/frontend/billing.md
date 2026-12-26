@@ -3,9 +3,9 @@
 User-facing name: the paid plan is called **Plus** everywhere a user reads it (owner, 2026-11-14). "Paid plan" / "paid tier" stays the technical term in these docs and in code, settings and API values (`plan: "paid"`, `PAID_RUNS_PER_DAY`); do not write "VideoLens Plus".
 
 The paid plan, owner's "Level 3, one paid plan" (2026-11-13): $12 a month (or
-a yearly price) for **30 runs a day** (UTC; 100 a month until 2026-11-14) on
+a yearly price) for **60 runs a day** (UTC; 100 a month until 2026-11-14) on
 our Gemini key, videos up to 10 minutes / 500 MB without a key of your own,
-extra runs past the 30 billed per run with a hard cap of **200 extra runs a
+extra runs past the 60 billed per run with a hard cap of **200 extra runs a
 calendar month**. Never described as unlimited. BYOK runs never count. History stays in the browser. The server half
 (Stripe, webhooks, the per-account run count) is the backend's doc; this one
 covers what the app shows and how it gets to Stripe.
@@ -74,7 +74,7 @@ Gemini key needed") is gone: it read as if a free account needed a key.
 - **Upgrade** (`UpgradeGroup`; free account, billing on). A two-column table
   (real `<table>`, sr-only caption "Your free account compared with the paid
   plan"), columns "Your free account" and "Plus":
-  - "Runs a day": `runs.limit` (10) against `PAID_RUNS_PER_DAY` (30).
+  - "Runs a day": `runs.limit` (10) against `PAID_RUNS_PER_DAY` (60).
   - "Video length" (only when `/api/limits` reports a `paid` tier): "Up to 3
     minutes" + "or 10 with your own Gemini key" against "Up to 10 minutes" +
     "with no Gemini key". "No key needed" is never offered as a paid benefit
@@ -84,7 +84,7 @@ Gemini key needed") is gone: it read as if a free account needed a key.
     one), one primary button "Upgrade to Plus" (monthly checkout, yearly when
     that is the only price), and, when both prices exist, a quiet text
     control "Or pay $120 a year". No price, no button.
-  - On its own line: "Past the 30, extra runs are $0.15 each, up to 200 a
+  - On its own line: "Past the 60, extra runs are $0.15 each, up to 200 a
     month." (no extra-run price: "…are billed per run, up to 200 a month.").
     Never "unlimited".
   - Note under the card: "Billed through Stripe. Cancel anytime. Runs with
@@ -145,7 +145,7 @@ app's resume, throttled to once per 1.5 s.
 
 ## Free-runs strip and limits
 
-- Paid, not exhausted: "**N of 30 runs left today.**" with no pill.
+- Paid, not exhausted: "**N of 60 runs left today.**" with no pill.
 - Paid, past the allowance with `overage`: "**You have used today's 30
   runs.** Extra runs are billed at $0.xx each, up to 200 a month." Not
   blocked.
@@ -208,10 +208,11 @@ record for invoices and tax. Terms "Plus" and Privacy "Payments" say so
 
 ## Known limits
 
-- The comparison's "30 a day" and the terms line's "200 a month" are constants (`PAID_RUNS_PER_DAY`,
-  `PAID_EXTRA_RUNS_PER_MONTH`), because the free-plan body's `runs.limit` is
-  the free allowance and the free body carries no extra-run cap
-  (`extra_runs` is null there). The paid card's "Extra runs this month" row
+- The comparison's "60 a day" is the server's `paid.runs_per_day` from
+  `GET /api/limits` (since 2026-12-26; the constant `PAID_RUNS_PER_DAY` is
+  only the stand-in until that read lands or from an older server). The terms
+  line's "200 a month" is still a constant (`PAID_EXTRA_RUNS_PER_MONTH`): the
+  free body carries no extra-run cap (`extra_runs` is null there). The paid card's "Extra runs this month" row
   uses the server's own `extra_runs.limit`; the terms sentence beside it
   still uses the constant. If the server's cap setting changes, change the
   constant too.
@@ -246,7 +247,7 @@ nothing is offered to buy or manage.
 - **Account.** Plan and usage reads "Plus" with one muted line under the
   name, "Complimentary. Nothing to pay." (`.acct-plan-sub`). No Upgrade
   group, no Billing group (so no price, renewal, extra-runs row or Manage
-  billing), no stand-in for either. Runs come from the run count (30 a day).
+  billing), no stand-in for either. Runs come from the run count (60 a day).
 - **Layout hold.** The pre-paint stamp `data-plan-paid` is now
   `"complimentary"` (stored `videolens-plan-paid = c`) when the last read
   said complimentary, empty for a subscription (stored `1`, unchanged).
@@ -257,10 +258,10 @@ nothing is offered to buy or manage.
   0 at 412, 0.0009 at 1280 (Stripe on and off). The first visit on a
   device (no stamp) still lays out the Upgrade stand-in and drops it, like
   any first visit.
-- **Out of runs.** Past the 30 the server answers 402 `free_runs_used`.
+- **Out of runs.** Past the 60 the server answers 402 `free_runs_used`.
   `markFreeRunsUsed` keeps the last read's plan and `complimentary` for the
   same scope (it used to force `free`), so the strip says "You've used
-  today's 30 runs. They reset at <time>." and the block offers only "Use
+  today's 60 runs. They reset at <time>." and the block offers only "Use
   your own Gemini key" (`blockedOffer` is `key`: the plan is never `free`).
   No "Upgrade to Plus" anywhere.
 - **409 `complimentary_plan`** on checkout or portal: no control asks for
@@ -270,7 +271,7 @@ nothing is offered to buy or manage.
 - **Saved History** is gated on sign-in and the server's `saved_history`
   answer, never on billing, so it shows for complimentary exactly as for a
   subscriber, Stripe on or off (`saved-history.md`). Landing reads the run
-  count's `plan`, which is `paid`: "30 runs a day on Plus."
+  count's `plan`, which is `paid`: "60 runs a day on Plus."
 
 ## Saved history and the plan (2026-11-14)
 
@@ -296,3 +297,5 @@ back on the free plan. See `saved-history.md`.
 - 2026-11-14 · frontend agent · Account stand-in: until a read names the plan both stand-ins are rendered and the pre-paint `data-plan-paid` hint (last plan read, `videolens-plan-paid`; written from billing/free-runs in HomeScreen and from a paid `/api/me` entitlement in AccountPanel, cleared by a free read and on sign-out) picks Billing vs Upgrade: paid at 412 0.0239 -> 0.0000 with the hint (first visit and a stale hint still 0.0239 once). Paid plan with failed reads shows "Length unavailable" instead of the free length
 - 2026-11-14 · frontend agent · paid plan is named Plus in the UI
 - 2026-11-14 · frontend agent · complimentary Plus: `complimentary` read from billing, free-runs and `/api/me` (a complimentary billing body reads as paid even with `enabled: false`); Account shows Plus with "Complimentary. Nothing to pay." and no Upgrade/Billing group; `data-plan-paid="complimentary"` stamp holds the layout; a 402 past the 30 keeps the plan (no upgrade offer); 409 `complimentary_plan` handled
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`

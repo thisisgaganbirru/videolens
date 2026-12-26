@@ -108,15 +108,21 @@ class MediaLimitsResponse(BaseModel):
     max_file_size_mb: int
 
 
+class PaidLimitsResponse(MediaLimitsResponse):
+    # The plan's included runs (PAID_RUNS_PER_DAY), so the upgrade copy a free
+    # account reads follows the setting instead of a number in the frontend.
+    runs_per_day: int
+
+
 class LimitsResponse(BaseModel):
     """`GET /api/limits`. The media-limit sets: `standard` for everyone,
     `signed_in_byok` for a signed-in caller who sends their own Gemini key,
     `paid` for a paid-plan account (with or without a key;
-    docs/backend/billing.md)."""
+    docs/backend/billing.md), with the plan's included runs a day."""
 
     standard: MediaLimitsResponse
     signed_in_byok: MediaLimitsResponse
-    paid: MediaLimitsResponse
+    paid: PaidLimitsResponse
 
 
 class FreeRunsResponse(BaseModel):

@@ -232,17 +232,17 @@ out, the same path as the device.
 
 ## Paid daily allowance (2026-11-14, owner)
 
-The paid plan's included runs are **30 per UTC day** (was 100 a month).
-Tiers: anonymous 3 a day, free account 10 a day, paid 30 a day with videos
-up to 10 minutes and no Gemini key needed; extra runs past the 30 are billed
+The paid plan's included runs are **60 per UTC day** (30 until 2026-12-26, 100 a month before 2026-11-14).
+Tiers: anonymous 3 a day, free account 10 a day, paid 60 a day with videos
+up to 10 minutes and no Gemini key needed; extra runs past the 60 are billed
 per run with a hard cap of 200 extra runs a calendar month.
 
 - **Contract.** `GET /api/free-runs` and `GET /api/billing` `runs.period`
-  answer `day` (limit 30) for paid. Both adapters now read a missing
+  answer `day` (limit 60) for paid. Both adapters now read a missing
   `period` as `day` for every plan (`freeRunsGateway.normalise`,
   `billingGateway.normalise`); only a literal `"month"` reads as a month.
   `BillingDetails.runs.period` is new.
-- **Constants.** `PAID_RUNS_PER_DAY` (30) and `PAID_EXTRA_RUNS_PER_MONTH`
+- **Constants.** `PAID_RUNS_PER_DAY` (60) and `PAID_EXTRA_RUNS_PER_MONTH`
   (200) next to `ACCOUNT_FREE_RUNS_PER_DAY` in
   `application/accountAllowance.ts`. Quoted only where no paid read exists
   (the free plan's pitch, the "upgrade" hint, the extra-run cap, which no
@@ -250,10 +250,10 @@ per run with a hard cap of 200 extra runs a calendar month.
 
 | Where | Paid copy |
 |---|---|
-| Analyze strip, runs left | "**N of 30 runs left today.**" (no pill) |
-| Analyze strip, past the 30 (`overage`) | "**You have used today's 30 runs.** Extra runs are billed at $X each, up to 200 a month." (no price known: "Extra runs are billed per run, up to 200 a month.") |
-| Free account spent, billing on | "...Add your own Gemini key to keep going, or [upgrade] for 30 a day." |
-| Account identity line | "Runs left today: N of 30" |
+| Analyze strip, runs left | "**N of 60 runs left today.**" (no pill) |
+| Analyze strip, past the 60 (`overage`) | "**You have used today's 60 runs.** Extra runs are billed at $X each, up to 200 a month." (no price known: "Extra runs are billed per run, up to 200 a month.") |
+| Free account spent, billing on | "...Add your own Gemini key to keep going, or [upgrade] for 60 a day." |
+| Account identity line | "Runs left today: N of 60" |
 | 402 `extra_runs_cap` | "You’ve reached this month’s limit of N extra runs. Your included runs come back tomorrow." (was "Runs reset next month.", wrong once the included runs are daily) |
 
 ## Strip and out-of-runs offer (UX fix spec, 2026-11-14)
@@ -269,9 +269,9 @@ time is unknown the reset sentence is left out. The first sentence is
 | Free, runs left, signed out, sign-in offered | **3 of 3 runs left today.** Resets at 7:00 PM. [Sign in] for 10 a day. |
 | Free, runs left, otherwise | **7 of 10 runs left today.** Resets at 7:00 PM. |
 | Free, spent | **You've used today's 3 runs.** They reset at 7:00 PM. ("today's runs" when the limit is unknown; "this month's" / "They reset on Dec 1, 2026." for a monthly period) |
-| Paid, runs left | **12 of 30 runs left today.** Resets at 7:00 PM. |
-| Paid, past the 30 (`overage`) | **You've used today's 30 runs.** Extra runs are billed at $X each, up to 200 a month. |
-| Paid, spent, no overage | **You've used today's 30 runs.** They reset at 7:00 PM. |
+| Paid, runs left | **12 of 60 runs left today.** Resets at 7:00 PM. |
+| Paid, past the 60 (`overage`) | **You've used today's 60 runs.** Extra runs are billed at $X each, up to 200 a month. |
+| Paid, spent, no overage | **You've used today's 60 runs.** They reset at 7:00 PM. |
 
 The spent headline sits on its own line below 32rem only (as on the phone
 board); from 32rem it flows, so the spent strip is the stand-in's height at
@@ -284,7 +284,7 @@ your runs reset." and one way out:
 | `blockedOffer` | When | Actions |
 |---|---|---|
 | `sign-in` | sign-in offered, nobody signed in | green pill "Sign in for 10 runs a day" (`/app?view=account`), then text link "Use your own Gemini key" |
-| `upgrade` | billing read says the free plan | green pill "Upgrade for 30 runs a day" (`/app?view=account`), then the same text link |
+| `upgrade` | billing read says the free plan | green pill "Upgrade for 60 runs a day" (`/app?view=account`), then the same text link |
 | `key` | otherwise | outline pill "Use your own Gemini key", the only action |
 
 Both links switch tabs in place on a plain left click and keep a real href.
@@ -448,3 +448,4 @@ real-event case.
 - 2026-11-14 · frontend agent · out-of-runs and signed-in strip shifts: `data-runs-spent` pre-paint hint (`infrastructure/layoutHints.ts`, `application/useLayoutHints.ts`) reserves the spent strip and the out-of-runs block (`UploadForm` `blockedHeld`) for a returning spent visitor; three strip stand-ins chosen by `data-session` / `data-runs-spent`. Numbers under "Remembered spent state"
 - 2026-11-26 · frontend agent · Android QA run 25: re-read on the `online` event in `useFreeRuns` (same throttled path as resume), and `useServerReachability` no longer gates its `online` retry on `navigator.onLine`, so after an offline launch the strip comes back and the "Can't reach the server" notice clears without leaving the app
 - 2026-11-26 · frontend agent · Android QA run 25b: note on the capabilities reconnect fix (the strip's sign-in hint depends on the `auth` row) and why the run 25 synthetic `online` check missed the real-event race
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)

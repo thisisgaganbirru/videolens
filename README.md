@@ -136,7 +136,8 @@ never a deployment manifest. See `docs/container-workflows.md`.
   `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
   before any download or FFmpeg work, in this order:
   - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
-    default 20): `429` with `Retry-After`. The IP is taken from the
+    default 20; `PAID_RATE_LIMIT_PER_HOUR`, default 60, for a paid
+    account): `429` with `Retry-After`. The IP is taken from the
     `X-Forwarded-For` entry the deployment's own proxy wrote
     (`TRUSTED_PROXY_HOPS`), so a forged header cannot pick a fresh bucket;
   - without a Gemini key of their own, callers need `X-Device-Token` and get
@@ -148,7 +149,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
     needed: `402 {"code": "free_runs_used", "scope": "account", "period": "day", "limit", "used"}`;
   - `DAILY_RUN_CAP` (200) across all callers per UTC day: `503`.
   An `X-Gemini-Api-Key` header exempts the run from the last two. A paid
-  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (30)
+  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (60)
   included runs a UTC day from its account counter, then each further run is
   admitted and billed once it completes, up to `PAID_EXTRA_RUNS_MONTHLY_CAP`
   (`402 {"code": "extra_runs_cap", "limit"}`); paid runs skip the daily cap
@@ -166,7 +167,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
   among an Instagram business or creator account's latest posts, signed in or
   API key only. Off unless configured (`docs/backend/instagram-accounts.md`).
 - `GET /api/limits` — `{ standard: { max_duration_seconds, max_file_size_mb },
-  signed_in_byok: { ... }, paid: { ... } }` from settings. No auth, read-rate-limited,
+  signed_in_byok: { ... }, paid: { ..., runs_per_day } }` from settings. No auth, read-rate-limited,
   `Cache-Control: public, max-age=300`.
 - `GET /api/free-runs` — `{ device_token, enabled, scope, period, limit, used,
   remaining, resets_at }`; issues a token when the sent one is missing or
