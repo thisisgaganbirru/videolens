@@ -16,6 +16,7 @@ from .application.get_free_runs import GetFreeRunsUseCase
 from .application.get_capabilities import GetCapabilitiesUseCase
 from .application.get_releases import GetReleasesUseCase
 from .application.get_run import GetRunUseCase
+from .application.get_run_media import GetRunMediaUseCase
 from .application.handle_billing_webhook import HandleBillingWebhookUseCase
 from .application.identify_caller import IdentifyCallerUseCase
 from .application.list_account_reels import ListAccountReelsUseCase
@@ -294,6 +295,7 @@ class Container:
             # ... and its daily cap unit, if it never reached Gemini.
             spend_cap=self.spend_cap,
         )
+        self.get_run_media_use_case = GetRunMediaUseCase(get_run=self.get_run_use_case, runs=self.run_repository)
         self.list_runs_use_case = ListRunsUseCase(runs=self.run_repository)
         self.list_account_reels_use_case = ListAccountReelsUseCase(accounts=self.instagram_accounts)
         self.get_releases_use_case = GetReleasesUseCase(catalog=self.release_catalog)

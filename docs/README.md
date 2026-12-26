@@ -13,6 +13,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `run-intake.md` | `POST /api/runs`: validation, admission, enqueueing (`CreateRunUseCase`) |
 | `run-processing.md` | The pipeline: download/normalize/analyze/persist, the caption fallback, the poster, refunds, abandoned runs |
 | `run-storage.md` | `RunStore`, Redis vs in-memory, `RUN_TTL_SECONDS`, `GET /api/runs` |
+| `run-media.md` | `GET /api/runs/{id}/media`: video frames and carousel slides for AI clients |
 | `media-validation.md` | FFmpeg validation, the resolver chain, yt-dlp, the SSRF guard, cookies |
 | `gemini-analysis.md` | The Gemini engine: prompts, structured output, retries, fallback model, caption-only analysis, source context |
 | `resource-links.md` | Links for the videos, books and tools a result names: grounded lookup, checks, search-link fallback, markers in the notes |

@@ -28,3 +28,4 @@ Accepts a media source (file or URL) from `POST /api/runs`, applies the intake b
 - 2026-11-02 · backend agent (free-run download refund) · intake now holds the free run per `run_id` for the download-failure refund
 - 2026-11-02 · backend agent (duration-cap refund) · the held free run is now also refunded when a downloaded link fails the duration cap
 - 2026-11-13 · backend agent · limits chosen per caller and passed to save/probe/queue; one long run per account claimed at intake for uploads (429 `long_run_in_progress`); `media_tier` stored on the run
+- 2026-12-26 · Claude (run media) · `include_media` form field, recorded on the run (`run-media.md`)

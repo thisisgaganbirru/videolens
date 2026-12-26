@@ -32,6 +32,7 @@ from .entities import (
     ReleaseIndex,
     ResourceLink,
     Run,
+    RunMedia,
     RunStatus,
     SavedRun,
     SavedRunCursor,
@@ -71,6 +72,7 @@ class RunRepository(Protocol):
         media_tier: str | None = None,
         admitted_byok: bool = False,
         account_id: str | None = None,
+        include_media: bool = False,
     ) -> Run: ...
 
     async def get(self, run_id: str) -> Optional[Run]: ...
@@ -103,6 +105,16 @@ class RunRepository(Protocol):
     async def set_visuals(self, run_id: str, visuals: MediaVisuals) -> None:
         """Record the poster thumbnail and display size. Fields left None are
         left as they were."""
+        ...
+
+    async def set_media(self, run_id: str, media: RunMedia) -> None:
+        """Keep the run's pictures beside its record, for the same time.
+        A no-op when the run is gone."""
+        ...
+
+    async def get_media(self, run_id: str) -> Optional[RunMedia]:
+        """The run's pictures; None when it has none. No access check: go
+        through `GetRunMediaUseCase`."""
         ...
 
     async def set_error(self, run_id: str, error: str) -> bool:
@@ -175,6 +187,18 @@ class MediaProcessor(Protocol):
         `slides`: a multi-slide post's local slide files, in order; each gets
         a small picture in `MediaVisuals.slides` (None when there are none).
         Never raises: anything that goes wrong yields None fields."""
+        ...
+
+    async def capture_media(
+        self,
+        *,
+        media_path: str,
+        duration_seconds: float | None = None,
+        slides: tuple[MediaSlide, ...] = (),
+    ) -> Optional[RunMedia]:
+        """The run's pictures: every slide of a multi-slide post, else key
+        frames spread over the video at `media_path`. None for audio. Never
+        raises: what cannot be made is left out."""
         ...
 
 

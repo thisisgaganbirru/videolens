@@ -48,7 +48,9 @@ from .schemas import (
     PaidLimitsResponse,
     PriceResponse,
     RunCreateResponse,
+    RunImageResponse,
     RunListResponse,
+    RunMediaResponse,
     RunStatusResponse,
     RunSummary,
     SavedHistoryResponse,
@@ -192,6 +194,7 @@ async def create_run(
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
+    include_media: bool = Form(default=False),
     principal: Principal = Depends(get_run_creator),
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
@@ -203,6 +206,7 @@ async def create_run(
         gemini_api_key=gemini_api_key,
         device_token=request.headers.get("x-device-token"),
         client_ip=client_ip(request),
+        include_media=include_media,
     )
     return RunCreateResponse(run_id=run.run_id, status=run.status)
 
@@ -269,6 +273,28 @@ async def get_run(
             else None
         ),
         usage=run.usage,
+    )
+
+
+@router.get("/api/runs/{run_id}/media", response_model=RunMediaResponse)
+@limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
+async def get_run_media(
+    request: Request,
+    run_id: str,
+    principal: Principal = Depends(get_principal),
+) -> RunMediaResponse:
+    """The pictures behind a finished run created with `include_media`: key
+    frames of a video, or every slide of a carousel (docs/backend/run-media.md).
+    A read: it never counts as a run."""
+    run, media = await container.get_run_media_use_case.execute(run_id, principal)
+    return RunMediaResponse(
+        run_id=run.run_id,
+        status=run.status,
+        kind=media.kind.value if media else None,
+        images=[
+            RunImageResponse(index=item.index, kind=item.kind.value, at_seconds=item.at_seconds, image=item.image)
+            for item in (media.images if media else [])
+        ],
     )
 
 

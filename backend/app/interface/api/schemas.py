@@ -58,6 +58,29 @@ class RunStatusResponse(BaseModel):
     usage: Optional[TokenUsage] = None
 
 
+class RunImageResponse(BaseModel):
+    """`index` is 1-based: a frame's place in time order, or the slide number
+    (as `screen_text_segments[].slide`). `at_seconds` is set for frames only.
+    `image` is a `data:image/jpeg;base64,...` URL (longest side <= 1000 px),
+    null for a slide whose picture could not be made."""
+
+    index: int
+    kind: Literal["image", "video"]
+    at_seconds: Optional[float] = None
+    image: Optional[str] = None
+
+
+class RunMediaResponse(BaseModel):
+    """`GET /api/runs/{run_id}/media`. `kind` is null and `images` empty until
+    `status` is "complete", for a run created without `include_media`, and
+    for one with no picture (audio, captions only)."""
+
+    run_id: str
+    status: RunStatus
+    kind: Optional[Literal["frames", "slides"]] = None
+    images: list[RunImageResponse] = []
+
+
 class RunSummary(BaseModel):
     """One history card. Every field past `created_at` is optional: runs
     stored before they existed have none of them, and the derivations live in

@@ -8,6 +8,7 @@ from ..domain.entities import (
     MediaSlide,
     MediaVisuals,
     Run,
+    RunMedia,
     RunStatus,
     TokenUsageMeter,
     VideoAnalysis,
@@ -314,8 +315,34 @@ class ProcessRunUseCase:
         except Exception:
             logger.exception("Could not record visuals for run %s", run_id)
 
+    async def _start_media(
+        self, run_id: str, media_path: str, duration_seconds: float | None, slides: tuple[MediaSlide, ...]
+    ) -> "asyncio.Task[RunMedia | None] | None":
+        """Make the frames or slides `/media` returns, alongside the analysis
+        and from the source file, when the caller asked for them."""
+        run = await self._runs.get(run_id)
+        if run is None or not run.include_media:
+            return None
+        return asyncio.create_task(
+            self._media.capture_media(media_path=media_path, duration_seconds=duration_seconds, slides=slides)
+        )
+
+    async def _record_media(self, run_id: str, task: "asyncio.Task[RunMedia | None] | None") -> None:
+        # Stored before the run is marked complete, so a client that sees
+        # `complete` can read them at once. Never fails the run.
+        if task is None:
+            return
+        try:
+            media = await task
+            if media is not None:
+                await self._runs.set_media(run_id, media)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Could not record the pictures for run %s", run_id)
+
     @staticmethod
-    async def _discard_visuals(task: "asyncio.Task[MediaVisuals] | None") -> None:
+    async def _discard_visuals(task: "asyncio.Task[MediaVisuals] | asyncio.Task[RunMedia | None] | None") -> None:
         """Stop an unfinished capture before the run directory it reads from
         is deleted (the failure and cancellation paths)."""
         if task is None:
@@ -476,6 +503,7 @@ class ProcessRunUseCase:
         # Empty for one media file, which keeps the single-file path.
         slides: tuple[MediaSlide, ...] = ()
         visuals: asyncio.Task[MediaVisuals] | None = None
+        pictures: asyncio.Task[RunMedia | None] | None = None
         # True only when a link run is turned away before any analysis: the
         # link could not be fetched, or it was fetched and then failed the
         # duration cap. Nothing reached Gemini, so a free run it took is
@@ -586,6 +614,7 @@ class ProcessRunUseCase:
                 # Local-mode upload: probed at intake, so no duration here and
                 # the frame grab uses its ~1s default.
                 visuals = self._start_visuals(media_path=saved_path)
+            pictures = await self._start_media(run_id, saved_path, media_seconds, slides)
 
             # Checkpoints before the two costly steps: a long download or
             # re-encode can outlast the stale-run threshold.
@@ -624,6 +653,7 @@ class ProcessRunUseCase:
                 )
             result = await self._with_links(result, gemini_api_key, context)
             await self._record_visuals(run_id, visuals)
+            await self._record_media(run_id, pictures)
             if not await self._runs.set_result(run_id, result, usage=usage.total):
                 # The stale-run check failed it while Gemini was working. The
                 # client was already told it failed and stopped polling, so
@@ -683,6 +713,7 @@ class ProcessRunUseCase:
             await self._runs.set_error(run_id, "The analysis didn't finish. Please try again.")
         finally:
             await self._discard_visuals(visuals)
+            await self._discard_visuals(pictures)
             if resumable:
                 # The retry settles the free run, the extra run and the
                 # long-run slot, and deletes the source, exactly once, as any
