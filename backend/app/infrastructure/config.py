@@ -273,6 +273,10 @@ class Settings(BaseSettings):
     meta_app_secret: SecretStr = SecretStr("")
     # Lookups per account per hour. Meta's quota is shared by every caller.
     instagram_lookups_per_hour: int = Field(default=30, ge=1)
+    # A reel from a lookup is downloaded from Meta's own link. When Meta gives
+    # none: True = yt-dlp with the reel's address, False = the run fails.
+    # Read by the worker. Links nobody looked up always use yt-dlp.
+    instagram_ytdlp_fallback: bool = True
 
     ytdlp_cookies_file: str = ""
     ytdlp_cookies_from_browser: str = ""

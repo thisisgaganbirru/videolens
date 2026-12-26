@@ -8,7 +8,8 @@ and for the MCP server later (parked on `feature/mcp-server`).
 **Files**
 - `backend/app/application/list_account_reels.py`: validation of the name and cursor.
 - `backend/app/infrastructure/instagram/graph_accounts.py`: the Meta Graph API adapter.
-- `backend/app/infrastructure/instagram/lookup_cache.py`: the shared one-hour cache in front of it.
+- `backend/app/infrastructure/instagram/lookup_cache.py`: the shared one-hour cache in front of it, and the day-long record of listed reels.
+- `backend/app/infrastructure/media/service.py`: downloads a listed reel from Meta's link first.
 - `backend/app/interface/api/routes.py`: the route. `error_handlers.py`: statuses and codes.
 - `backend/app/domain/errors.py`: `InstagramAccountsError` and its subclasses.
 
@@ -57,9 +58,30 @@ by a stranger, so a client that hands it to a model must treat it as data.
 when Meta leaves it out: Meta's
 [media reference](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media)
 names videos with copyrighted or licensed audio, and reels whose owner turned
-downloads off. The link is signed and temporary, so fetch it soon and never
-store it. Nothing downloads from it yet: runs still use yt-dlp. It is here to
-measure how often Meta provides it.
+downloads off. The link is signed and temporary (32 to 36 hours when measured
+on 2026-12-26). In that day's test 49 of 85 reels had one, and it varied by
+account: all or most for some, none for others.
+
+## Analysing a listed reel
+
+Send the reel's `url` to `POST /api/runs`, not its `video_url`. The lookup
+leaves each reel it lists in the cache for a day, and
+`MediaService.download_url` checks there first:
+
+1. Meta gave a video link: the file comes from it through
+   `DirectHttpResolver`. yt-dlp and instagram.com are not involved. The run is
+   labelled Instagram and keeps the account name, caption, date and counts
+   from Meta's answer.
+2. Meta gave none, or it no longer works: yt-dlp gets the reel's address, as
+   it does for any link.
+
+`INSTAGRAM_YTDLP_FALLBACK=false` on the worker turns step 2 off for listed
+reels, and such a run fails saying Instagram doesn't offer the video. Uploading
+the file still works. Links that nobody looked up, or were looked up over a day
+ago, always take the usual yt-dlp route, whatever the setting: a link alone
+does not say which account to ask Meta about.
+
+The worker reads the reel from Redis, so it still needs no Meta settings.
 
 ## Turning it on and off
 
@@ -133,12 +155,15 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
   URL or the token. The settings are `SecretStr`, so printing them shows stars.
 - The host is fixed, reached through `media/net.py`'s pinned connections, with
   a timeout and a size cap. Links that are not on instagram.com are dropped.
-- Public post data is cached for an hour (Redis, or process memory locally),
-  with nothing about who asked. Nothing goes in the database.
+- Public post data is cached (Redis, or process memory locally): a page for an
+  hour, each reel for a day, with nothing about who asked.
+- A run takes Meta's link only from that cache, never from the caller, and the
+  signed part of it stays out of the logs and the run's record. Nothing goes in the database.
 
 ## Known gaps
 
-- Tried against Meta by hand only (2026-12-26, dev: nike and adidas listed).
+- Tried against Meta by hand only (2026-12-26, dev). Downloading a listed reel
+  through this route has not been tried live yet.
   The tests use fake replies shaped after Meta's documentation.
 - Analysing many reels at once is bounded by the run limits
   (`RATE_LIMIT_PER_HOUR`, 20 by default, the plan's daily runs, and
@@ -148,9 +173,11 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 
 **Tests**: `backend/tests/infrastructure/instagram/test_graph_accounts.py`,
 `test_lookup_cache.py` beside it,
+`backend/tests/infrastructure/media/test_official_reel_video.py`,
 `backend/tests/interface/api/test_instagram_routes.py`.
 
 ## Changelog
 - 2026-12-26 · claude (project thread) · added the endpoint, the Meta adapter and the capability row
 - 2026-12-26 · claude (project thread) · explained the on/off switch here and in the code
 - 2026-12-26 · claude (project thread) · added `video_url`, Meta's optional link to the file; first live lookups on dev
+- 2026-12-26 · claude (project thread) · listed reels download from Meta's own link first, yt-dlp second; `INSTAGRAM_YTDLP_FALLBACK`

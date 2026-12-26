@@ -82,7 +82,9 @@ class Container:
         # for the lifetime of the process - same lifecycle as the module
         # singletons this replaces).
         self.run_repository = RunStore(settings)
-        self.media = MediaService(settings)
+        # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
+        self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
+        self.media = MediaService(settings, listed_reels=self.instagram_accounts)
         self.analysis_engine = GeminiEngine(settings)
         self.resource_linker = ResourceLinker(settings, self.analysis_engine)
         self.object_store = S3ObjectStore(settings)
@@ -96,8 +98,6 @@ class Container:
         # Failed credentials per client IP (AUTH_FAILURE_LIMIT_PER_IP).
         self.credential_failures = CredentialFailureCounter(settings)
         self.release_catalog = GithubReleaseCatalog(settings)
-        # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
-        self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
         # Off (every call refused, the SDK never imported) unless the
         # required STRIPE_* settings are all set (docs/backend/billing.md).
         self.billing_gateway = StripeBillingGateway(settings)
