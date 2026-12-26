@@ -5,14 +5,16 @@ each one in the notes with `[[link:N]]`. It is never trusted to write a URL:
 the links are found and checked afterwards by a `ResourceLinker`, and this
 module is the part that needs no network:
 
-- `search_link`: the fallback, a YouTube or Google search for the
-  resource's own title and creator. Always correct, one tap further away.
+- `search_link`: the fallback, a search for the resource's own title and
+  creator on the platform it lives on (YouTube, Instagram), or on Google
+  when that is something else or not known. An Instagram account whose
+  handle was read links to its profile.
 - `title_match` and `youtube_video_id`: what a linker uses to decide whether
   a page it fetched is really the resource.
 - `apply_resource_links`: writes the links into the markdown in place of
   the markers, appends any the model forgot to mark, and strips every marker
-  whatever happens, so a run whose linking failed or was switched off never
-  shows a raw `[[link:N]]`.
+  from the notes, title and summary whatever happens, so a run whose
+  linking failed or was switched off never shows a raw `[[link:N]]`.
 """
 
 import re
@@ -26,11 +28,18 @@ from .entities import ReferencedResource, ResourceKind, ResourceLink, VideoAnaly
 # Leading spaces go with it, so a removed marker leaves no double space.
 MARKER = re.compile(r"[ \t]*`?\[\[\s*link\s*:\s*(\d+)\s*\]\]`?", re.IGNORECASE)
 
-_YOUTUBE_KINDS = frozenset({ResourceKind.YOUTUBE_VIDEO, ResourceKind.CHANNEL})
 _YOUTUBE_HOSTS = frozenset(
     {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 )
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# What reads as an Instagram handle in an account's name: "@jane" anywhere (but
+# not an email), a leading name with an underscore, or a lower-case name
+# followed by the person's name, "jane (Jane Doe)".
+_INSTAGRAM_HANDLES = (
+    re.compile(r"(?<![\w.@])@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])(?![\w@])"),
+    re.compile(r"^(?=[a-z0-9.]*_)([a-z0-9._]{0,29}[a-z0-9_])(?=\s|$)"),
+    re.compile(r"^([a-z0-9._]{0,29}[a-z0-9_])(?=\s*\()"),
+)
 
 _STOPWORDS = frozenset(
     "a an and the of to in on for with by at from is are be how what why your you my i "
@@ -39,9 +48,27 @@ _STOPWORDS = frozenset(
 
 
 def is_youtube_resource(resource: ReferencedResource) -> bool:
-    if resource.kind in _YOUTUBE_KINDS:
+    if resource.kind is ResourceKind.YOUTUBE_VIDEO:
         return True
     return "youtube" in (resource.platform or "").lower()
+
+
+def is_instagram_resource(resource: ReferencedResource) -> bool:
+    return not is_youtube_resource(resource) and "instagram" in (resource.platform or "").lower()
+
+
+def _instagram_handle(resource: ReferencedResource) -> Optional[str]:
+    """The account's handle, when its title or creator clearly holds one: a
+    bare name is not proof of a handle. Accounts only, since a post's
+    creator is not the post."""
+    if resource.kind is not ResourceKind.CHANNEL:
+        return None
+    for pattern in _INSTAGRAM_HANDLES:
+        for text in (resource.title, resource.creator or ""):
+            match = pattern.search(text.strip())
+            if match:
+                return match.group(1)
+    return None
 
 
 def _query(resource: ReferencedResource) -> str:
@@ -53,14 +80,27 @@ def _query(resource: ReferencedResource) -> str:
 
 
 def search_link(resource: ReferencedResource) -> ResourceLink:
-    query = quote_plus(_query(resource))
+    text = _query(resource)
+    if is_instagram_resource(resource):
+        handle = _instagram_handle(resource)
+        if handle:
+            url = f"https://www.instagram.com/{handle}/"
+        else:
+            # Instagram's own search needs a sign-in, so Google searches it.
+            url = f"https://www.google.com/search?q={quote_plus(f'site:instagram.com {text}')}"
+        return ResourceLink(url=url, label="Find on Instagram", verified=False)
     if is_youtube_resource(resource):
         return ResourceLink(
-            url=f"https://www.youtube.com/results?search_query={query}",
+            url=f"https://www.youtube.com/results?search_query={quote_plus(text)}",
             label="Find on YouTube",
             verified=False,
         )
-    return ResourceLink(url=f"https://www.google.com/search?q={query}", label="Search for it", verified=False)
+    platform = (resource.platform or "").strip()
+    if resource.kind is ResourceKind.CHANNEL and platform and platform.lower() not in text.lower():
+        text = f"{text} {platform}"
+    return ResourceLink(
+        url=f"https://www.google.com/search?q={quote_plus(text)}", label="Search for it", verified=False
+    )
 
 
 def youtube_video_id(url: str) -> Optional[str]:
@@ -129,7 +169,8 @@ def apply_resource_links(analysis: VideoAnalysis, links: Mapping[int, ResourceLi
     marker becomes ` ([label](url))` the first time its resource is marked;
     repeats, markers for an unknown position and markers with no link are
     removed. A linked resource the notes never marked is listed under a
-    closing "Links" heading, so no found link is lost."""
+    closing "Links" heading, so no found link is lost. The title and summary
+    are plain text, so a marker the model put there is only removed."""
     markdown = analysis.markdown or ""
     placed: set[int] = set()
 
@@ -157,6 +198,13 @@ def apply_resource_links(analysis: VideoAnalysis, links: Mapping[int, ResourceLi
             lines.append(f"- {name}: {_link_markdown(links[index])}")
         updated = updated.rstrip() + "\n\n## Links\n\n" + "\n".join(lines) + "\n"
 
-    if updated == markdown:
-        return analysis
-    return analysis.model_copy(update={"markdown": updated})
+    changes = {
+        name: value
+        for name, value in (
+            ("markdown", updated),
+            ("title", MARKER.sub("", analysis.title)),
+            ("summary", MARKER.sub("", analysis.summary)),
+        )
+        if value != (getattr(analysis, name) or "")
+    }
+    return analysis.model_copy(update=changes) if changes else analysis

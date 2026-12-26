@@ -26,6 +26,7 @@ from urllib.parse import quote, urlsplit
 
 from ...domain.entities import AnalysisContext, ReferencedResource, ResourceKind, ResourceLink
 from ...domain.resource_links import (
+    is_instagram_resource,
     search_link,
     title_match,
     youtube_video_id,
@@ -93,6 +94,11 @@ def _page_title(body: bytes) -> str:
     return html.unescape(" ".join(titles)).strip()
 
 
+def _on_host(url: str, domain: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host == domain or host.endswith("." + domain)
+
+
 class ResourceLinker:
     def __init__(self, settings: Settings, engine: GeminiEngine, fetch: Optional[Fetch] = None) -> None:
         self._settings = settings
@@ -145,6 +151,9 @@ class ResourceLinker:
 
     async def _verify(self, resource: ReferencedResource, url: str) -> Optional[ResourceLink]:
         try:
+            if is_instagram_resource(resource) and not _on_host(url, "instagram.com"):
+                # Something on Instagram answered with some other site: not it.
+                return None
             video_id = youtube_video_id(url)
             if video_id is not None:
                 return await self._verify_youtube(resource, video_id)
@@ -178,6 +187,8 @@ class ResourceLinker:
         status, final_url, content_type, body = await self._fetch(url)
         if status != 200:
             return None
+        if is_instagram_resource(resource) and not _on_host(final_url, "instagram.com"):
+            return None
         if "html" in content_type.lower():
             evidence = _page_title(body)
         else:
@@ -186,5 +197,10 @@ class ResourceLinker:
         address_words = f"{parts.hostname or ''} {parts.path}".replace("-", " ").replace("_", " ").replace("/", " ")
         if title_match(resource.title, evidence, address_words) < _TITLE_THRESHOLD:
             return None
-        label = "Open on YouTube" if youtube_video_id(final_url) or "youtube.com" in (parts.hostname or "") else "Open link"
+        if youtube_video_id(final_url) or _on_host(final_url, "youtube.com"):
+            label = "Open on YouTube"
+        elif _on_host(final_url, "instagram.com"):
+            label = "Open on Instagram"
+        else:
+            label = "Open link"
         return ResourceLink(url=final_url, label=label, verified=True)
