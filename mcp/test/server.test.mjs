@@ -99,8 +99,38 @@ test("lists reels with the key in a header, five posts by default, without the s
 });
 
 test("passes the page and cursor on, and keeps a hostile name inside its path segment", async () => {
-  await callTool("list_instagram_reels", { username: "../../me?x=", posts: 10, cursor: "QWJj" });
-  assert.equal(requests[0].url, "/api/instagram/accounts/..%2F..%2Fme%3Fx%3D/reels?posts=10&cursor=QWJj");
+  await callTool("list_instagram_reels", { username: "..?x=#&", posts: 10, cursor: "QWJj" });
+  assert.equal(requests[0].url, "/api/instagram/accounts/..%3Fx%3D%23%26/reels?posts=10&cursor=QWJj");
+});
+
+test("takes the account from a pasted profile link", async () => {
+  for (const link of [
+    "https://www.instagram.com/acme.co/",
+    "instagram.com/acme.co",
+    " https://instagram.com/acme.co?igsh=abc== ",
+    "https://m.instagram.com/acme.co/reels/",
+  ]) {
+    requests = [];
+    const result = await callTool("list_instagram_reels", { username: link });
+    assert.equal(result.isError, false, result.text);
+    assert.equal(requests[0].url, "/api/instagram/accounts/acme.co/reels?posts=5", link);
+  }
+});
+
+test("a post link or another site is refused in plain words, without a request", async () => {
+  for (const text of [
+    "https://www.instagram.com/reel/ABC/",
+    "https://www.instagram.com/acme/reel/ABC/",
+    "https://www.instagram.com/",
+    "https://instagram.com.evil.test/acme",
+    "../../me",
+    "x".repeat(40),
+  ]) {
+    const result = await callTool("list_instagram_reels", { username: text });
+    assert.equal(result.isError, true, text);
+    assert.match(result.text, /isn't an Instagram account/);
+  }
+  assert.equal(requests.length, 0);
 });
 
 test("without a VideoLens key the lookup explains itself and sends nothing; runs still work", async () => {
@@ -115,12 +145,23 @@ test("without a VideoLens key the lookup explains itself and sends nothing; runs
   assert.equal(requests[0].headers["x-api-key"], undefined);
 });
 
-test("a refusal carries the API's reason and wait, never a key", async () => {
-  reply = () => ({ status: 503, headers: { "retry-after": "60" }, body: { code: "instagram_busy" } });
-  const result = await callTool("list_instagram_reels", { username: "acme" });
-  assert.equal(result.isError, true);
-  assert.match(result.text, /503.*instagram_busy.*60 seconds/);
-  assert.ok(!result.text.includes(KEY) && !result.text.includes(GEMINI));
+test("a refusal is the API's own sentence and wait, with no JSON and never a key", async () => {
+  const refusal = async (answer) => {
+    reply = () => answer;
+    const result = await callTool("list_instagram_reels", { username: "acme" });
+    assert.equal(result.isError, true);
+    assert.ok(!result.text.includes(KEY) && !result.text.includes(GEMINI) && !/[{}]/.test(result.text), result.text);
+    return result.text;
+  };
+  assert.equal(
+    await refusal({ status: 503, headers: { "retry-after": "60" }, body: { detail: "Busy.", code: "instagram_busy" } }),
+    "Busy. Try again in 60 seconds.",
+  );
+  assert.equal(
+    await refusal({ status: 422, body: { detail: [{ loc: ["query"] }] } }),
+    "VideoLens couldn't look up the account (error 422).",
+  );
+  assert.match(await refusal({ status: 401, body: { detail: "Invalid API key." } }), /VIDEOLENS_API_KEY.*new one/);
 });
 
 test("does not follow a redirect, which would hand over the keys", async () => {

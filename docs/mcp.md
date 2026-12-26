@@ -37,3 +37,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-26 · Claude (MCP branch agent) · dependencies to latest: SDK v1 (`@modelcontextprotocol/sdk`) replaced by v2 (`@modelcontextprotocol/server` 2.6), zod 4, TypeScript 7, Node 24 types; minimum Node 18 -> 22 (18 and 20 are end of life); `npm audit` 10 findings -> 0. Tools and their inputs unchanged
 - 2026-12-26 · Claude (MCP branch agent) · added `list_instagram_reels` and the optional `VIDEOLENS_API_KEY`; settings checked in `config.ts`; https required off localhost, redirects refused; first tests
 - 2026-12-26 · Claude (run media) · merged `feature/run-media` (with the latest `dev`); added `get_run_media` and `include_media` on `analyze_video`
+- 2026-12-26 · Claude (MCP branch agent) · refusals show the API's own sentence instead of its JSON, a refused VideoLens key says what to do, and `list_instagram_reels` takes a pasted profile link (all from a ten-case live test on dev)

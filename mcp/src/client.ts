@@ -147,8 +147,22 @@ export class VideoLensClient {
     if (!response.ok) {
       const retryAfter = response.headers.get("retry-after");
       const wait = retryAfter && /^\d+$/.test(retryAfter) ? ` Try again in ${retryAfter} seconds.` : "";
-      throw new VideoLensApiError(`Failed to ${action} (${response.status}): ${await response.text()}${wait}`);
+      throw new VideoLensApiError(`${await this.reason(response, action)}${wait}`);
     }
     return (await response.json()) as T;
+  }
+
+  /** The API's own sentence, which is written for a person, without the JSON around it. */
+  private async reason(response: Response, action: string): Promise<string> {
+    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    const detail = body?.detail;
+    if (response.status === 401 && this.config.videolensApiKey) {
+      return (
+        "VideoLens didn't accept the API key in VIDEOLENS_API_KEY. Create a new one in the VideoLens web app's " +
+        "account settings, put it in this server's \"env\" block, then restart the server."
+      );
+    }
+    if (typeof detail === "string" && detail.trim()) return detail.trim();
+    return `VideoLens couldn't ${action} (error ${response.status}).`;
   }
 }
