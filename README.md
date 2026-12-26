@@ -148,7 +148,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
     needed: `402 {"code": "free_runs_used", "scope": "account", "period": "day", "limit", "used"}`;
   - `DAILY_RUN_CAP` (200) across all callers per UTC day: `503`.
   An `X-Gemini-Api-Key` header exempts the run from the last two. A paid
-  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (30)
+  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (60)
   included runs a UTC day from its account counter, then each further run is
   admitted and billed once it completes, up to `PAID_EXTRA_RUNS_MONTHLY_CAP`
   (`402 {"code": "extra_runs_cap", "limit"}`); paid runs skip the daily cap

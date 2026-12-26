@@ -36,8 +36,8 @@ import { ACCOUNT_FREE_RUNS_PER_DAY, PAID_EXTRA_RUNS_PER_MONTH } from "@/applicat
  * spent line says when it comes back (the local reset time). The period
  * comes from the server's `period` (inferred by plan when absent).
  *
- * Paid plan (2026-11-13; 30 a day since 2026-11-14): the same strip counts
- * the paid runs ("N of 30 runs left today."). Past the allowance runs go on
+ * Paid plan (2026-11-13; 60 a day since 2026-12-26): the same strip counts
+ * the paid runs ("N of 60 runs left today."). Past the allowance runs go on
  * and are billed, so the spent line states the per-run price and the monthly
  * cap on extra runs instead of turning red.
  *

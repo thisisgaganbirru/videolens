@@ -34,7 +34,7 @@ Every response carries `scope` (`"device"` or `"account"`, since 2026-11-13) and
 |---|---|---|---|---|
 | Anonymous device (or signed in with the account allowance off / no account store) | `device` | `day` | `FREE_RUNS_PER_DEVICE` (3) | next UTC midnight |
 | Signed in, free plan | `account` | `day` | `FREE_RUNS_PER_ACCOUNT_DAILY` (10) | next UTC midnight |
-| Signed in, paid plan | `account` | `day` | `PAID_RUNS_PER_DAY` (30) | next UTC midnight |
+| Signed in, paid plan | `account` | `day` | `PAID_RUNS_PER_DAY` (60) | next UTC midnight |
 
 With a valid `Authorization: Bearer <JWT or vl_live_ key>` (or `X-Api-Key`), an account store, and `FREE_RUNS_PER_ACCOUNT_DAILY > 0`, the numbers are the account's for today; the device token is still issued or echoed exactly as for anonymous callers:
 
@@ -82,7 +82,7 @@ Owner decision 2026-11-13: a signed-in account gets free shared-key runs tied to
 - **Off switch:** `FREE_RUNS_PER_ACCOUNT_DAILY <= 0` turns the account allowance off; signed-in callers then fall back to the device rule (token, `FREE_RUNS_PER_DEVICE`, IP backstop). The two settings are independent: `FREE_RUNS_PER_DEVICE <= 0` removes the device limit but leaves signed-in callers on their daily account allowance. The old `FREE_RUNS_PER_ACCOUNT_MONTHLY` is ignored (settings ignore unknown variables), so a deployment that set it to 0 to switch the allowance off must set `FREE_RUNS_PER_ACCOUNT_DAILY=0` instead.
 - **No account store** (distributed with blank `DATABASE_URL`): principals carry no `account_id`, so everyone is on the device rule.
 - **Period:** the UTC day, keyed `"YYYY-MM-DD"` (`policies.utc_day`, through `period_key(FreeRunPeriod.DAY, now)`); `resets_at` is the next 00:00Z. The claim (`AccountFreeRunClaim`) records its key and the hold row stores it, so a refund after UTC midnight goes back to the day the run was taken from (mirrors the device claim's `day`).
-- **Free and paid share today's row:** since 2026-11-14 (later the same day as the free switch) both plans count on the account's daily row (`"2026-11-14"`), each against its own limit (10 free, `PAID_RUNS_PER_DAY` 30 paid). Every run is counted once, on the row its claim names. Upgrading mid-day, the day's free runs count toward the paid 30; downgrading mid-day, the day's paid runs count toward the free 10, so an account that used 10 or more paid runs today has no free runs until midnight UTC. Monthly rows (`"2026-11"`, 7 chars) written before the switch, by free accounts under the old monthly rule or by the paid plan's old 100 a month, stay in the table and are no longer read.
+- **Free and paid share today's row:** since 2026-11-14 (later the same day as the free switch) both plans count on the account's daily row (`"2026-11-14"`), each against its own limit (10 free, `PAID_RUNS_PER_DAY` 60 paid). Every run is counted once, on the row its claim names. Upgrading mid-day, the day's free runs count toward the paid 30; downgrading mid-day, the day's paid runs count toward the free 10, so an account that used 10 or more paid runs today has no free runs until midnight UTC. Monthly rows (`"2026-11"`, 7 chars) written before the switch, by free accounts under the old monthly rule or by the paid plan's old 100 a month, stay in the table and are no longer read.
 - **Changing the period:** the free period is `FreeRunPeriod.DAY`, passed explicitly in `CreateRunUseCase._admit`, `GetFreeRunsUseCase` and `GetBillingUseCase`; the paid one is `BillingPlans.PAID_RUNS_PERIOD` (`DAY` since 2026-11-14). `period` must stay at most 10 characters (varchar(10)).
 - **Refunds:** identical to devices, through the same seams. `_admit` returns the claim together with the allowance it came from; intake failures after `_admit` (daily cap, duration cap, scheduling) drop the hold and refund; `ProcessRunUseCase._settle_free_run` releases on both allowances (a run holds at most one; the other is a no-op), so a link run `rejected_before_analysis` gets its account run back, at most once.
 - **Atomicity:** one statement, `INSERT ... ON CONFLICT (account_id, period) DO UPDATE SET used = used + 1 WHERE used < :limit RETURNING used`; no row back is a refusal. `period` here is the day or month key. On Postgres the conflict path takes the row lock, so racing requests serialise on it and cannot exceed the limit. Refund is `UPDATE ... SET used = used - 1 WHERE used > 0`. Release reads the hold, deletes it, and only the request whose `DELETE` removed the row (rowcount 1) refunds.
@@ -97,7 +97,7 @@ Owner decision 2026-11-13: a signed-in account gets free shared-key runs tied to
 With billing configured, a paid account (active or trialing subscription)
 uses the same `account_free_runs` table and the same **daily** row as the
 free plan (`"YYYY-MM-DD"`, `BillingPlans.PAID_RUNS_PERIOD`), with the limit
-`PAID_RUNS_PER_DAY` (30; owner decision 2026-11-14, it was
+`PAID_RUNS_PER_DAY` (60; owner decision 2026-12-26, 30 from 2026-11-14, it was
 `PAID_RUNS_PER_MONTH`=100 on a monthly row). Past it, a run is admitted as an extra run (billed once it
 completes) instead of a 402; the only refusal is the monthly safety cap
 (the extra-run ledger keys on the UTC month, not the day),
@@ -154,3 +154,4 @@ The purpose is to stop casual overuse of the shared key, not to authenticate any
 - 2026-11-14 · backend agent · complimentary Plus (`billing.md`): counted on the same daily account row with `PAID_RUNS_PER_DAY`; past it 402 `free_runs_used` (scope `account`, period `day`), never billed; `GET /api/free-runs` reads `plan: "paid"`, `overage: false`, `complimentary: true` (the field is `false` for every other signed-in caller, absent for anonymous)
 - 2026-11-20 · Claude (backend agent) · tests: the Redis path over a fake client, and the job function's refund/retry/timeout
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)

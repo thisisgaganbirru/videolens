@@ -235,12 +235,12 @@ class Settings(BaseSettings):
     # /app?view=account&billing=success|cancel.
     billing_return_origin: str = ""
     # Shared-key runs included per UTC day on the paid plan (owner decision
-    # 2026-11-14: 30 a day; it was PAID_RUNS_PER_MONTH=100, which is no
+    # 2026-12-26: 60 a day, was 30. The older PAID_RUNS_PER_MONTH is no
     # longer read). Counted on the account's daily row, the same one the
     # free plan uses. Runs past it are extra runs, billed after success.
-    paid_runs_per_day: int = 30
+    paid_runs_per_day: int = 60
     # Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
-    # Above PAID_RUNS_PER_DAY so the hourly limit never stands between a paid
+    # At least PAID_RUNS_PER_DAY, so the hourly limit never stands between a paid
     # account and its included runs. A value at or below RATE_LIMIT_PER_HOUR
     # means RATE_LIMIT_PER_HOUR: the paid plan is never the slower one.
     paid_rate_limit_per_hour: int = 60

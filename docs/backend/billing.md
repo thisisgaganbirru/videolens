@@ -3,8 +3,8 @@
 User-facing name: the paid plan is called **Plus** everywhere a user reads it (owner, 2026-11-14). "Paid plan" / "paid tier" stays the technical term in these docs and in code, settings and API values (`plan: "paid"`, `PAID_RUNS_PER_DAY`); do not write "VideoLens Plus".
 
 One paid plan. It costs $12 a month (a yearly price is optional; the owner
-has not settled the yearly amount) and includes 30 runs a day (UTC day) on
-the shared Gemini key. Runs past those 30 in a day are billed as extra runs,
+has not settled the yearly amount) and includes 60 runs a day (UTC day) on
+the shared Gemini key. Runs past those 60 in a day are billed as extra runs,
 one at a time, and only when a run completes. (Until 2026-11-14 it was 100
 runs a month, which was less than the free account's 10 a day.) A paid account also gets the bigger
 media limits (10 min / 500 MB by default) without its own key. Payment goes
@@ -69,7 +69,7 @@ account store, the response is exactly `{"enabled": false}`. Otherwise:
   "interval": "month" | "year" | null,
   "current_period_end": "2026-12-13T00:00:00Z" | null,
   "cancel_at_period_end": false,
-  "runs": {"limit": 30, "used": 12, "period": "day"},
+  "runs": {"limit": 60, "used": 12, "period": "day"},
   "extra_runs": {"used": 4, "limit": 200, "period": "month", "resets_at": "2026-12-01T00:00:00Z"} | null,
   "prices": {
     "month": {"amount": 1200, "currency": "usd"} | null,
@@ -85,7 +85,7 @@ account store, the response is exactly `{"enabled": false}`. Otherwise:
   current period (plus 3 days of grace) has not ended. `past_due`,
   `unpaid`, `canceled` and every other status read as `"free"`.
 - `runs` is the plan's own counter for today, and `period` is always sent:
-  on the paid plan `"day"` with limit `PAID_RUNS_PER_DAY` (30; since
+  on the paid plan `"day"` with limit `PAID_RUNS_PER_DAY` (60; since
   2026-11-14, it was `"month"` with `PAID_RUNS_PER_MONTH`); on the free plan
   `"day"` with limit `FREE_RUNS_PER_ACCOUNT_DAILY`. Both read the same daily
   row; only the limit differs.
@@ -240,10 +240,10 @@ one simply replaces it (a resubscribe whose `deleted` event was missed).
    is never counted against the included runs and never billed.
 2. A paid account takes a run from its per-account **daily** counter in
    `account_free_runs` (key `"YYYY-MM-DD"`, UTC day), with the limit
-   `PAID_RUNS_PER_DAY` (default 30; owner decision 2026-11-14, it was
+   `PAID_RUNS_PER_DAY` (default 60; owner decision 2026-12-26, 30 from 2026-11-14, it was
    `PAID_RUNS_PER_MONTH`=100 on a `"YYYY-MM"` row). It is the same row the
    free plan counts on, so a run is counted once whichever plan took it:
-   upgrading mid-day, the day's free runs count toward the 30; downgrading
+   upgrading mid-day, the day's free runs count toward the 60; downgrading
    mid-day, the day's paid runs count toward the free 10 (an account that
    used 10 or more paid runs today has no free runs left until midnight
    UTC). Monthly rows from before the switch stay in the table and are no
@@ -497,7 +497,7 @@ falls back to complimentary Plus.
 | `STRIPE_PRICE_EXTRA_RUN_YEARLY` | blank | optional yearly metered price for yearly plans (fallback 2 above) |
 | `STRIPE_METER_EVENT_NAME` | `videolens_extra_run` | the meter's event name. Required (it has a default). |
 | `BILLING_RETURN_ORIGIN` | blank | where Checkout and the portal return. Blank means the first non-`*` `ALLOWED_ORIGINS` entry, else `http://localhost:3005`. |
-| `PAID_RUNS_PER_DAY` | 30 | included runs per UTC day (replaces `PAID_RUNS_PER_MONTH`, 2026-11-14, no longer read) |
+| `PAID_RUNS_PER_DAY` | 60 | included runs per UTC day (replaces `PAID_RUNS_PER_MONTH`, 2026-11-14, no longer read) |
 | `PAID_RATE_LIMIT_PER_HOUR` | 60 | runs a paid account may start per hour, instead of `RATE_LIMIT_PER_HOUR`; never below it |
 | `PAID_EXTRA_RUNS_MONTHLY_CAP` | 200 | extra runs per account per month before 402 `extra_runs_cap`; 0 turns the cap off |
 | `PAID_MAX_DURATION_SECONDS` | 0 | 0 or less means `SIGNED_IN_BYOK_MAX_DURATION_SECONDS` |
@@ -649,3 +649,4 @@ Billing:
 - 2026-11-20 · Claude (backend agent) · tests: two live subscriptions through the webhook route, including the 503 and the retry
 - 2026-11-20 · Claude (backend agent) · re-review: the purge with billing off holds back an account with a live stored subscription (WARNING, retried hourly) instead of removing it; `flush_account` stops after one pass when `mark_reported` keeps failing
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
