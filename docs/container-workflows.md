@@ -554,6 +554,13 @@ A base-digest bump was not used because no newer `node:24-alpine` digest
 could be confirmed to carry r32. No `.grype.yaml` entry. The backend
 (`python:3.13-slim`, Debian) has no busybox and was not affected.
 
+On 2026-12-18 the nightly scan of `main` started failing the frontend image on
+the Node binary in the base image (issue #196): `node` 24.22.3,
+CVE-2026-143941, CVE-2026-143942, CVE-2026-143943 and CVE-2026-143948, all
+High, fixed in 24.24.0. Fixed on 2026-12-26 by moving the `node:24-alpine`
+digest to `sha256:deb5d667...` (built 2026-12-16; the image config's
+`NODE_VERSION` reads 24.24.0 on linux/amd64 and arm64). No `.grype.yaml` entry.
+
 ### Runtime versions
 
 **Policy: pin the newest LTS major, never `latest`.** Current: **Node 24**,
@@ -1003,3 +1010,4 @@ require the aggregate checks (`dev-required` on `dev`, `production-required` on
 - 2026-11-26 · Claude (apk-supabase-config agent) · APKs had sign-in off: the Android sync step passed only `NEXT_PUBLIC_API_BASE_URL`. `reusable-android-checks.yml` takes `supabase_url` and `supabase_publishable_key` (literal per lane in both callers, like `api_base_url`), validates them before checkout for `upload_apk`/`dev_artifact` (https `*.supabase.co`, `sb_publishable_` only) and checks after the sync that the host is in the export JS and the origin in `out/index.html`'s CSP; section renamed "The APK's build-time configuration"; stale "dev callers omit api_base_url" text corrected
 - 2026-11-26 · Claude (docs agent) · Required checks: switch-over recorded as complete; the first promotion (2.3.1, PR #162) moved `main`'s tree to `production-required`, so hotfix PRs into `main` can merge again. Hygiene row: `main` has `scripts/commit-hygiene.sh` since the 2.3.0 promotion (PR #154), so the own-copy fallback note is resolved
 - 2026-12-03 · infra agent · cleared the PR #173 `security / frontend` failure (CVE-2026-140044, High, busybox/busybox-binsh/ssl_client 1.37.0-r31) with `>=1.37.0-r32` floors for all three in the frontend `runner` stage beside openssl/zlib; Alpine 3.24 main serves r32 on x86_64 and aarch64; no `.grype.yaml` entry; backend (Debian slim) unaffected
+- 2026-12-26 · Claude (error review thread) · moved the frontend `node:24-alpine` digest to Node 24.24.0, clearing the four High Node CVEs in issue #196 that would have blocked the next promotion
