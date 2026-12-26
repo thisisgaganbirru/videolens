@@ -41,6 +41,20 @@ class GeminiConfigurationError(UserFacingError):
     """
 
 
+INVALID_GEMINI_KEY_MESSAGE = (
+    "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio."
+)
+
+
+class InvalidGeminiKeyError(GeminiConfigurationError):
+    """Gemini refused the key the caller brought: wrong, expired, revoked or
+    not allowed to use the API. The caller's to fix, and trying again with
+    the same key never helps."""
+
+    def __init__(self, *, log_detail: str | None = None) -> None:
+        super().__init__(INVALID_GEMINI_KEY_MESSAGE, log_detail=log_detail)
+
+
 class TermsNotAcceptedError(Exception):
     """The caller did not accept the media-use terms."""
 

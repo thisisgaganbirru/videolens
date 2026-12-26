@@ -95,6 +95,7 @@ function isBlockedDownload(error: string | null | undefined): boolean {
    below still applies. */
 const SLOW_DOWNLOAD_PHRASE = "took too long to download";
 const INTERRUPTED_PHRASE = "was interrupted before it finished";
+const REFUSED_KEY_PHRASE = "didn't accept your api key";
 
 function mentions(error: string | null | undefined, phrase: string): boolean {
   return !!error && error.toLowerCase().includes(phrase);
@@ -117,6 +118,9 @@ function recoveryAdvice(
   }
   if (mentions(error, INTERRUPTED_PHRASE)) {
     return `You can try the same ${sourceKind === "url" ? "link" : "file"} again.`;
+  }
+  if (mentions(error, REFUSED_KEY_PHRASE)) {
+    return `Fix the key, then try the same ${sourceKind === "url" ? "link" : "file"} again.`;
   }
   if (key === "uploading_to_gemini" || key === "analyzing") {
     /* ProgressFailed.png's copy. The server's own message ("Your file is
