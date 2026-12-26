@@ -33,7 +33,8 @@ card shows, derived from a stored run), `schema_revision.py` (the Alembic chain 
 save, enqueue, clean up and refund on partial failure), `process_run` (the
 pipeline: fetch → normalize → analyze → persist, with the caption-only fallback
 and the concurrent poster capture; identical under the local runner and the
-arq worker), `get_run` (ownership plus the abandoned-run backstop),
+arq worker), `get_run` (ownership plus the abandoned-run backstop), `get_run_media`
+(a run's frames or slides),
 `list_runs`, `list_account_reels`, `get_free_runs`, `get_capabilities`, `get_releases`,
 `identify_caller` (API key, then bearer token, then client id → `Principal`),
 `get_account` + `entitlements`, and the API-key use cases (`create_api_key`,

@@ -8,6 +8,7 @@ from ...domain.entities import (
     ListedInstagramReel,
     MediaSlide,
     MediaVisuals,
+    RunMedia,
     SavedUpload,
     SourceMetadata,
 )
@@ -15,7 +16,7 @@ from ...domain.entitlements import MediaLimits
 from ...domain.errors import MediaValidationError
 from ...domain.ports import UploadedFile
 from ..config import Settings
-from . import captions, ffmpeg, thumbnails, uploads
+from . import captions, ffmpeg, stills, thumbnails, uploads
 from .deadline import start_run_budget
 from .resolvers import DirectHttpResolver, ResolverChain, YtDlpResolver
 
@@ -179,6 +180,17 @@ class MediaService:
             logger.warning("Could not make slide thumbnails", exc_info=True)
             return visuals
         return dataclasses.replace(visuals, slides=slide_visuals)
+
+    async def capture_media(
+        self,
+        *,
+        media_path: str,
+        duration_seconds: float | None = None,
+        slides: tuple[MediaSlide, ...] = (),
+    ) -> RunMedia | None:
+        return await stills.capture(
+            self._settings, media_path=media_path, duration_seconds=duration_seconds, slides=slides
+        )
 
     async def _describe_visuals(
         self,
