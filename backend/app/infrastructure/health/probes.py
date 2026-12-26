@@ -516,3 +516,28 @@ class BillingProbe:
             probed=True,
             log_detail=f"Stripe ({mode}): prices read",
         )
+
+
+class InstagramAccountsProbe:
+    """Whether Instagram accounts can be looked up. Reads configuration only:
+    a live check would spend the shared Meta quota on a public endpoint."""
+
+    def __init__(self, accounts) -> None:
+        self._accounts = accounts
+
+    @property
+    def name(self) -> str:
+        return "instagram_accounts"
+
+    async def check(self) -> Capability:
+        enabled = self._accounts.enabled
+        return Capability(
+            name=self.name,
+            state=CapabilityState.OK if enabled else CapabilityState.DISABLED,
+            detail=(
+                "Instagram account lookup is set up."
+                if enabled
+                else "Instagram account lookup is not offered on this server."
+            ),
+            probed=False,
+        )

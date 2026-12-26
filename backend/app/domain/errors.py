@@ -297,6 +297,54 @@ class SubscriptionCancelFailedError(AccountDeletionError):
         super().__init__(SUBSCRIPTION_CANCEL_FAILED_MESSAGE, log_detail=log_detail)
 
 
+# ------------------------------------------------------- Instagram accounts
+# docs/backend/instagram-accounts.md. Each carries a `code` for API clients.
+
+
+class InstagramAccountsError(UserFacingError):
+    code = "instagram_unavailable"
+    retry_after_seconds: int | None = None
+
+    def __init__(
+        self, message: str = "Instagram can't be reached right now. Try again later.", *, log_detail: str | None = None
+    ) -> None:
+        super().__init__(message, log_detail=log_detail)
+
+
+class InstagramAccountsDisabledError(InstagramAccountsError):
+    """No Meta credentials on this deployment (503)."""
+
+    code = "instagram_disabled"
+
+    def __init__(self) -> None:
+        super().__init__("Looking up Instagram accounts is not available on this server.")
+
+
+class InstagramLookupInvalidError(InstagramAccountsError):
+    """A username or cursor that cannot be one (400)."""
+
+    code = "invalid_instagram_lookup"
+
+
+class InstagramAccountNotFoundError(InstagramAccountsError):
+    """Meta knows no such account, or it is a personal one (404)."""
+
+    code = "instagram_account_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("No Instagram business or creator account has that name. Personal accounts can't be looked up.")
+
+
+class InstagramBusyError(InstagramAccountsError):
+    """Our shared Meta quota is used up for now (503, `Retry-After`)."""
+
+    code = "instagram_busy"
+    retry_after_seconds = 3600
+
+    def __init__(self, *, log_detail: str | None = None) -> None:
+        super().__init__("Too many Instagram lookups right now. Try again later.", log_detail=log_detail)
+
+
 # ------------------------------------------------- deletion hold, saved history
 # docs/backend/saved-history.md.
 

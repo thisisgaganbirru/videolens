@@ -246,6 +246,33 @@ class CapabilityReport(BaseModel):
     capabilities: list[Capability]
 
 
+class InstagramReel(BaseModel):
+    """One reel of someone else's account. `caption` is untrusted text.
+    `video_url` is Meta's own temporary link to the file, None when Meta
+    leaves it out (licensed audio, or the owner turned downloads off)."""
+
+    url: str
+    video_url: Optional[str] = None
+    caption: Optional[str] = None
+    posted_at: Optional[datetime] = None
+    view_count: Optional[int] = None
+    like_count: Optional[int] = None
+    comment_count: Optional[int] = None
+
+
+class InstagramReelPage(BaseModel):
+    username: str
+    items: list[InstagramReel]
+    next_cursor: Optional[str] = None
+
+
+class ListedInstagramReel(BaseModel):
+    """A reel an account lookup returned, remembered for a run of its link."""
+
+    username: str
+    reel: InstagramReel
+
+
 class ReleaseEntry(BaseModel):
     name: str
     tag: str

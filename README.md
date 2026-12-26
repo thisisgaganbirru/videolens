@@ -161,6 +161,9 @@ never a deployment manifest. See `docs/container-workflows.md`.
   the standard limits may be in flight per account; a second is
   `429 {"code": "long_run_in_progress"}` (a link only learns its length in the
   worker, so there the same sentence arrives as the run's `error`).
+- `GET /api/instagram/accounts/{username}/reels?posts=25&cursor=` — the reels
+  among an Instagram business or creator account's latest posts, signed in or
+  API key only. Off unless configured (`docs/backend/instagram-accounts.md`).
 - `GET /api/limits` — `{ standard: { max_duration_seconds, max_file_size_mb },
   signed_in_byok: { ... }, paid: { ... } }` from settings. No auth, read-rate-limited,
   `Cache-Control: public, max-age=300`.
