@@ -2,8 +2,8 @@
 
 Give it an Instagram account name, get back links to that account's recent
 reels. Each link then goes to `POST /api/runs` like any other, so analysing a
-whole account is one lookup plus one run per reel. Built for API clients now
-and for the MCP server later (parked on `feature/mcp-server`).
+whole account is one lookup plus one run per reel. Built for API clients
+and for the MCP server's `list_instagram_reels` ([`mcp.md`](../mcp.md)).
 
 **Files**
 - `backend/app/application/list_account_reels.py`: validation of the name and cursor.

@@ -29,11 +29,6 @@ venv/
 DATABASE_URL.txt
 *.pw
 
-# dev ignores mcp/ because the MCP server is parked on this branch
-# (feature/mcp-server); here it is tracked, so new files must show up.
-mcp/
-!mcp/
-
 # misc
 .DS_Store
 frontend/android/.gradle/

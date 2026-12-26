@@ -38,3 +38,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-26 · Claude (MCP branch agent) · added `list_instagram_reels` and the optional `VIDEOLENS_API_KEY`; settings checked in `config.ts`; https required off localhost, redirects refused; first tests
 - 2026-12-26 · Claude (run media) · merged `feature/run-media` (with the latest `dev`); added `get_run_media` and `include_media` on `analyze_video`
 - 2026-12-26 · Claude (MCP branch agent) · refusals show the API's own sentence instead of its JSON, a refused VideoLens key says what to do, and `list_instagram_reels` takes a pasted profile link (all from a ten-case live test on dev)
+- 2026-12-26 · Claude (MCP branch agent) · ready for `dev`: the "parked" notes removed from `CLAUDE.md`, `README.md`, `.gitignore` and the docs

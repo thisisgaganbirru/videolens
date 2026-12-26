@@ -86,8 +86,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
   `backend/auth.md` or starting any account work.
 - `engineering-standards.md` — cross-cutting, not a per-feature reference. A
   repo-wide engineering-hygiene register audited 2026-08-15, with resolution
-  notes where work has landed. Also records the decision to keep the MCP
-  server parked on `feature/mcp-server`.
+  notes where work has landed.
 
 ## Applies to subagents too — no exceptions
 
