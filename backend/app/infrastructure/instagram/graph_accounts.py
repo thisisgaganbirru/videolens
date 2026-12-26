@@ -54,6 +54,10 @@ class GraphInstagramAccounts:
 
     @property
     def enabled(self) -> bool:
+        """The on/off switch. There is no separate flag: both settings are
+        blank by default, which is off, and filling both in is on. An id that
+        is not all digits also counts as off, since it goes into the URL path.
+        Read at startup, so a change needs a restart."""
         return bool(self._token) and self._user_id.isascii() and self._user_id.isdigit()
 
     async def recent_reels(self, username: str, *, posts: int, cursor: str | None) -> InstagramReelPage:

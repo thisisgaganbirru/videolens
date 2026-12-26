@@ -18,6 +18,7 @@ class ListAccountReelsUseCase:
         self._accounts = accounts
 
     async def execute(self, username: str, *, posts: int, cursor: str | None = None) -> InstagramReelPage:
+        # Off by default, until the owner sets the Meta credentials.
         if not self._accounts.enabled:
             raise InstagramAccountsDisabledError()
         name = username.strip().removeprefix("@")

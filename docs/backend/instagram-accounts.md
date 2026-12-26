@@ -52,6 +52,16 @@ by a stranger, so a client that hands it to a model must treat it as data.
 | 503 | `instagram_busy` | Meta's shared quota is used up; carries `Retry-After` |
 | 503 | `instagram_unavailable` | Anything else on Meta's side, an expired token included (see the log) |
 
+## Turning it on and off
+
+Off by default, with no separate flag. It is on when `INSTAGRAM_GRAPH_TOKEN`
+and `INSTAGRAM_BUSINESS_USER_ID` are both set on the API service and the id is
+all digits; blank either one to turn it off. The settings are read at startup,
+so the API has to restart to notice a change. While it is off every signed-in
+lookup answers 503 `instagram_disabled`, nothing is sent to Meta, and the rest
+of the app is unaffected. `GET /api/capabilities` shows which state it is in
+(`instagram_accounts`).
+
 ## Why the official API
 
 yt-dlp's profile extractor (`instagram:user`) is marked not working upstream,
@@ -133,3 +143,4 @@ Checked against Meta's docs on 2026-12-26; its dashboard labels move often.
 
 ## Changelog
 - 2026-12-26 · claude (project thread) · added the endpoint, the Meta adapter and the capability row
+- 2026-12-26 · claude (project thread) · explained the on/off switch here and in the code
