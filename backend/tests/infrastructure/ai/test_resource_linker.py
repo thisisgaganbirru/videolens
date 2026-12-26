@@ -102,6 +102,24 @@ class ResourceLinkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(links[1].verified)
         self.assertEqual(seen, [])
 
+    async def test_instagram_account_answered_with_youtube_is_not_trusted(self) -> None:
+        account = ReferencedResource(kind=ResourceKind.CHANNEL, title="Jane Doe", platform="Instagram")
+        page = (200, "https://www.youtube.com/@janedoe", "text/html", b"<title>Jane Doe - YouTube</title>")
+        fetch, seen = _fetcher({"https://www.youtube.com/@janedoe": page})
+        for url in ("https://www.youtube.com/@janedoe", "https://youtu.be/AAAAAAAAAAA"):
+            links = await ResourceLinker(_settings(), _FakeEngine([url]), fetch).links_for([account])
+            self.assertFalse(links[1].verified)
+            self.assertEqual(links[1].label, "Find on Instagram")
+        self.assertEqual(seen, [])
+
+    async def test_instagram_profile_whose_title_matches_is_linked(self) -> None:
+        account = ReferencedResource(kind=ResourceKind.CHANNEL, title="Jane Doe", platform="Instagram")
+        url = "https://www.instagram.com/janedoe/"
+        fetch, _ = _fetcher({url: (200, url, "text/html", b"<title>Jane Doe (@janedoe) - Instagram</title>")})
+        links = await ResourceLinker(_settings(), _FakeEngine([url]), fetch).links_for([account])
+        self.assertTrue(links[1].verified)
+        self.assertEqual((links[1].url, links[1].label), (url, "Open on Instagram"))
+
     async def test_other_pages_are_checked_by_their_title(self) -> None:
         engine = _FakeEngine(["https://books.test/zero"])
         page = (200, "https://books.test/zero-to-one", "text/html; charset=utf-8",
@@ -223,6 +241,14 @@ class InstructionTests(unittest.TestCase):
             self.assertIn("[[link:N]]", instruction)
             self.assertIn("- resources:", instruction)
             self.assertIn("Never write a web address you did not read or hear in full", instruction)
+
+    def test_every_instruction_wants_english_notes_and_an_original_transcript(self) -> None:
+        from app.infrastructure.ai import gemini_engine as g
+
+        for instruction in (g.SYSTEM_INSTRUCTION, g.CAROUSEL_SYSTEM_INSTRUCTION, g.CAPTION_SYSTEM_INSTRUCTION):
+            words = " ".join(instruction.split())
+            self.assertIn("always write title, summary and markdown in English", words.replace("Always", "always"))
+            self.assertIn("never translated", words)
 
     def test_summary_leads_with_the_takeaway(self) -> None:
         from app.infrastructure.ai import gemini_engine as g
