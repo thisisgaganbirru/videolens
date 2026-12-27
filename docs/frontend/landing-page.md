@@ -237,6 +237,39 @@ padding of its own; the sample card alone is about 508px, more than the
   40px at 1024; with the two buttons the intro is shorter than the card at
   every size, so that was dropped.
 
+### Very short wide windows (under 40rem tall, 2026-12-27)
+
+Below 640px tall the full-band rules stop, and the page used to fall back to
+the old 5rem top padding with the text centred beside the card: "Start
+analyzing" went under the footer from about 600px tall at 1024 and 1093, and
+from 580 at 1280 and wider. One block in `landing.css`,
+`@media (min-width: 60rem) and (max-height: 39.99rem)`, home page only:
+
+- `.landing` top padding 0 and the hero's 1.5rem padding, as at 640px.
+- `.landing-intro` moves up with the window: `position: relative;
+  top: max(100vh - 40rem, -2.5rem)`, 1px per px, at most 2.5rem (that lines
+  it up with the card's top at 1024 and 1093). No effect on layout.
+- `.landing-title`: the smaller of today's size and
+  `max(2.5rem, 3.375rem + (100vh - 40rem) * 0.15)`, so it reaches the phone
+  size (2.5rem) by about 547px tall.
+
+Both equal their 640px values at 640px, so nothing jumps there (the buttons
+move at most 2px per 1px of height). At 1093 the headline drops from three
+lines to two near 570px, which moves the buttons 22px in one step: a text
+reflow, as when the width changes. The card runs under the footer; the free
+runs line under the buttons can too. Measured with classic scrollbars,
+resizing one page:
+
+| Width | Buttons fully visible down to | 16px clear down to | 540 / 500 tall |
+| --- | --- | --- | --- |
+| 1024 | 511 | 527 | 29 / -11 |
+| 1093 | 490 | 506 | 50 / 10 |
+| 1280 to 1920 | 475 | 491 | 65 / 25 |
+
+Unchanged (0px, hero and every later part): 1529x726, 1440x900, 1366x768,
+1280x720, 1920x1080, 1024x768, 1024x700, every width at 640, 768x1024,
+390x844, 320x640, 844x390, and /tiktok-transcript at the short sizes.
+
 `#how` now uses its natural content height, with a modest top inset and
 scroll margin. The hero still fills the first desktop screen, but the process
 steps no longer reserve another entire screen before the benefits.
@@ -819,3 +852,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · signed-in visitors skip the landing: session stamp moved before the redirect, which sends `/` with a stored session to `/app` (query and hash kept, no paint, no history entry); brand link goes to Analyze for a stored session (`useStoredSessionHint`, now also on `storage` and `pageshow`); 404's "Home page" hidden with `data-session`
 - 2026-12-27 · frontend agent · narrow or short wide windows (60 to 79.99rem wide, or under 41.5rem tall): hero padding 1.5rem, gap 3rem and a headline easing 40 to 54px, home page only; 640px-tall windows keep a natural-height hero with 24px under the bar and the buttons in view; 1280 and wider at 664px+ unchanged (0px)
 - 2026-12-27 · frontend agent · owner's choice: two hero buttons ("Start analyzing", "See how it works") replace the paste box; new lede; closing block's one "Start analyzing" button (`ClosingBlock start`); home-only LinkStart props (`buttonLabel`, `emptyHint`, `after`) and their CSS removed; platform pages unchanged
+- 2026-12-27 · frontend agent · very short wide windows (under 40rem tall): 640px hero spacing kept, text moves up with the window (at most 2.5rem) and the headline eases to 2.5rem; buttons visible down to 511 (1024), 490 (1093), 475 (1280 and wider)
