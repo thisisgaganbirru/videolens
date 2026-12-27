@@ -257,3 +257,4 @@ defaults; this engine neutralises the one that matters:
 - 2026-12-08 · claude (project thread) · TL;DR prompt rewritten to lead with the takeaway itself (the UI shows the first sentence as the key takeaway), same for the caption-only instruction; every instruction now asks for `resources` and `[[link:N]]` markers and forbids made-up addresses (`resource-links.md`); `find_resource_urls` grounded lookup added. Not exercised against live Gemini
 - 2026-12-26 · claude (project thread) · every instruction asks for English title, summary and notes, with the transcript and on-screen text left in the original language
 - 2026-12-27 · claude (project thread) · `measure_link` and `analyze_link` for YouTube addresses (`youtube-links.md`)
+- 2026-12-27 · claude (project thread) · notes that arrive with escaped line breaks only (seen once on a live run) get real ones

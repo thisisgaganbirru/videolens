@@ -457,10 +457,10 @@ class GeminiEngine:
     @staticmethod
     def _parse(response: Any) -> VideoAnalysis:
         if isinstance(response.parsed, VideoAnalysis):
-            return response.parsed
+            return _real_line_breaks(response.parsed)
         if not response.text:
             raise RuntimeError("Gemini returned an empty response.")
-        return VideoAnalysis(**json.loads(response.text))
+        return _real_line_breaks(VideoAnalysis(**json.loads(response.text)))
 
     async def _analyze(
         self,
@@ -1224,6 +1224,17 @@ def _token_usage(response: Any) -> Optional[TokenUsage]:
         return TokenUsage(input_tokens=prompt, output_tokens=output)
     except Exception:  # noqa: BLE001 - usage must never fail a run
         return None
+
+
+def _real_line_breaks(result: VideoAnalysis) -> VideoAnalysis:
+    """Now and then the model escapes the notes twice, so every line break
+    arrives as a backslash and an n and the notes show as one line. Repaired
+    only when they hold no real line break: notes that have them may be
+    talking about the characters."""
+    markdown = result.markdown
+    if "\\n" not in markdown or "\n" in markdown:
+        return result
+    return result.model_copy(update={"markdown": markdown.replace("\\n", "\n")})
 
 
 def _screen_text_from_segments(result: VideoAnalysis) -> VideoAnalysis:

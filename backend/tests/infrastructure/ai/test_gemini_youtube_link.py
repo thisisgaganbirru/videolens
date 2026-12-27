@@ -84,6 +84,13 @@ class AnalyzeLinkTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Pakodi", source)
         self.assertEqual((client.files.upload_calls, client.files.deleted), (0, []))
 
+    async def test_notes_escaped_twice_get_their_line_breaks_back(self) -> None:
+        escaped = _RESULT.model_copy(update={"markdown": r"# Zoo\n\n- Trunks"})
+        about_code = _RESULT.model_copy(update={"markdown": "# Code\nUse `\\n` for a new line"})
+        engine, _ = _engine(_Client([escaped, about_code]))
+        self.assertEqual((await engine.analyze_link(URL, 180)).markdown, "# Zoo\n\n- Trunks")
+        self.assertEqual((await engine.analyze_link(URL, 180)).markdown, about_code.markdown)
+
     async def test_a_refused_link_is_none_even_on_an_own_key(self) -> None:
         for code in (400, 403, 404):
             client = _Client([_error(code)])
