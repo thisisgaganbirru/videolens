@@ -1,0 +1,192 @@
+/* The approval page (/oauth/consent). One centred card and nothing else: it
+ * opens as a pop-up from an AI app, for one decision. Its own sheet, so the
+ * text pages' styles can change without moving it. Shared tokens only. */
+
+.consent {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding-block: max(var(--space-md), var(--safe-top)) var(--space-sm);
+}
+/* Auto margins, not justify-content: a card taller than the window keeps its
+   top reachable. */
+.consent-body {
+  margin-block: auto;
+  min-width: 0;
+}
+.consent-card {
+  padding: var(--space-md) 1.25rem;
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* The two sides of the connection */
+.consent-marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.consent-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--color-paper);
+  border: var(--rule-w) solid var(--color-border-strong);
+  border-radius: 16px;
+  color: var(--color-ink);
+}
+.consent-mark svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.consent-link {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-muted);
+}
+
+.consent-head {
+  text-align: center;
+}
+.consent-title {
+  margin: 1.125rem 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.875rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+.consent-text {
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--color-muted);
+}
+
+/* Whose account it is, with the way to change it */
+.consent-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 0.25rem 0.875rem;
+  background: var(--color-paper);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.consent-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.consent-account .acct-link {
+  flex-shrink: 0;
+}
+
+.consent-can {
+  display: grid;
+  gap: 0.875rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.consent-can li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.consent-can svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.consent-can small {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.consent-cannot {
+  margin: 1.125rem 0 0;
+  padding-top: 1.125rem;
+  border-top: var(--rule-w) solid var(--color-rule);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.consent-warning {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.875rem;
+  background: var(--color-tint);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.consent-error {
+  margin: 1rem 0 0;
+}
+
+.consent-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.consent-actions .btn {
+  min-height: 3rem;
+}
+.consent-goes {
+  margin: 0.875rem 0 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.consent-goes strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* The sign-in card brings its own frame, so its heading sits above it. */
+.consent .key-card {
+  margin-top: var(--space-md);
+}
+
+.consent-foot {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  padding-top: var(--space-sm);
+  font-size: 0.8125rem;
+}
+.consent-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+.consent-foot a:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+@media (min-width: 32rem) {
+  .consent-card {
+    padding: var(--space-lg);
+  }
+}
