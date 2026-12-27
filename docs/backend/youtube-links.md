@@ -34,7 +34,8 @@ download's own error is what the person reads. A busy Gemini or a refused own ke
 is reported at once: a download would not help.
 
 Gemini answers 403 for a video it may not open, the status a refused key can also
-get. Only the reason `API_KEY_INVALID` is taken as the key here.
+get, so a 403 is never taken as the key here. A 401 always is, and a 400 with the
+reason `API_KEY_INVALID`.
 
 **Runs that asked for frames** (`include_media`, `run-media.md`) need the file, so
 they download first and use this route only when that fails. They then have notes
@@ -56,3 +57,4 @@ and no frames.
 ## Changelog
 
 - 2026-12-27 · claude (project thread) · created: YouTube videos analyzed from their address, length measured by token count, download as fallback, `YOUTUBE_LINKS`
+- 2026-12-27 · claude (project thread) · a 401 counts as a refused own key whatever its reason: a key that stopped working was reported as YouTube blocking the download
