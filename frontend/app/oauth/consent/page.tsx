@@ -19,7 +19,10 @@ export default function ConsentPage() {
     <div className="shell" data-view="legal">
       <RouteNav activeTab={null} />
       <main className="view-scroll" data-view="legal" aria-label="Connect an app">
-        <div className="legal-page">
+        {/* Its own column (2026-12-27): a short approve or decline card, not a
+            text page, so not .legal-page's full width or its Back-link top
+            padding. Centred on the nav at 43.5rem, like Gemini key. */}
+        <div className="consent-page">
           <ConnectApp />
         </div>
       </main>

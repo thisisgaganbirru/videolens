@@ -999,3 +999,4 @@ share the one column, and nothing (no rule or divider) runs past it.
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact start on the nav's left edge in a 34rem column (`--measure-legal`, about 70 characters a line); Privacy "Your History", "Information retained" and "Payments" split into paragraphs, text hash unchanged
 - 2026-12-27 · frontend agent · owner: "full width, not a narrow column". Privacy, Terms and Contact run the nav's full width; from 60rem each section is heading left, text to the right edge between hairlines (`.legal-body` wrapper); phones unchanged; `--measure-legal` deleted
 - 2026-12-27 · frontend agent · Back link on Privacy, Terms and Contact brought up under the nav (1.25rem top padding), enlarged and spaced evenly from the title; see app-shell-layout.md
+- 2026-12-27 · frontend agent · `/oauth/consent` no longer shares `.legal-page` (it has its own `.consent-page` column); Privacy, Terms and Contact unchanged

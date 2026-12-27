@@ -179,8 +179,9 @@ h3 {
   /* Columns that line up with the nav rather than with the scroller's
      narrower content box (2026-12-27). A narrow column takes the shared
      --column-width and is offset from the shell's content edge by half of
-     what is left, so it is centred on the nav's centre line (Gemini key and
-     Releases keep their own 43.5rem through --frame-measure); the landing and
+     what is left, so it is centred on the nav's centre line (Gemini key,
+     Releases and the app consent page keep their own 43.5rem through
+     --frame-measure); the landing and
      MCP pages set the full --frame-content width the same way in their own
      sheets. The end margin is written out (`100%` minus the rest) so that it
      goes negative by the scrollbar's width when it has to: an implicit used
@@ -189,7 +190,8 @@ h3 {
      1440). With no classic scrollbar this is exactly `margin-inline: auto`. */
   .intake-layout,
   .key-page,
-  .releases {
+  .releases,
+  .consent-page {
     --frame-column: min(var(--frame-measure, var(--column-width)), var(--frame-content));
     --frame-start: calc((var(--frame-content) - var(--frame-column)) / 2);
     width: var(--frame-column);
@@ -2516,16 +2518,19 @@ h3 {
   /* The centred page column. The title's cap line sits ~32px under the nav
      on a phone and ~64px at 1280, as the boards measure. */
   .key-page,
-  .releases {
+  .releases,
+  .consent-page {
     /* Their own width, on the same nav-centred line as Analyze
        (2026-12-27; width and centring are set in the SHELL block). With `margin-inline: auto` they sat 7px left of Analyze at
        1440, centred in the scroller's box, which the scrollbar narrows. */
     --frame-measure: 43.5rem;
   }
   /* Privacy, Terms and Contact run the nav's full content width
-     (2026-12-27; width and position are set in the SHELL block). */
+     (2026-12-27; width and position are set in the SHELL block). The app
+     consent page (/oauth/consent) keeps this clamp: it has no Back link. */
   .key-page,
   .releases,
+  .consent-page,
   .legal-page {
     padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
     padding-bottom: var(--space-xl);

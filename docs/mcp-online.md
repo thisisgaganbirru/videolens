@@ -21,7 +21,7 @@ The person's token never goes past the MCP service. It was issued for that servi
 - `mcp/src/online/assertion.ts` and `backend/app/infrastructure/auth/mcp_assertions.py`: the two ends of the statement, `vl_mcp_<payload>.<HMAC-SHA256>`, good for 60 seconds, signed with `MCP_SERVICE_SECRET`.
 - `mcp/Dockerfile`, `mcp/railway.json`: the Railway service.
 - `backend/supabase/mcp_token_audience.sql`: the Supabase hook, below.
-- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page.
+- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page. Its column is `.consent-page` (globals.css): 43.5rem centred on the nav like Gemini key, with the clamp() top padding; not `.legal-page`, which runs full width with a short top padding for the Back link.
 
 ## Rules it enforces
 
@@ -80,3 +80,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 
 ## Changelog
 - 2026-12-27 · Claude (MCP online thread) · first version: the online server, the API's MCP statement, the approval page, the audience hook, the Railway build files
+- 2026-12-27 · frontend agent · approval page moved off `.legal-page` onto its own `.consent-page` column (43.5rem, nav-centred, clamp() top padding): measured 372-1068 at 1440 and 16-374 at 390, the same as Gemini key; Privacy unchanged
