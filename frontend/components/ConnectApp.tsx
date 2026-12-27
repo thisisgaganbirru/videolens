@@ -40,7 +40,7 @@ export default function ConnectApp() {
   const { enabled, ready, user, unconfirmed } = useAuthUser();
   const { state, answer } = useAppConnection(user?.id ?? null);
 
-  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} />;
+  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} leave={state.reason !== "expired"} />;
   if (!enabled) return <Notice title="Sign-in isn't available right now" text="Try again later." />;
   if (!ready) return <Working text="Loading…" />;
   if (unconfirmed) {
@@ -182,17 +182,22 @@ function Working({ text }: { text: string }) {
   );
 }
 
-function Notice({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+/** `leave` offers the website. Off when the way on is back in the app. */
+function Notice({ title, text, leave = true, children }: { title: string; text: string; leave?: boolean; children?: React.ReactNode }) {
   return (
     <section className="consent-card">
       <Marks />
       <Heading title={title} text={text} />
-      <div className="consent-actions">
-        {children}
-        <Link href="/app" className="btn btn-secondary btn-pill">
-          Go to VideoLens
-        </Link>
-      </div>
+      {(leave || children) && (
+        <div className="consent-actions">
+          {children}
+          {leave && (
+            <Link href="/app" className="btn btn-secondary btn-pill">
+              Go to VideoLens
+            </Link>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { BrandMark } from "@/components/AppNav";
 import ConnectApp from "@/components/ConnectApp";
 import "./consent.css";
 
 /* Where the sign-in service sends a person whose AI app asked to use their
  * account (docs/mcp-online.md). Reached only that way, so it is not linked,
- * listed or indexed. No top bar, tab bar or site footer: it opens as a pop-up
- * for one decision, and a menu there only offers ways to lose the request. */
+ * listed or indexed. No menu, tab bar or site footer: it is one decision, and
+ * a menu there only offers ways to lose the request. A phone gets a bar with
+ * the name and a full page; a wide window gets a card (consent.css). */
 
 export const metadata: Metadata = {
   title: "Connect an app",
@@ -16,6 +18,12 @@ export const metadata: Metadata = {
 export default function ConsentPage() {
   return (
     <div className="shell">
+      <header className="consent-bar">
+        <span className="brand">
+          <BrandMark />
+          videolens
+        </span>
+      </header>
       <div className="consent">
         <main className="consent-body" aria-label="Connect an app">
           <ConnectApp />
