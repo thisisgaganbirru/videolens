@@ -7,6 +7,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Check, Copy } from "lucide-react";
 import { useAccount, useAccountDeletion } from "@/application/useAccount";
 import { useAccountHold, useAccountRestore } from "@/application/accountHold";
 import { useApiKeys } from "@/application/useApiKeys";
+import { appNames, useConnectedApps, type ConnectedApp } from "@/application/useConnectedApps";
 import {
   CODE_LENGTH,
   recoverSession,
@@ -781,6 +782,7 @@ function SignedIn({
   ownKeyTokens: OwnKeyTokens | null;
 }) {
   const { account, problem, loading, reload } = useAccount(userId);
+  const connectedApps = useConnectedApps(userId);
   /* The deletion hold (2026-11-14): `/api/me` says so, or any other read for
      this person was answered 410 first (the API client hears them all). */
   const hold = useAccountHold(userId);
@@ -882,7 +884,7 @@ function SignedIn({
         />
 
         <div className="acct-side">
-          <IndexLinks hasKey={limits.hasKey}>
+          <IndexLinks hasKey={limits.hasKey} connectedApps={connectedApps}>
             {/* Drawn while `/api/me` is still loading too (it is closed and
                 fetches nothing until opened), so it does not arrive late. */}
             {(account || loading) && (
@@ -1454,9 +1456,12 @@ function ApiKeyManager({ enabled }: { enabled: boolean | null }) {
    alone; signed in, the API keys row (`children`) sits between them. */
 function IndexLinks({
   hasKey,
+  connectedApps = [],
   children,
 }: {
   hasKey: boolean;
+  /** Apps this account has allowed; empty also when that isn't known. */
+  connectedApps?: ConnectedApp[];
   children?: ReactNode;
 }) {
   return (
@@ -1481,7 +1486,7 @@ function IndexLinks({
       <RouteLink href="/mcp" className="acct-index-row">
         <h2 className="acct-index-name">Connect your AI app</h2>
         <span className="acct-index-meta">
-          Claude and others
+          {connectedApps.length > 0 ? `${appNames(connectedApps)} connected` : "Claude and others"}
           <ArrowRight aria-hidden="true" />
         </span>
       </RouteLink>

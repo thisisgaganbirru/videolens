@@ -1,7 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type { AuthUser } from "@/domain/entities";
 import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
-import type { AuthRedirectBrowser, AuthRedirectResult, AuthSession, ConnectionRequest } from "@/domain/ports";
+import type { AllowedApp, AuthRedirectBrowser, AuthRedirectResult, AuthSession, ConnectionRequest } from "@/domain/ports";
 import { readReturn } from "./authBrowser";
 import { GOOGLE_PENDING_KEY, providerStorageKey } from "./authSessionStamp";
 
@@ -94,6 +94,10 @@ export class NullAuthSession implements AuthSession {
 
   async answerConnection(): Promise<string> {
     throw new AuthFlowError("unavailable", "sign-in is not configured");
+  }
+
+  async allowedApps(): Promise<AllowedApp[]> {
+    return [];
   }
 
   subscribe(): () => void {
@@ -582,6 +586,13 @@ export class SupabaseAuthSession implements AuthSession {
       allow ? oauth.approveAuthorization(id, stay) : oauth.denyAuthorization(id, stay)
     );
     return data.redirect_url;
+  }
+
+  async allowedApps(): Promise<AllowedApp[]> {
+    const { oauth } = (await this.ready()).auth;
+    const grants = await oauthAnswer(() => oauth.listGrants());
+    if (!Array.isArray(grants)) throw new AuthFlowError("unknown", "unexpected answer");
+    return grants.map((grant) => ({ name: grant.client?.name ?? "", allowedAt: grant.granted_at }));
   }
 
   subscribe(listener: () => void): () => void {
