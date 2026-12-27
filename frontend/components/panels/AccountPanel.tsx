@@ -1357,44 +1357,107 @@ function PlusOffer({
   );
 }
 
-/* Ends every session, this device's last. A single click, like Sign out: it
-   is undone by signing in again. The copy says what it cannot do: tokens are
-   checked by signature only, so another device stays in until its access
-   token expires, and API keys are a separate credential. */
+/* Ends every session, this device's last. Asks first, in the same card
+   Delete account opens (owner, 2026-12-27); nothing to type, since signing in
+   again undoes it, and no red for the same reason. The copy says what it
+   cannot do: tokens are checked by signature only, so another device stays in
+   until its access token expires, and API keys are a separate credential. */
 function SignOutEverywhere({ runInProgress }: { runInProgress: boolean }) {
-  const { phase, error, run } = useSignOutEverywhere();
+  const { phase, error, run, reset } = useSignOutEverywhere();
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
   const helpId = useId();
   const errorId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const closedByCancel = useRef(false);
   const working = phase === "working";
 
+  /* Focus lands on the question, not on the button that answers it, and the
+     whole card comes into view: it opens at the bottom of the page. */
+  useEffect(() => {
+    if (open) {
+      titleRef.current?.focus({ preventScroll: true });
+      cardRef.current?.scrollIntoView({ block: "nearest" });
+    } else if (closedByCancel.current) toggleRef.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  if (!open) {
+    return (
+      <div className="acct-end-item">
+        <button
+          ref={toggleRef}
+          type="button"
+          className="acct-link acct-end-control"
+          aria-expanded={false}
+          aria-describedby={helpId}
+          onClick={() => setOpen(true)}
+        >
+          Sign out everywhere
+        </button>
+        <p id={helpId} className="key-help acct-end-help">
+          Signs you out on every device. Others may stay signed in for up to an hour. API keys keep working
+          until you revoke them.
+        </p>
+      </div>
+    );
+  }
+
+  const cancel = () => {
+    if (working) return;
+    closedByCancel.current = true;
+    setOpen(false);
+    reset();
+  };
+
+  const confirm = () => {
+    if (working || runInProgress) return;
+    void run();
+  };
+
   return (
-    <div className="acct-end-item">
-      <button
-        type="button"
-        className="acct-link acct-end-control"
-        onClick={() => {
-          if (working || runInProgress) return;
-          void run();
-        }}
-        aria-disabled={working || runInProgress || undefined}
-        aria-describedby={error ? `${errorId} ${helpId}` : helpId}
-      >
-        {working ? "Signing out everywhere…" : "Sign out everywhere"}
-      </button>
-      <p id={helpId} className="key-help acct-end-help">
-        Signs you out on every device. Others may stay signed in for up to an hour. API keys keep working
-        until you revoke them.
+    <section ref={cardRef} className="key-card acct-delete" aria-labelledby={titleId}>
+      <h3 ref={titleRef} id={titleId} tabIndex={-1} className="acct-card-title acct-focus-title" aria-describedby={helpId}>
+        Sign out everywhere?
+      </h3>
+      <p id={helpId} className="key-help">
+        This signs you out here and on every other device, though the others can take up to an hour. API
+        keys keep working until you revoke them.
       </p>
-      {runInProgress && <p className="pending-note acct-guard">{RUN_GUARD}</p>}
       {error && (
-        <div id={errorId} role="alert" className="error-inline acct-gap-sm">
+        <div ref={errorRef} id={errorId} role="alert" tabIndex={-1} className="error-inline acct-gap-sm">
           <p>{error}</p>
         </div>
       )}
-      <p role="status" className="sr-only">
-        {working ? "Signing out on every device…" : ""}
-      </p>
-    </div>
+      {runInProgress && <p className="pending-note acct-guard">{RUN_GUARD}</p>}
+      <div className="key-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          onClick={confirm}
+          aria-disabled={working || runInProgress || undefined}
+          aria-describedby={error ? errorId : undefined}
+        >
+          {working ? "Signing out…" : "Sign out everywhere"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-pill key-remove"
+          onClick={cancel}
+          aria-disabled={working || undefined}
+        >
+          Cancel
+        </button>
+        <p role="status" className="key-status-slot">
+          {working && <span className="key-status">Signing out on every device…</span>}
+        </p>
+      </div>
+    </section>
   );
 }
 

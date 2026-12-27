@@ -409,7 +409,13 @@ export function useSignOutEverywhere() {
     }
   }, [phase]);
 
-  return { phase, error, run };
+  /* Cancelled after a failure: the next try starts without the old message. */
+  const reset = useCallback(() => {
+    setPhase("idle");
+    setError(null);
+  }, []);
+
+  return { phase, error, run, reset };
 }
 
 /**

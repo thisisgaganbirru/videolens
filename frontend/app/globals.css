@@ -3709,7 +3709,8 @@ h3 {
     background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
   }
 
-  /* Delete account (auth phase 3). Last on the page, collapsed behind a
+  /* Delete account (auth phase 3); the question before Sign out everywhere
+     borrows the card and its error focus ring. Last on the page, collapsed behind a
      secondary pill. Opened, two short lists split by a hairline (what goes,
      what stays), the typed email, then the one solid-danger control on the
      page: red is reserved for errors and for this, never for a primary. */
@@ -4257,6 +4258,8 @@ h3 {
   .acct-page .acct-end > .acct-delete {
     grid-column: 1 / -1;
     margin-top: 0;
+    /* scrolled into view, it stops short of the footer or the screen's edge */
+    scroll-margin-block: 1rem;
   }
 
   @media (min-width: 40rem) {

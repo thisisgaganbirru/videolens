@@ -549,6 +549,8 @@ holds unless this section says otherwise.
   (`/mcp`). Deleted, held and sign-in-unavailable show the two links alone.
 - **Sign out everywhere / Delete account:** plain underlined text, each with
   what it does. The delete form is unchanged and opens across the column.
+  Sign out everywhere asks first in the same kind of card (see "Sign out
+  everywhere" below).
 - **Gone from the page (owner):** History (it is in the menu) and the
   Information list: Privacy, Terms and Releases are in the footer and menu,
   and in the installed app's More sheet. The shared-computer advice that sat
@@ -624,7 +626,13 @@ device" and "Help & privacy" disclosures are gone.
   until it expires.
 - Failure: an inline `error-inline` alert, and the person stays signed in.
   Success: the session listeners fire and the panel shows the signed-out
-  view, as after Sign out. Single click, no confirm (signing in undoes it).
+  view, as after Sign out.
+- **It asks first** (owner, 2026-12-27; it used to act on one click). The
+  link opens a card in its place, like Delete account's: "Sign out
+  everywhere?", what it does, then Sign out everywhere and Cancel. Nothing to
+  type and no red, because signing in again undoes it. Focus goes to the
+  question and the card scrolls into view; Cancel puts focus back on the link
+  and clears any error. The run guard and errors show inside the card.
 - **Caveat in the copy:** the API verifies Supabase JWTs by JWKS only, so
   another device's current access token keeps working until it expires.
   The project docs record no custom JWT expiry, so the copy says "up to an
@@ -1116,3 +1124,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · Claude (project thread) · plan card on an own key: "Tokens" once above the counts, arrows with "in" and "out", more space between them (owner)
 - 2026-12-27 · Claude (project thread) · Account's title sits as far under the nav as History's (28 to 48px on desktop); the plan card and the page's end give up the 20px (owner)
 - 2026-12-27 · Claude (connected apps thread) · Account: the "Connect your AI app" row says "Claude connected" when the account has allowed an app
+- 2026-12-27 · Claude (project thread) · Account: "Sign out everywhere" asks first, in a card like Delete account's, with Cancel (owner)
