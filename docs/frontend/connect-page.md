@@ -11,7 +11,8 @@ page (2026-12-27); the look and words are ours.
 - `frontend/app/mcp/connect.css`: the page's own styles, on the shared tokens.
 - `frontend/components/ConnectSetup.tsx`: `ConnectProvider` (which app is chosen), `AppButtons` (pick a tab and jump to `#connect`), `ClientSetup` (the three steps and all snippets), `PillTabs`, `CodeBlock`.
 - `frontend/components/ConnectExamples.tsx`: `Chat` and the example tabs. Written for the page and labelled "Example"; only real tool names, no real accounts.
-- `frontend/components/ConnectHeroArt.tsx`: the two hero examples, drawn in SVG and CSS so no real person's video is used.
+- `frontend/components/ConnectHeroArt.tsx`: `Shot` (a photo with words on it) and the two hero examples. They fade in once on load; not with reduced motion.
+- `frontend/public/mcp/*.webp`: 480x640 crops of free stock photos from Pixabay (Pixabay Content License; no credit needed), self-hosted because the CSP allows only our own images. Photo ids: salmon-plate 518032, pasta 3547078, spaghetti 1932466, pizza 3007395, salmon-herbs 1238248, fruit 2367029, pancakes 2291908.
 - `frontend/components/ConnectIcons.tsx`: app marks from Simple Icons, one colour; Codex and Other use plain glyphs.
 
 **Reached from** the footer ("MCP") and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
@@ -34,3 +35,4 @@ page (2026-12-27); the look and words are ours.
 - 2026-12-27 · claude (project thread) · Claude Code step keeps keys off the command line
 - 2026-12-27 · claude (project thread) · rebuilt as a product page after owner feedback: hero, app buttons, example chats, abilities, questions
 - 2026-12-27 · claude (project thread) · hero laid out as in the screenshot the owner sent: centred headline, an example each side, app buttons with icons in one row
+- 2026-12-27 · claude (project thread) · photos in the examples, a picture on every ability card, steps and examples in two columns, centred sections

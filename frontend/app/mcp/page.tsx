@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/AppNav";
 import ConnectExamples from "@/components/ConnectExamples";
-import { HeroCarousel, HeroReel } from "@/components/ConnectHeroArt";
+import { HeroCarousel, HeroReel, Shot } from "@/components/ConnectHeroArt";
 import { AppButtons, ClientSetup, ConnectProvider } from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
@@ -27,26 +27,77 @@ export const metadata: Metadata = {
   alternates: { canonical: "/mcp" },
 };
 
-const ABILITIES: { title: string; text: string; ask: string }[] = [
+const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode }[] = [
   {
     title: "Read a video",
     text: "What is said, the text on screen, a summary and notes, from a link or a file on your computer.",
     ask: "Summarize this in five lines.",
+    picture: (
+      <dl className="mini-lines">
+        <div>
+          <dt>0:03</dt>
+          <dd>Most people start with a hot pan.</dd>
+        </div>
+        <div>
+          <dt>0:07</dt>
+          <dd>Start cold, and leave it alone.</dd>
+        </div>
+        <div data-screen>
+          <dt>On screen</dt>
+          <dd>SKIN SIDE DOWN · 6 MIN</dd>
+        </div>
+      </dl>
+    ),
   },
   {
     title: "See the pictures",
     text: "Up to six frames of a video, or every slide of a carousel, so your AI can judge the design too.",
     ask: "Which slide is hardest to read?",
+    picture: (
+      <div className="mini-frames">
+        <Shot photo="salmon-herbs" corner="0:02" />
+        <Shot photo="salmon-plate" corner="0:19" />
+        <Shot photo="fruit" corner="0:34" />
+      </div>
+    ),
   },
   {
     title: "List an account’s reels",
     text: "Recent reels of a public Instagram business or creator account, with captions, views, likes and comments.",
     ask: "Which of their last reels did best?",
+    picture: (
+      <ul className="mini-list">
+        <li>
+          <Shot photo="pizza" />
+          <span>One dough, five pizzas</span>
+          <b>412K views</b>
+        </li>
+        <li>
+          <Shot photo="pancakes" />
+          <span>Why yours turn out flat</span>
+          <b>96K views</b>
+        </li>
+      </ul>
+    ),
   },
   {
     title: "Look back",
     text: "A list of what you analyzed in the last hour, newest first.",
     ask: "What did we look at earlier?",
+    picture: (
+      <ul className="mini-list">
+        <li>
+          <Shot photo="pasta" />
+          <span>Seven pasta mistakes</span>
+          <b>Done</b>
+        </li>
+        <li>
+          <Shot photo="salmon-plate" />
+          <span>Salmon from a cold pan</span>
+          <b>Done</b>
+        </li>
+      </ul>
+    ),
   },
 ];
 
@@ -166,6 +217,9 @@ export default function ConnectPage() {
               <ul className="connect-cards">
                 {ABILITIES.map((ability) => (
                   <li key={ability.title} className="connect-card">
+                    <div className="connect-card__picture" aria-hidden="true">
+                      {ability.picture}
+                    </div>
                     <h3 className="connect-card__title">{ability.title}</h3>
                     <p className="connect-card__text">{ability.text}</p>
                     <p className="connect-card__ask">“{ability.ask}”</p>

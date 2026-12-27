@@ -325,23 +325,29 @@ export function ClientSetup({ apiBaseUrl }: { apiBaseUrl: string }) {
         <ol className="connect-steps">
           <li className="connect-step">
             <h3 className="connect-step__title">Install it</h3>
-            <p className="connect-text">Run these in a terminal, one line at a time.</p>
-            <CodeBlock label="Terminal" code={INSTALL} />
-            <p className="connect-text">The last line prints a path in quotes. Copy it, quotes included.</p>
+            <div className="connect-step__body">
+              <p className="connect-text">Run these in a terminal, one line at a time.</p>
+              <CodeBlock label="Terminal" code={INSTALL} />
+              <p className="connect-text">The last line prints a path in quotes. Copy it, quotes included.</p>
+            </div>
           </li>
           <li className="connect-step">
             <h3 className="connect-step__title">
               {client === "other" ? "Add it to your app" : `Add it to ${CLIENTS.find((c) => c.id === client)?.label}`}
             </h3>
-            {addStep(client, { withKey, apiBaseUrl })}
-            <label className="connect-option">
-              <input type="checkbox" checked={withKey} onChange={(event) => setWithKey(event.target.checked)} />
-              <span>Add a VideoLens API key, to list an Instagram account&apos;s reels</span>
-            </label>
+            <div className="connect-step__body">
+              {addStep(client, { withKey, apiBaseUrl })}
+              <label className="connect-option">
+                <input type="checkbox" checked={withKey} onChange={(event) => setWithKey(event.target.checked)} />
+                <span>Add a VideoLens API key, to list an Instagram account&apos;s reels</span>
+              </label>
+            </div>
           </li>
           <li className="connect-step">
             <h3 className="connect-step__title">Ask away</h3>
-            <p className="connect-text">{startStep(client)}</p>
+            <div className="connect-step__body">
+              <p className="connect-text">{startStep(client)}</p>
+            </div>
           </li>
         </ol>
       )}
