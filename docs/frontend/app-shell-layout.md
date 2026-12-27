@@ -19,7 +19,7 @@ shells").
 - `frontend/app/layout.tsx` — `<html>`/`<body>`, the pre-paint theme script, and the `.viewport` flex column the shell sits in.
 - `frontend/app/tokens.css` — palette, type, space, shape, motion tokens.
 - `frontend/app/globals.css` — the shared class vocabulary (`.shell`, `.nav`, `.nav-tab`, `.view-scroll`, `.view-head`/`.view-title`, …).
-- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the installed app's "‹ Back" link above the title of API key, Releases, Privacy and Terms, and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
+- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the "‹ Back" link above the title of Account, Gemini key, Releases (installed app) and Privacy, Terms, Contact (every shell), and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
 
 ## Structure
 
@@ -135,7 +135,7 @@ Releases, Privacy and Terms carry a small `‹ Back` link (`.app-back`,
 and iOS standalone has no back button.
 
 - **Visibility is CSS.** `.app-back` is `display: none`; `:root[data-shell="app"] .app-back` is `inline-flex`. Same layer (`components`), no media query, so it shows at every app width (an iPad in standalone has no back button either). `data-shell` is stamped pre-paint, so no flash; `display: none` keeps it out of the tab order and the accessibility tree in the web shell (measured: 0 `link "Back"` in phone web and 1366, 1 in app).
-- **Look.** Lucide `ChevronLeft` + "Back", Hanken 15px/500, `--color-muted`, ink on hover/active/focus, 2px `--color-focus` ring (`outline-offset: 0`, `--radius-control`). The 44px target is padding pulled out with negative margins (12px up into the column's top padding, 6px left so the chevron sits on the title's edge), so the title moves down only ~32px: measured at 390×844 app, title top 132 vs 100 in the web shell; link box 69×44.
+- **Look (2026-12-27, owner: "squeezed", floating under the nav, then "stuck to the title").** Lucide `ChevronLeft` at 20px + "Back", Hanken 16px/500, `--color-ink-2`; 8px between the chevron's stroke and the word; the chevron's visible stroke (8 of its 24 units in) on the logo's and title's left edge, not its box. Privacy, Terms and Contact, and Gemini key and Releases in the installed app, start 1.25rem under the nav, so the word is 24px below the nav's line; below the link a positive margin (`--app-back-after`, 0.5rem; 0.125rem under 48rem, where the title is smaller) puts the word 27-28px above the title's capitals on desktop and 20-21px on phones, measured from screenshot pixels at 1440, 1024, 768 and 390, light and dark, web and installed shell (Account, Gemini key, Releases, Privacy). Target 73x44, no overflow. Earlier look, superseded: Lucide `ChevronLeft` + "Back", Hanken 15px/500, `--color-muted`, ink on hover/active/focus, 2px `--color-focus` ring (`outline-offset: 0`, `--radius-control`). The 44px target is padding pulled out with negative margins (12px up into the column's top padding, 6px left so the chevron sits on the title's edge), so the title moves down only ~32px: measured at 390×844 app, title top 132 vs 100 in the web shell; link box 69×44.
 - **Behaviour** (`application/backNavigation.ts` → `hasInAppPrevious()`). A real `<Link href="/">` (middle-click / copy link = Analyze). Plain left-click: if the previous history entry is in-app → `history.back()` (returns to the view the user came from: a tab on `/` or a legal route); else on `/` → `goToMainTab("analyze")` (push, like any tab switch); else (legal route opened cold) the link navigates to `/`. "In-app previous" is, in order: Navigation API `navigation.currentEntry.index > 0` (same-origin entries only); else the `videolensInApp` marker `goToMainTab` now writes into every entry it pushes (Next's patched `pushState` keeps its own `__NA`/tree keys beside it — measured); else a same-origin `document.referrer` (Privacy/Terms are document navigations from the More sheet's plain `<a>`).
 - **Measured** (Playwright, mocked `/api`, app shell 390×844), with and without the Navigation API (`window.navigation` shadowed to `undefined`): Analyze → More → API key → Back = `/` Analyze; History → More → Releases → Back = `/?view=history`; History → More → Privacy → Back = `/?view=history`; Analyze → More → Terms → Back = `/`; cold `/?view=api-key`, `/?view=releases`, `/privacy`, `/terms` → Back = `/` Analyze. 16/16 pass.
 - **Not covered:** a tab view reached by a *Next router* navigation (e.g. the More sheet's API key row tapped on `/privacy`) on a browser **without** the Navigation API has no marker and no useful referrer, so Back goes to Analyze instead of the legal page. Chromium and Safari 26+ take the Navigation API path and are unaffected.
@@ -1039,13 +1039,14 @@ those two set `--frame-measure: 43.5rem`, so they keep their own width but are
 centred on the nav like Analyze. At 1440: Analyze 352 to 1088, Gemini key and
 Releases 372 to 1068. At 320 they span 16 to 304 with no sideways scroll.
 
-### Privacy, Terms and Contact on the left (2026-12-27)
+### Privacy, Terms and Contact at full width (2026-12-27)
 
-`.legal-page` left that rule (owner: not in the centre). It starts on the
-nav's left content edge, in line with the logo, like the landing, at
-`--measure-legal` (34rem, about 70 characters a line): 128 to 672 at 1440,
-41 at 1024, 31 at 768, 16 on phones (unchanged there). Same end-margin
-arithmetic, so no sideways scroll. Details in `legal-offline-routes.md`.
+`.legal-page` left that rule (owner: not in the centre; then, rejecting a
+34rem left column the same day, "full width, not a narrow column"). It is
+`--frame-content` wide like the landing: 128 to 1312 at 1440, 368 to 1552 at
+1920, the logo's edge to the nav's right edge. Same end-margin arithmetic,
+so no sideways scroll. From 60rem the sections are two columns between
+hairlines. Details in `legal-offline-routes.md`.
 
 ### One FAQ list (2026-12-27)
 
@@ -1103,3 +1104,5 @@ at 390, the same on both pages). The list's rules are one shared
 - 2026-12-27 · claude (project thread) · Contact added to the footer and the More sheet; one row at 390px, and at 320px the links sit on a second row (footer 65px, no overflow)
 - 2026-12-27 · frontend agent · Gemini key and Releases centred on the same frame line as Analyze via `--frame-measure`, keeping their 43.5rem width
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact moved to the nav's left edge at `--measure-legal`; the two FAQ lists share `.faq-list` in globals.css, centred like `/mcp`
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact now run `--frame-content` (owner: "full width, not a narrow column"); `--measure-legal` deleted
+- 2026-12-27 · frontend agent · Back link: 16px ink-2 text, 20px chevron with its stroke on the title edge, 8px to the word, 24px under the nav and 27-28px (desktop) / 20-21px (phone) above the title, measured from pixels; Gemini key and Releases in the installed app get the legal pages' 1.25rem top padding

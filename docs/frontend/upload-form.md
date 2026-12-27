@@ -451,7 +451,7 @@ already records acceptance. `.link-row` is back to three grid areas.
 This supersedes the earlier two-column board layout. Idle Analyze now has
 one "New analysis" h1 at every width, with no eyebrow, marketing headline,
 introduction or "What you get" panel. The intake is centred with a maximum
-width of 46rem (736px; was 38.75rem in Codex's first pass, see below). The existing free-runs strip stays above the title
+width of 46rem (736px; was 38.75rem in Codex's first pass, see below). (Since 2026-12-27 the allowance is no longer above the title; see "Analyze head" below.) The existing free-runs strip stays above the title
 with its live region, pending stand-in, wording and pre-paint saved-key gate.
 The exact former panel retention sentence appears directly below the intake
 card as 14px muted text at every width. UploadForm controls, consent wording
@@ -490,6 +490,20 @@ everywhere except the known out-of-runs in-card shift (0.017 at 1440, 0.024
 at 1280, 0.039 at 1024, 0.083-0.112 at 412/320) and signed in at 412 (0.016-
 0.018: the strip's stand-in is the two-line anonymous sentence, the signed-in
 one is one line).
+
+## Analyze head (2026-12-27, owner)
+
+"New analysis" stays on the left. On the right, level with it, two
+right-aligned lines end on the card's right edge: the allowance sentence
+("3 of 3 runs left today. Resets at 7:00 PM."), then "Sign in for 10 a day"
+· "See a sample result". The sample link no longer has a line of its own
+under the title, so the card sits right under the head: card top 353 at
+1440x900 (was 409). Phones and narrow windows stack the two lines under the
+title (head 110px at 390-320, was 138-189px). The Terms box stays at the
+bottom of the card; card contents are unchanged. The centring anchor stays
+27rem: the intake is now 417px (1280x800) to 473px (900 tall), which
+brackets 432px. Markup, states and measurements: `free-runs.md`, "Analyze
+head".
 
 ## Review fixes (2026-11-20)
 
@@ -582,3 +596,4 @@ day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
 - 2026-12-27 · claude (project thread) · intake title row: "See a sample result" ends on the card's right edge when no free-runs strip shows (the 24px gap moved from the grid to the strip); its focus outline has real corners (`--radius-xs` did not exist)
 - 2026-12-27 · frontend agent · link field accepts a link without https:// and picks the link out of pasted text (`domain/mediaLink.ts`, `parseMediaLink`); only http/https; new link messages; field shows the cleaned link on submit
 - 2026-12-27 · frontend agent · owner decision: the Terms box stays at the bottom of the card (a move to the top was tried and reverted the same day)
+- 2026-12-27 · frontend agent · Analyze head (owner): allowance and links as two right-aligned lines beside "New analysis", sample link off its own row (card up 56px at 1440x900); phones stack them under the title; see free-runs.md "Analyze head"

@@ -7,7 +7,8 @@ import { accountEntryFrom } from "@/application/useAccountEntry";
 import BottomTabBar from "@/components/BottomTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import CapabilityNotice from "@/components/CapabilityNotice";
-import FreeRunsBanner from "@/components/FreeRunsBanner";
+import FreeRunsBanner, { FreeRunsSignInLink } from "@/components/FreeRunsBanner";
+import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 import type { FreeRunsBanner as FreeRunsBannerState } from "@/application/useFreeRuns";
 import ReachabilityNotice from "@/components/ReachabilityNotice";
 import { useServerReachability } from "@/application/serverReachability";
@@ -46,10 +47,11 @@ import { useRememberPlan, useRememberRunsSpent } from "@/application/useLayoutHi
  * has to be a real Analyze view, not a placeholder.
  */
 /* The stand-in the free-runs slot sizes itself with before the first read
-   (2026-11-14, Android QA run 22): a signed-out device with runs left and
-   sign-in offered, the first-visit case and the longest "runs left" line, so
-   the real strip is the same height or a line shorter, never taller. Never
-   seen: the slot hides it and it is inert. */
+   (2026-11-14, Android QA run 22): a signed-out device with runs left, the
+   first-visit case and the longest "runs left" sentence, so the real one is
+   the same height or shorter, never taller. Its "Sign in for 10 a day" is a
+   separate stand-in on the links line since 2026-12-27 (HomeScreen head).
+   Never seen: the slot hides it and it is inert. */
 const FREE_RUNS_GHOST: FreeRunsBannerState = {
   scope: "device",
   period: "day",
@@ -233,6 +235,20 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      never lands short and then grows a "Sign in" sentence (a measured 0.037
      layout shift at 412 px, UX fix spec 3.6). */
   const stripKnown = capabilitiesSettled && authUser.ready;
+  /* The head's stand-ins are up (the slot's sentence and the sign-in link). */
+  const stripPending = !(freeRuns.banner && stripKnown) && (freeRuns.pending || freeRuns.banner !== null);
+  /* "Sign in for 10 a day", next to the sample link (owner, 2026-12-27; it
+     used to end the allowance sentence): a signed-out device with runs left,
+     where sign-in works. Spent, the way out is in the card instead. */
+  const offerSignIn =
+    stripKnown &&
+    freeRuns.banner !== null &&
+    freeRuns.banner.scope === "device" &&
+    freeRuns.banner.plan === "free" &&
+    !freeRuns.banner.exhausted &&
+    showAccount &&
+    authUser.ready &&
+    !authUser.user;
   /* The out-of-runs offer, in order: sign in, upgrade, key. */
   const blockedOffer =
     showAccount && authUser.ready && !authUser.user
@@ -507,56 +523,69 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                 )}
               </div>
               <div className="intake">
-                {/* Free runs (Phase 5b, IntakeFreeApp / IntakeLimitApp), above
-                    the title on every shell. The wrapper is always in the DOM
-                    so the polite status region exists before the count lands
-                    and can announce it (and the switch to "used"); empty and
-                    zero-height when a key is saved, the deployment has no
-                    limit, or the allowance could not be read.
+                {/* The head (owner, 2026-12-27): "New analysis" on the left;
+                    on the right, level with it, two right-aligned lines: the
+                    allowance sentence, then "Sign in for 10 a day" and "See a
+                    sample result". Nothing has a line of its own under the
+                    title, so the card sits right under it. Phones and narrow
+                    windows stack the two lines under the title.
+                    Line 1 is the polite status region (Phase 5b). It is
+                    always in the DOM so it exists before the count lands and
+                    can announce it (and the switch to "used"); it holds the
+                    sentence only, so the links are never announced. Empty
+                    when a key is saved, the deployment has no limit, or the
+                    allowance could not be read; the sample link stays.
                     Until the first read answers (2026-11-14, Android QA run
-                    22) it holds an invisible, inert stand-in strip with the
-                    commonest sentence, so the real one lands in space already
-                    taken at every width instead of pushing the page down. */}
-                {/* Desktop (60rem up, 2026-11-14 owner): the allowance sits at
-                    the right end of the title's row, sized to its words; the
-                    title row's height is the title's, so the card does not
-                    move when the count lands. Phones keep the strip stacked
-                    above the title (DOM order: status first). */}
+                    22) it holds an invisible, inert stand-in sentence, and
+                    line 2 an invisible sign-in link, picked by the pre-paint
+                    stamps, so the real ones land in space already taken.
+                    The sample link is last, so it never moves when the
+                    sign-in link arrives or goes. */}
                 <div className="intake-head">
-                  <div className="free-runs-slot" role="status" data-pending={freeRuns.pending || undefined}>
-                    {freeRuns.banner && stripKnown ? (
-                      <FreeRunsBanner
-                        banner={freeRuns.banner}
-                        offerSignIn={showAccount && authUser.ready && !authUser.user}
-                        offerUpgrade={billing !== null && billing.plan === "free"}
-                        extraRunPrice={extraRunPrice}
-                      />
-                    ) : freeRuns.pending || freeRuns.banner ? (
-                      <>
-                        <div className="free-runs-ghost" data-variant="signed-out" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST} offerSignIn />
-                        </div>
-                        <div className="free-runs-ghost" data-variant="signed-in" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST_SIGNED_IN} />
-                        </div>
-                        <div className="free-runs-ghost" data-variant="spent" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST_SPENT} />
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
-                  <div className="intake-head-row">
-                    <h1 className="intake-title">New analysis</h1>
-                    <button
-                      type="button"
-                      className="text-link intake-sample-link"
-                      onClick={() => {
-                        setSourceOpen(false);
-                        setSample({ openedWith: sharedUrl });
-                      }}
-                    >
-                      See a sample result
-                    </button>
+                  <h1 className="intake-title">New analysis</h1>
+                  <div className="intake-head-aside">
+                    <div className="free-runs-slot" role="status" data-pending={freeRuns.pending || undefined}>
+                      {freeRuns.banner && stripKnown ? (
+                        <FreeRunsBanner banner={freeRuns.banner} extraRunPrice={extraRunPrice} />
+                      ) : stripPending ? (
+                        <>
+                          <div className="free-runs-ghost" data-variant="signed-out" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST} />
+                          </div>
+                          <div className="free-runs-ghost" data-variant="signed-in" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST_SIGNED_IN} />
+                          </div>
+                          <div className="free-runs-ghost" data-variant="spent" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST_SPENT} />
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                    <div className="intake-head-links">
+                      {offerSignIn ? (
+                        <>
+                          <FreeRunsSignInLink />
+                          <span className="intake-head-sep" aria-hidden="true">
+                            ·
+                          </span>
+                        </>
+                      ) : stripPending ? (
+                        <span className="intake-signin-ghost" aria-hidden="true" inert>
+                          <span className="intake-head-link">Sign in for {ACCOUNT_FREE_RUNS_PER_DAY} a day</span>
+                          <span className="intake-head-sep">·</span>
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="intake-head-link intake-sample-link"
+                        onClick={() => {
+                          setSourceOpen(false);
+                          setSample({ openedWith: sharedUrl });
+                        }}
+                      >
+                        See a sample result
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <UploadForm

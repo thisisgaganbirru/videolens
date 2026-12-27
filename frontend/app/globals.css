@@ -196,18 +196,16 @@ h3 {
     max-width: none;
     margin-inline: var(--frame-start) calc(100% - var(--frame-start) - var(--frame-column));
   }
-  /* Privacy, Terms and Contact are not centred (owner, 2026-12-27): the
-     back link, title, subtitle and text start on the nav's left content
-     edge, in line with the logo, as the landing does, and the column is the
-     legal reading measure (--measure-legal), not stretched across the page.
-     Same end-margin arithmetic as above, with no start offset. On a phone
-     the column is the full content width either way, so phones are
-     unchanged. */
+  /* Privacy, Terms and Contact (owner, 2026-12-27): "full width, not a
+     narrow column". The page runs the nav's whole content width, logo edge
+     to the nav's right edge, like the landing (128 to 1312 at 1440). The
+     end margin is written out so the scroller's scrollbar is never counted
+     as sideways overflow. The two-column sections are under "Privacy,
+     Terms" further down. */
   .legal-page {
-    --frame-column: min(var(--measure-legal), var(--frame-content));
-    width: var(--frame-column);
+    width: var(--frame-content);
     max-width: none;
-    margin-inline: 0 calc(100% - var(--frame-column));
+    margin-inline: 0 calc(100% - var(--frame-content));
   }
 
   /* Analyze is the exception on mobile: the results pane bounds itself and
@@ -2524,15 +2522,24 @@ h3 {
        1440, centred in the scroller's box, which the scrollbar narrows. */
     --frame-measure: 43.5rem;
   }
-  /* Privacy, Terms and Contact sit on the nav's left edge at the legal
-     reading measure (2026-12-27; width and position are set in the SHELL
-     block, next to the intake's). */
+  /* Privacy, Terms and Contact run the nav's full content width
+     (2026-12-27; width and position are set in the SHELL block). */
   .key-page,
   .releases,
   .legal-page {
     padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
     padding-bottom: var(--space-xl);
     min-width: 0;
+  }
+  /* Privacy, Terms and Contact open with the Back link, so their top
+     padding is small (owner, 2026-12-27: the link floated in empty space
+     under the nav): 24px from the nav's line to the word at every width,
+     then the title. Gemini key and Releases open with it in the installed
+     app only, and get the same there. */
+  .legal-page,
+  :root[data-shell="app"] .key-page,
+  :root[data-shell="app"] .releases {
+    padding-top: 1.25rem;
   }
 
   /* ---- API key ---- */
@@ -3771,9 +3778,13 @@ h3 {
     border-radius: 4px;
   }
 
-  /* ---- Privacy, Terms (Privacy*.png, Terms*.png) ----
-     Date line right under the title, then sections with no rules between
-     them: a serif head, Hanken body at the reading measure. */
+  /* ---- Privacy, Terms, Contact (Privacy*.png, Terms*.png) ----
+     Date line right under the title, then the sections. Phones and narrow
+     windows: one column, heading above text, no rules (as the boards draw
+     it). From 60rem (owner, 2026-12-27, "full width, not a narrow column"):
+     each section is a row between full-width hairlines, the serif heading
+     in a left column of 20 to 24rem and the text filling the rest to the
+     nav's right edge, with no max-width. */
   .legal-meta {
     margin: 0;
     font-size: 0.875rem;
@@ -3804,6 +3815,34 @@ h3 {
      they still read as one clause. */
   .legal-text + .legal-text {
     margin-top: 0.75rem;
+  }
+  @media (min-width: 60rem) {
+    .legal-copy {
+      gap: 0;
+      border-bottom: var(--rule-w) solid var(--color-rule);
+    }
+    .legal-section {
+      display: grid;
+      grid-template-columns: clamp(20rem, 30%, 24rem) minmax(0, 1fr);
+      column-gap: var(--space-xl);
+      /* The heading's first line sits on the text's first baseline. */
+      align-items: first baseline;
+      padding-block: var(--space-lg);
+      border-top: var(--rule-w) solid var(--color-rule);
+    }
+    .legal-heading {
+      text-wrap: balance;
+    }
+    .legal-body {
+      min-width: 0;
+    }
+    .legal-body > .legal-text {
+      /* Longer lines at this width, so a step up from 17px. */
+      font-size: 1.125rem;
+    }
+    .legal-body > .legal-text:first-child {
+      margin-top: 0;
+    }
   }
   /* A long address must wrap on a narrow phone rather than widen the page. */
   .contact-address {
@@ -4427,38 +4466,49 @@ h3 {
     }
   }
 
-  /* The installed app's Back link (components/AppBackLink.tsx) above the
-     title of API key, Releases, Privacy and Terms. Hidden in the web shell —
-     display:none, so it is out of the tab order and the accessibility tree,
-     and since data-shell is stamped pre-paint it never flashes. Shown in the
-     app shell at every width: iOS standalone has no back button on an iPad
-     either.
+  /* The Back link (components/AppBackLink.tsx) above the title of Account,
+     Gemini key, Releases, Privacy, Terms and Contact. Hidden in the web
+     shell except on Privacy, Terms and Contact (`--everywhere`); display:none,
+     so it is out of the tab order and the accessibility tree, and since
+     data-shell is stamped pre-paint it never flashes. Shown in the app shell
+     at every width: iOS standalone has no back button on an iPad either.
 
-     Quiet by design: Hanken 15px in muted ink, no box. The 44px target is
-     padding, pulled back out with negative margins — 12px into the column's
-     top padding, 6px to the left so the chevron lines up with the title — so
-     the title moves down by only the link's visible line plus its gap
-     (~32px), not by the whole target. */
+     A quiet control, no box (owner, 2026-12-27: it looked squeezed and
+     stuck to the title): Hanken 16px in ink-2 (muted read faint), a 20px
+     chevron, 8px between the chevron's stroke and the word. The 44px target
+     is padding, pulled back out with negative margins: 12px into the
+     column's top padding, and to the left by the padding plus the chevron's
+     own inset in its 24-unit box (8 of 24 at 20px, 6.7px), so the visible
+     stroke, not the box, sits on the logo's and title's left edge. Below it
+     a gap sized so the word's baseline is as far from the title's capitals
+     as the nav line is from the word (measured from the glyphs, not the
+     boxes): ~27px on desktop, ~21px on phones. */
   .app-back {
     display: none;
     align-items: center;
-    gap: 0.125rem;
+    gap: 0.0833rem;
     min-height: 2.75rem;
-    margin: calc(-1 * var(--space-xs)) 0 0 -0.375rem;
+    margin: calc(-1 * var(--space-xs)) 0 var(--app-back-after, 0.5rem) calc(-0.375rem - 0.4167rem);
     padding: 0 0.625rem 0 0.375rem;
     font-family: var(--font-ui);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 500;
     line-height: 1;
-    color: var(--color-muted);
+    color: var(--color-ink-2);
     text-decoration: none;
     border-radius: var(--radius-control);
     -webkit-tap-highlight-color: transparent;
     transition: color var(--dur-instant) var(--ease-out);
   }
+  @media (width < 48rem) {
+    .app-back {
+      /* The phone title is smaller, so its capitals sit closer to its box. */
+      --app-back-after: 0.125rem;
+    }
+  }
   .app-back svg {
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1.25rem;
+    height: 1.25rem;
     flex: none;
   }
   :root[data-shell="app"] .app-back,
@@ -4558,33 +4608,77 @@ h3 {
     flex-direction: column;
     min-width: 0;
   }
-  .intake-head-row {
-    width: 100%;
+  /* The head (owner, 2026-12-27). Narrow: "New analysis", then the
+     allowance sentence and the links line stacked under it, left-aligned.
+     From 60rem the two lines sit at the title's right (below). */
+  .intake-head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-xs) var(--space-md);
+    flex-direction: column;
+  }
+  .intake-head-aside {
+    min-width: 0;
+    margin-top: var(--space-2xs);
+  }
+  /* Line 2: "Sign in for 10 a day" · "See a sample result". Each link is
+     one unbroken phrase with a 44px target (24px from 60rem with a mouse,
+     below); a middle dot between them. The sample link is last, so it
+     stays put when the sign-in link comes or goes. */
+  .intake-head-links {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-2xs);
   }
   .intake-sample-link {
     all: unset;
-    cursor: pointer;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    color: var(--color-accent-strong);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    min-height: 2.75rem;
+  }
+  .intake-head-link {
     display: inline-flex;
     align-items: center;
+    min-height: 2.75rem;
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: nowrap;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .intake-sample-link:hover {
+  .intake-head-link.intake-sample-link {
+    color: var(--color-accent-strong);
+  }
+  .intake-head-link.intake-sample-link:hover {
     color: var(--color-accent);
   }
-  .intake-sample-link:focus-visible {
-    outline: 2px solid var(--color-accent);
+  .intake-head-link.intake-signin:hover {
+    color: var(--color-ink-2);
+  }
+  .intake-head-link:focus-visible {
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+  .intake-head-sep {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  /* The sign-in link's stand-in while the count is pending (HomeScreen):
+     unseen, and dropped by the same pre-paint stamps as the sentence's
+     stand-ins when the link will not come (signed in, a saved key, spent
+     last time). */
+  .intake-signin-ghost {
+    display: inline-flex;
+    align-items: center;
+    column-gap: var(--space-2xs);
+    visibility: hidden;
+  }
+  :root[data-session] .intake-signin-ghost,
+  :root[data-byok] .intake-signin-ghost,
+  :root[data-runs-spent] .intake-signin-ghost {
+    display: none;
   }
   .intake-title {
     margin: 0;
@@ -4637,34 +4731,30 @@ h3 {
     .intake-layout .divider {
       margin: var(--space-xs) 0;
     }
-    .intake-layout .free-runs-slot {
-      margin-bottom: var(--space-sm);
-    }
-    .intake-layout .free-runs {
-      padding-block: var(--space-2xs);
-    }
-    .intake-layout .free-runs__text {
-      line-height: 1.35;
-    }
   }
   /* Desktop intake (owner, 2026-11-14, viewed at ~1900px).
      1. Centred in the content band. While the scroller holds the intake it
         is a size container, and the layout's top margin is half of what the
         band has left over a fixed 27rem (the runs-left intake's height,
-        417-450px measured at 1280x800 and 1920x900), never below 0. Fixed,
+        417px at 1280x800 and 473px at 900 tall since the 2026-12-27 head),
+        never below 0. Fixed,
         not measured (auto margins in a flex column were tried first): the
         out-of-runs card grows after the count lands, and true centring
         moved the whole block up 57px (CLS 0.022); this way the block only
         grows downward. A taller block than the band starts at the top and
         scrolls; nothing is clipped (no align-items:center). The run, result
         and failed views are other children and are untouched.
-     2. The allowance on the title's row, at its right end, sized to its
-        words (max two lines, then it wraps inside its own box; the title is
-        never pushed). The box is kept shorter than the title (0.875rem at
-        1.35, 4px padding: two lines are ~47px, the title 49-53px), so the
-        row is always the title's height: the card's top edge is the same
-        with the strip, with the stand-in, and with no strip at all (BYOK).
-     Below 60rem the strip stays stacked above the title, as before. */
+     2. The head is one row (owner, 2026-12-27): the title left, and at its
+        right two right-aligned lines, the allowance sentence and then the
+        links, ending on the card's right edge. The block shares the title's
+        last baseline (the links line sits on it), and with a mouse it is
+        ~43px against the title's 49-53px, so the row is the title's height
+        and the card's top edge is the same with the sentence, its stand-in,
+        or none (a saved key, no answer). A touch screen keeps 44px targets,
+        so there the row is 13px taller (measured at 1024), always. The title is never pushed
+        (max-content); a sentence too long for one line wraps inside the
+        block's 28rem.
+     Below 60rem the two lines stack under the title. */
   @media (min-width: 60rem) {
     .shell > main.view-scroll:has(> .intake-layout) {
       container-type: size;
@@ -4674,31 +4764,28 @@ h3 {
     }
     .intake-head {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "title runs";
-      align-items: center;
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--space-md);
+      align-items: last baseline;
     }
-    .intake-head > .intake-head-row {
-      grid-area: title;
-    }
-    .intake-layout .intake-head > .free-runs-slot {
-      grid-area: runs;
+    .intake-head-aside {
       justify-self: end;
-      min-width: 0;
-      max-width: 26rem;
-      margin-bottom: 0;
+      max-width: 28rem;
+      margin-top: 0;
+      text-align: right;
     }
-    /* The gap belongs to the strip, not the grid: with no strip the sample
-       link ends on the card's right edge. */
-    .intake-layout .intake-head > .free-runs-slot:not(:empty) {
-      margin-left: var(--space-md);
+    .intake-head-links {
+      justify-content: flex-end;
     }
-    .intake-layout .intake-head .free-runs {
-      padding: var(--space-2xs) var(--space-sm);
+    /* The one sentence long enough to wrap here (Plus past its allowance)
+       splits into two even lines, not a line and a stray "a month." */
+    .intake-head-aside .free-runs__text {
+      text-wrap: balance;
     }
-    .intake-layout .intake-head .free-runs__text {
-      font-size: 0.875rem;
-      line-height: 1.35;
+  }
+  @media (min-width: 60rem) and (pointer: fine) {
+    :root:not([data-shell="app"]) .intake-head-link {
+      min-height: 1.5rem;
     }
   }
   /* Form-level submit error, first thing inside the intake card (owner fix
@@ -4763,12 +4850,14 @@ h3 {
     }
   }
 
-  /* ---- free runs (Phase 5b · IntakeFreeApp.png, IntakeLimitApp.png) ----
-     A white strip of text above the title (the "Add key" pill was removed
-     2026-11-14, UX fix spec; the way out is in the intake card). The spent state only swaps the sentence and draws the strip's
-     hairline in --color-danger-border — a decorative edge, so its contrast is
-     not load-bearing; the words say the state. The slot is the live region
-     and is always rendered, empty (zero-height, no margin) when quiet. */
+  /* ---- free runs (Phase 5b; plain text since 2026-12-27) ----
+     One sentence, the head's first line (owner, 2026-12-27: it was a white
+     strip above the title, then a pill at the title's right). The "Add key"
+     pill went 2026-11-14 (UX fix spec; the way out is in the intake card).
+     The spent state swaps the sentence and sets it in --color-danger, AA on
+     paper (6.0:1 light, 6.9:1 dark); the words say the state too. The slot
+     is the live region and is always rendered, empty (zero-height) when
+     quiet. */
   .free-runs-slot:empty {
     display: none;
   }
@@ -4821,53 +4910,21 @@ h3 {
     display: block;
   }
   .free-runs-slot {
-    margin-bottom: var(--space-md);
-    /* Font-size pinned to the root; everything inside is rem. (The
-       container query that stacked the "Add key" pill went with the pill,
-       2026-11-14.) */
+    /* Font-size pinned to the root; everything inside is rem. */
     font-size: 1rem;
   }
-  .free-runs {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm);
-    background: var(--color-surface);
-    border: var(--rule-w) solid var(--color-rule);
-    border-radius: var(--radius-poster);
-  }
-  .free-runs[data-state="spent"] {
-    border-color: var(--color-danger-border);
-  }
   .free-runs__text {
-    flex: 1 1 auto;
-    min-width: 0;
     margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.45;
+    font-size: 0.875rem;
+    line-height: 1.35;
     color: var(--color-ink-2);
   }
   .free-runs__text strong {
     font-weight: 600;
     color: var(--color-ink);
   }
-  /* The spent line's "sign in" link (signed out, sign-in offered;
-     2026-11-13). Ink like the blocked note's link: the underline and weight
-     mark it, and the strip's text stays one colour. */
-  .free-runs__text .text-link {
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-  /* The spent headline sits on a line of its own on phones, as on the board
-     (IntakeLimitApp.png is a phone board). From 32rem it flows like the
-     runs-left sentence: without the pill (2026-11-14) a two-line spent strip
-     was a line taller than the stand-in at desktop widths and pushed the
-     headline down when the count landed. On phones both are two lines
-     (measured at 320 and 412), so nothing above the card moves either way. */
-  @media (width < 32rem) {
-    .free-runs[data-state="spent"] .free-runs__text strong {
-      display: block;
-    }
+  .free-runs[data-state="spent"] .free-runs__text strong {
+    color: var(--color-danger);
   }
 
   /* ---- update prompt (native Android only; refinement 10) ----

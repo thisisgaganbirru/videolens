@@ -133,14 +133,11 @@
      width, set by the owner on 2026-11-14 ("don't wrap anything, extend the
      box"); the others were widened to match. Text inside keeps its own
      reading measure (--measure). Privacy, Terms and Contact left it the same
-     day: they start on the nav's left edge (--measure-legal). */
+     day: they run the nav's full content width (owner: "full width, not a
+     narrow column"). */
   --column-width: 46rem;
   --shell-width: calc(74rem + 2 * 3rem);
   --measure: 40rem;
-  /* Privacy, Terms and Contact (owner, 2026-12-27): a left-aligned column at
-     about 70 characters a line of the 17px legal text. 40rem measured 83 on
-     average there, too long for a page that is all reading. */
-  --measure-legal: 34rem;
   /* The serif reading measure (Notes, TL;DR, transcript). Newsreader sets
      narrower per character than Hanken, so it gets its own token; the width
      was checked in the browser for ~65-75 characters per line at the 19px

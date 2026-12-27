@@ -136,9 +136,9 @@ are deleted from `globals.css`.
   "Terms of Use" per the boards) and `.legal-meta` directly under it →
   `.legal-copy` (30px between sections, **no rules**). Width history: a
   centred 43.5rem column shared with `.key-page`/`.releases`, then 46rem
-  centred, and since 2026-12-27 a left-aligned 34rem column
-  (`--measure-legal`) that `.legal-copy` fills; see "Privacy, Terms and
-  Contact on the left".
+  centred, then briefly a left-aligned 34rem column, and since 2026-12-27
+  the nav's full width with two-column sections from 60rem; see "Privacy,
+  Terms and Contact at full width".
   `LegalSection` renders `section.legal-section > h2.legal-heading`
   (Newsreader 24→28px) `+ p.legal-text` (17/1.65, ink-2, 4px under its
   heading). Deviations: the meta line keeps "Effective <date>" (currently November 13, 2026; the
@@ -184,9 +184,10 @@ are deleted from `globals.css`.
 
 ## The measure
 
-(History. Since 2026-12-27 the whole `.legal-page` is the measure,
-`--measure-legal`, 34rem; see "Privacy, Terms and Contact on the left". The
-principle below, that every line on the page ends at one edge, still holds.)
+(History. Since 2026-12-27 the page runs the nav's full width and every
+section's text and hairline end on the nav's right edge; see "Privacy, Terms
+and Contact at full width". The principle below, that every line on the
+page ends at one edge, still holds.)
 
 `.legal-body` caps the document column at `var(--measure)` (40rem), and inside
 it `.prose` drops its own cap so paragraphs fill to that edge. Heading, effective
@@ -864,7 +865,7 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - Privacy and Terms (`.legal-page`) are 46rem (`--column-width`, was 43.5rem),
   centred on the nav: 352 to 1088 at 1440, the same edges as Analyze's intake
   and the `/mcp` questions. The text keeps its reading measure. (Superseded
-  the same day: see "Privacy, Terms and Contact on the left" below.)
+  the same day: see "Privacy, Terms and Contact at full width" below.)
 - The 404's two buttons ("Open the app", "Home page") take one width when they
   stack: below 18.25rem (the pair's own ~289px, rounded up) the row is a container and both fill
   it. Measured: 320 both 288px (were 146 and 131), 360 and 390 unchanged on
@@ -888,7 +889,51 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - `/contact` uses the same column as Privacy and Terms (since the left move
   below: 128 to 672 at 1440).
 
-## Privacy, Terms and Contact on the left (2026-12-27, owner)
+## Privacy, Terms and Contact at full width (2026-12-27, owner)
+
+Superseded the left column below the same day. The owner, on the 34rem
+column: the text still wrapped narrowly and the right side was empty;
+"full width, not a narrow column".
+
+- `.legal-page` is `--frame-content` wide with the landing's end-margin
+  arithmetic (`margin-inline: 0 calc(100% - var(--frame-content))`): the
+  logo's edge to the nav's right edge, no sideways scroll from the
+  scrollbar. `--measure-legal` is deleted.
+- From 60rem each `LegalSection` is a grid row: the serif heading in a left
+  column of `clamp(20rem, 30%, 24rem)`, then `--space-xl`, then
+  `.legal-body` (a new wrapper `div` around the paragraphs) filling to the
+  right edge with no max-width, text at 1.125rem. A full-width hairline
+  (`--rule-w` `--color-rule`) above each section and one under the last,
+  `--space-lg` above and below the text, so both edges are held.
+  `align-items: first baseline` puts the heading's first line on the text's
+  first baseline (measured 0px apart).
+- Below 60rem, on phones and in the installed shell: one column, heading
+  above text, no rules, 17px, exactly as before.
+- The Back link (owner, 2026-12-27: it floated in empty space under the
+  nav, looked squeezed, then sat stuck to the title). These pages' top
+  padding is 1.25rem, so the word is 24px under the nav's line at every
+  width, and the gap from the word to the title's capitals is 27-28px on
+  desktop and 20-21px on phones (pixel-measured). 16px text, 20px chevron,
+  8px between them, stroke on the logo's edge. Details in
+  `app-shell-layout.md`, "App-shell Back link".
+- Measured (left = logo, right = the nav's last control):
+
+  | Width | Logo / nav right | Page | Heading | Text |
+  |---|---|---|---|---|
+  | 1920 | 368 / 1552 | 368 to 1552 | 368 to 723 | 771 to 1552 |
+  | 1440 | 128 / 1312 | 128 to 1312 | 128 to 483 | 531 to 1312 |
+  | 1024 | 41 / 983 | 41 to 983 | 41 to 361 | 409 to 983 |
+  | 768 | 31 / 737 | 31 to 737 | one column | 31 to 737 |
+  | 390 | 16 / 374 | 16 to 374 | one column | 16 to 374 |
+  | 320 | 16 / 304 | 16 to 304 | one column | 16 to 304 |
+
+  The same on all three pages, light and dark, with no sideways overflow.
+- Contact at 1440x900: three rows between hairlines fill the width and end
+  well above the footer; no spacing change was needed and no content added.
+- Wording, paragraphs, dates and headings unchanged; the Privacy text hash
+  is still `4b937dd4...074249`.
+
+## Privacy, Terms and Contact on the left (2026-12-27, owner; superseded)
 
 The owner did not want the legal pages in the centre. `.legal-page` left the
 shared frame rule (`.intake-layout`, `.key-page`, `.releases` stay centred)
@@ -952,3 +997,5 @@ share the one column, and nothing (no rule or divider) runs past it.
 - 2026-12-27 · claude (project thread) · new `/contact` page in `LegalShell` (its `effective` prop is now `subtitle`), linked from the footer and the More sheet; Privacy's Contact placeholder replaced; both read `CONTACT_EMAIL`, still unset
 - 2026-12-27 · frontend agent · Privacy "Signing in" and Terms "Plus" split into paragraphs (`LegalSection` `paragraphs`), text proven unchanged; curly apostrophes
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact start on the nav's left edge in a 34rem column (`--measure-legal`, about 70 characters a line); Privacy "Your History", "Information retained" and "Payments" split into paragraphs, text hash unchanged
+- 2026-12-27 · frontend agent · owner: "full width, not a narrow column". Privacy, Terms and Contact run the nav's full width; from 60rem each section is heading left, text to the right edge between hairlines (`.legal-body` wrapper); phones unchanged; `--measure-legal` deleted
+- 2026-12-27 · frontend agent · Back link on Privacy, Terms and Contact brought up under the nav (1.25rem top padding), enlarged and spaced evenly from the title; see app-shell-layout.md

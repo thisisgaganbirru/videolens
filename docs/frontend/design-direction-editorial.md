@@ -137,8 +137,9 @@ Use the real token names only.
 `--page-gutter: clamp(1rem, 4vw, 3rem)`; `--shell-width` is 74rem of content +
 two max gutters. `--column-width` (46rem, 2026-12-27) is the one narrow
 column: Analyze's intake and both question lists (one shared `.faq-list`).
-Privacy, Terms and Contact are the exception: left-aligned on the nav's edge
-at `--measure-legal` (34rem, about 70 characters a line of 17px text). Touch targets ≥ 44px; focus is a 2px accent outline at 2px
+Privacy, Terms and Contact are the exception: the nav's full width (owner,
+2026-12-27: "full width, not a narrow column"), with the serif heading in a
+20 to 24rem left column and the text filling to the right edge from 60rem. Touch targets ≥ 44px; focus is a 2px accent outline at 2px
 offset everywhere.
 
 ## Shell mode
@@ -185,3 +186,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-12-27 · frontend agent · `--column-width` token (46rem, the shared narrow column)
 - 2026-12-27 · frontend agent · quote-mark rule: curly in visible text; the two backend-matched strings that stay straight
 - 2026-12-27 · frontend agent · `--color-band-green` family (deep green "How it works" band) with computed contrast and why there are two bands; `--measure-legal` for the left-aligned legal pages
+- 2026-12-27 · frontend agent · legal pages at full width with two-column sections (owner: "full width, not a narrow column"); `--measure-legal` deleted

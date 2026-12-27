@@ -8,7 +8,10 @@ import SiteFooter from "@/components/SiteFooter";
  * (design/phase4-boards/Privacy*.png, Terms*.png: serif title, a muted date
  * line right under it, then serif section heads over Hanken body at a reading
  * measure — no rules between sections, and no crumb bar: the boards drop it,
- * the shared nav above is the way back)
+ * the shared nav above is the way back). That holds on phones and narrow
+ * windows. From 60rem (owner, 2026-12-27: "full width, not a narrow
+ * column") the page runs the nav's full width and each section is a row
+ * between hairlines: heading left, text filling the rest (globals.css).
  *
  * Shared frame for /privacy, /terms and /contact. They are one document type, so they
  * share a shape rather than each inventing one; the page files hold only copy.
@@ -79,15 +82,18 @@ export function LegalSection({
   return (
     <section className="legal-section">
       <h2 className="legal-heading">{heading}</h2>
-      {paragraphs ? (
-        paragraphs.map((paragraph, index) => (
-          <p key={index} className="legal-text">
-            {paragraph}
-          </p>
-        ))
-      ) : (
-        <p className="legal-text">{children}</p>
-      )}
+      {/* The text column of the two-column layout from 60rem (globals.css). */}
+      <div className="legal-body">
+        {paragraphs ? (
+          paragraphs.map((paragraph, index) => (
+            <p key={index} className="legal-text">
+              {paragraph}
+            </p>
+          ))
+        ) : (
+          <p className="legal-text">{children}</p>
+        )}
+      </div>
     </section>
   );
 }
