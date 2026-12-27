@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeftRight, AtSign, Clapperboard, FileText, SquareTerminal, UserRoundSearch } from "lucide-react";
+import { AtSign, Clapperboard, FileText, Plug, SquareTerminal, UserRoundSearch } from "lucide-react";
 import type { ConnectingApp } from "@/application/appConnection";
 import { useAppConnection, type AppConnectionState } from "@/application/useAppConnection";
 import { recoverSession, signOut, useAuthUser } from "@/application/useAuthSession";
@@ -40,7 +40,7 @@ export default function ConnectApp() {
   const { enabled, ready, user, unconfirmed } = useAuthUser();
   const { state, answer } = useAppConnection(user?.id ?? null);
 
-  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} />;
+  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} leave={state.reason !== "expired"} />;
   if (!enabled) return <Notice title="Sign-in isn't available right now" text="Try again later." />;
   if (!ready) return <Working text="Loading…" />;
   if (unconfirmed) {
@@ -55,10 +55,10 @@ export default function ConnectApp() {
   if (!user) {
     return (
       <>
-        <Marks />
-        <Heading title="Sign in to connect" text="An AI app wants to use your VideoLens account. Sign in first, then you decide." />
+        <Marks app="unchecked" />
+        <Heading title="Sign in to connect" text="An AI app wants to use your VideoLens account. Sign in or create one, then you decide." />
         <div className="acct-page">
-          <SignInCard runInProgress={false} />
+          <SignInCard runInProgress={false} plain />
         </div>
       </>
     );
@@ -116,19 +116,19 @@ export default function ConnectApp() {
       <div className="consent-actions">
         <button
           type="button"
-          className="btn btn-secondary btn-pill"
-          aria-disabled={state.answering || undefined}
-          onClick={() => void answer(false)}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
           className="btn btn-primary btn-pill"
           aria-disabled={state.answering || undefined}
           onClick={() => void answer(true)}
         >
           Connect
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-pill"
+          aria-disabled={state.answering || undefined}
+          onClick={() => void answer(false)}
+        >
+          Cancel
         </button>
       </div>
       <p role="status" className="consent-goes">
@@ -144,18 +144,24 @@ export default function ConnectApp() {
   );
 }
 
-/** Both sides of the connection. With no `app`, only VideoLens: before the
- *  request has been checked, nothing here should vouch for who is asking. */
-function Marks({ app }: { app?: ConnectingApp }) {
+/** Both sides of the connection. The request can only be checked once someone
+ *  is signed in, so until then ("unchecked") the asking side is a plain plug:
+ *  nothing here should vouch for who is asking. With no `app`, only VideoLens. */
+function Marks({ app }: { app?: ConnectingApp | "unchecked" }) {
   return (
     <div className="consent-marks" aria-hidden="true">
       {app && (
         <>
-          <span className="consent-mark">{app === "claude" ? <AppIcon app="claude-desktop" /> : <SquareTerminal />}</span>
-          <ArrowLeftRight className="consent-link" />
+          <span className="consent-mark" data-mark={app}>
+            {app === "claude" ? <AppIcon app="claude-desktop" /> : app === "unchecked" ? <Plug /> : <SquareTerminal />}
+          </span>
+          <svg className="consent-arrow" viewBox="0 0 64 12" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+            <path d="M1 6h58" strokeDasharray="0.5 5" />
+            <path d="m57 1.5 5 4.5-5 4.5" strokeLinejoin="round" />
+          </svg>
         </>
       )}
-      <span className="consent-mark">
+      <span className="consent-mark" data-mark="videolens">
         <BrandMark />
       </span>
     </div>
@@ -182,17 +188,22 @@ function Working({ text }: { text: string }) {
   );
 }
 
-function Notice({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+/** `leave` offers the website. Off when the way on is back in the app. */
+function Notice({ title, text, leave = true, children }: { title: string; text: string; leave?: boolean; children?: React.ReactNode }) {
   return (
     <section className="consent-card">
       <Marks />
       <Heading title={title} text={text} />
-      <div className="consent-actions">
-        {children}
-        <Link href="/app" className="btn btn-secondary btn-pill">
-          Go to VideoLens
-        </Link>
-      </div>
+      {(leave || children) && (
+        <div className="consent-actions">
+          {children}
+          {leave && (
+            <Link href="/app" className="btn btn-secondary btn-pill">
+              Go to VideoLens
+            </Link>
+          )}
+        </div>
+      )}
     </section>
   );
 }

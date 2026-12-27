@@ -353,7 +353,8 @@ function SignedOut({ runInProgress, limits }: { runInProgress: boolean; limits: 
 }
 
 /** Also on `/oauth/consent`, for a person who is not signed in there yet. */
-export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
+/** `plain` leaves out the title and intro, for a page that has its own. */
+export function SignInCard({ runInProgress, plain = false }: { runInProgress: boolean; plain?: boolean }) {
   const flow = useEmailCodeSignIn();
   const emailId = useId();
   const emailHelpId = useId();
@@ -395,10 +396,14 @@ export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
     const sending = flow.phase === "sending";
     return (
       <form className="key-card acct-sign-in" onSubmit={sendCode} noValidate aria-label="Sign in or create an account">
-        <h2 className="acct-card-title">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day</h2>
-        <p className="key-help acct-form-intro">
-          Sign in or create an account. No password needed.
-        </p>
+        {!plain && (
+          <>
+            <h2 className="acct-card-title">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day</h2>
+            <p className="key-help acct-form-intro">
+              Sign in or create an account. No password needed.
+            </p>
+          </>
+        )}
         {/* Owner's reference layout (2026-11-22): one full-width column of
             equal-height controls: Google, "or", email, Continue with email,
             then the terms note. */}
