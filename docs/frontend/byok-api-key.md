@@ -64,6 +64,13 @@ the form. One key at a time, agreed with the owner.
 and removed with it. No part of the key is in it and nothing sends it. A key
 saved before this has no entry and shows as "My key".
 
+**Token use** (owner, 2026-12-27). With a key saved, a line under it says
+"39.6K tokens in · 18.1K tokens out. Last 7 days in this browser."
+Same total as Account (`useOwnKeyTokens`, read once
+in `HomeScreen`, passed down). It works signed out too, covers only runs
+History still keeps, and can include an earlier key, which is why it does not
+say "this key". Nothing to count, or a form open: no line, never zeros.
+
 **Nothing checks a key on save**, and the page says so. A run's failure has no
 code, so `KEY_REFUSED_MESSAGE` must match the backend's
 `INVALID_GEMINI_KEY_MESSAGE` word for word (both carry a comment). It counts
@@ -348,3 +355,4 @@ is never written into History.
 - 2026-12-27 · frontend agent · wide web windows (60rem+): page runs logo edge to header edge via the frame rule, title and lede on top, form card and guide side by side with level tops and bottoms (`.key-page--split`, `.key-split`); phones, narrow windows and the installed app keep the single column; guide step 3 now "Paste the key and press Save key."; measured fits at 1917x913, 1366x768, 1280x800 in every state
 - 2026-12-27 · Claude (project thread) · page no longer in the menu; entry points listed
 - 2026-12-27 · Claude (project thread) · owner's design H: one row per question, Google's steps on the page, optional key name, Rename / Replace / Remove (asks first), saved and removed notices, "Not accepted" after Google refuses the key; new `videolens-gemini-api-key-info` entry; `.key-split`, `.key-guide*`, `.key-steps`, `.key-signin*` removed
+- 2026-12-27 · Claude (project thread) · token use of the last 7 days under the saved key (Max)

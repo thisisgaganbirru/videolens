@@ -18,8 +18,10 @@ import { isNoticeable } from "@/application/useCapabilities";
 import { CapabilityCallout } from "@/components/CapabilityNotice";
 import AppBackLink from "@/components/AppBackLink";
 import RouteLink from "@/components/RouteLink";
+import { formatTokens } from "@/components/format";
 import { isPlainLeftClick } from "@/components/navClick";
 import { goToMainTab, mainTabHref, type MainTab } from "@/application/useMainTab";
+import { OWN_KEY_TOKEN_DAYS, type OwnKeyTokens } from "@/application/useOwnKeyTokens";
 import type { Capability } from "@/domain/entities";
 
 /* Hallmark · theme: editorial · page: Gemini key
@@ -87,6 +89,7 @@ export default function ApiKeyPanel({
   signInForMinutes = null,
   signInPending = false,
   signInStandInMinutes = 10,
+  ownKeyTokens = null,
 }: {
   budgetCapability?: Capability | null;
   /** Minutes a signed-in person on their own key may send, offered only
@@ -99,6 +102,9 @@ export default function ApiKeyPanel({
   signInPending?: boolean;
   /** Minutes the held line is sized with; never seen. */
   signInStandInMinutes?: number;
+  /** Gemini tokens this browser's own-key runs used lately, read in
+   *  HomeScreen. Null when there is nothing to show. */
+  ownKeyTokens?: OwnKeyTokens | null;
 }) {
   const { stored, name, refused, save, rename, remove } = useGeminiApiKey();
   /* What is open belongs to the key it was opened for: one saved or removed
@@ -248,6 +254,14 @@ export default function ApiKeyPanel({
             </div>
           )}
         </div>
+        {/* Every own-key run still in this browser's History, so it can
+            include an earlier key: hence "in this browser", not "on this key". */}
+        {mode === "view" && ownKeyTokens && (
+          <p className="byok-tokens">
+            {formatTokens(ownKeyTokens.input)} tokens in · {formatTokens(ownKeyTokens.output)} tokens out. Last{" "}
+            {OWN_KEY_TOKEN_DAYS} days in this browser.
+          </p>
+        )}
         {asksToReplace && (
           <div className="byok-under" onKeyDown={replacing ? closeOnEscape : undefined}>
             <KeyForm

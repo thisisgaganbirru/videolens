@@ -835,6 +835,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             signInForMinutes={showAccount && authUser.ready && !authUser.user ? mediaLimits.upgradeMinutes : null}
             signInPending={keySignInPending}
             signInStandInMinutes={mediaLimits.byokMinutes ?? 10}
+            ownKeyTokens={ownKeyTokens}
           />
         </main>
       )}

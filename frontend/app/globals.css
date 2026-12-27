@@ -3298,6 +3298,13 @@ h3 {
     display: flex;
     gap: 0.5rem;
   }
+  .byok-tokens {
+    margin: 0.625rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
   .byok-buttons .btn {
     flex: 1;
     min-height: 3rem;
