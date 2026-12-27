@@ -102,6 +102,10 @@ finishes while saving, and after a restore.
     under a filter or search, where "all" could be read as "all of these".
   - "Only in this browser" takes the same filter. A local run missing from
     the server's filtered answer is browser-only by the same rule as below.
+- Runs this account has going (`saving` only) sit with the saved runs, not in
+  the group below. One that finishes while History is open stays in place
+  until `addNewlySaved` brings the account's copy, which keeps the pages
+  already loaded.
 - "Only in this browser": local runs whose id is not among the loaded server
   runs and, while more pages remain, no older than the oldest loaded one (so
   a run on a later page is not mislabelled). After a top rule, a muted label
@@ -242,3 +246,4 @@ finishes while saving, and after a restore.
 - 2026-12-27 · Claude (project thread) · filters, search and sort on the saved page, answered by the server while pages are not loaded (`useSavedSearch`) (owner)
 - 2026-12-27 · Claude (project thread) · large card for the newest run, grid or list, end line (see run-history.md) (owner)
 - 2026-12-27 · Claude (project thread) · Account no longer has a History row (owner); see auth-sign-in.md
+- 2026-12-27 · Claude (project thread) · runs still going are listed with the saved runs and swapped for the saved copy when they finish (owner)

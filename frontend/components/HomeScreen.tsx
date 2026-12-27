@@ -775,7 +775,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     ? "Sample preview · Not saved to History."
                     : (fromHistory ? openedSaved : savingRuns)
                       ? "Saved to your account. Open it from History on any device where you sign in."
-                      : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
+                      : authUser.user
+                        ? `History keeps your last ${HISTORY_LIMIT} runs on this device.`
+                        : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
                 </p>
                 {/* 2026-11-27 (owner): the Gemini tokens an own-key run used,
                     as counts only, never a cost. `usage` is non-null only for
