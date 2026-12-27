@@ -291,7 +291,7 @@ export default function ApiKeyPanel({
 
   return (
     <div className="key-page byok-page">
-      <AppBackLink />
+      <AppBackLink everywhere />
       <header className="view-head">
         <h1 className="view-title">Gemini key</h1>
         <p className="view-lede">{lede}</p>

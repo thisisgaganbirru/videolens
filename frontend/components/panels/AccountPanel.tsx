@@ -3,7 +3,7 @@
 import { useRememberPlan } from "@/application/useLayoutHints";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Check, Copy } from "lucide-react";
 import { useAccount, useAccountDeletion } from "@/application/useAccount";
 import { useAccountHold, useAccountRestore } from "@/application/accountHold";
 import { useApiKeys } from "@/application/useApiKeys";
@@ -1190,14 +1190,27 @@ function OwnKeyUsage({ tokens }: { tokens: OwnKeyTokens | null }) {
       <div className="acct-plan-tokens">
         {tokens ? (
           <>
-            <p>
-              <span className="acct-plan-number">{formatTokens(tokens.input)}</span>{" "}
-              <span className="acct-plan-of">tokens in</span>
+            {/* The word once, over both numbers (owner, 2026-12-27). Read
+                aloud, each number keeps it. */}
+            <p className="acct-tokens-label" aria-hidden="true">
+              Tokens
             </p>
-            <p>
-              <span className="acct-plan-number">{formatTokens(tokens.output)}</span>{" "}
-              <span className="acct-plan-of">tokens out</span>
-            </p>
+            <div className="acct-tokens-counts">
+              <p>
+                <span className="acct-plan-number">{formatTokens(tokens.input)}</span>{" "}
+                <span className="acct-plan-of">
+                  <ArrowDown aria-hidden="true" />
+                  <span className="sr-only">tokens </span>in
+                </span>
+              </p>
+              <p>
+                <span className="acct-plan-number">{formatTokens(tokens.output)}</span>{" "}
+                <span className="acct-plan-of">
+                  <ArrowUp aria-hidden="true" />
+                  <span className="sr-only">tokens </span>out
+                </span>
+              </p>
+            </div>
           </>
         ) : (
           <p className="acct-plan-count--words">On your own Gemini key</p>

@@ -247,3 +247,4 @@ knows its version.
 - 2026-11-14 · frontend agent · UX fix spec batch e: Releases lede says what the list holds and where the notes open
 - 2026-12-27 · cloud session · one line per version instead of a card per build (owner's pick, option D): `releaseNotes.ts`, `listVersions`, whole-row links, full content width; the version sentence only says "latest" when it is
 - 2026-12-27 · Claude (project thread) · reached from the footer, no longer in the menu (Max)
+- 2026-12-27 · Claude (project thread) · Back link above the title in every shell (Max)

@@ -251,6 +251,11 @@ export interface HistoryRecord {
    *  true (the store drops it otherwise). Absent on older records. Stays in
    *  IndexedDB; never sent anywhere and never in Copy, Share or the .md. */
   usage?: TokenUsage | null;
+  /** When this browser saw the run finish (2026-12-27), which decides the
+   *  large card on History. Set once; runs learned of in one go share one
+   *  time. Absent on older records and on runs imported already finished:
+   *  their start time stands in. */
+  finished_at?: string | null;
   updated_at: string;
 }
 

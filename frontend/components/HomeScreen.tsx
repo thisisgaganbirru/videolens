@@ -878,7 +878,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
       <SiteFooter
         current={activeTab === "releases" ? "releases" : undefined}
         onSelectReleases={() => {
-          selectTab("releases");
+          /* `push`: a step deeper, like a More sheet row, so Back returns here
+             in the Android app too. */
+          selectTab("releases", { push: true });
           /* On a phone the footer ends the page, so the page is scrolled
              down when it is used; Releases opens at its top. */
           const viewport = document.querySelector(".viewport");

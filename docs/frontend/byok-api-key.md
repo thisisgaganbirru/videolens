@@ -356,3 +356,4 @@ is never written into History.
 - 2026-12-27 · Claude (project thread) · page no longer in the menu; entry points listed
 - 2026-12-27 · Claude (project thread) · owner's design H: one row per question, Google's steps on the page, optional key name, Rename / Replace / Remove (asks first), saved and removed notices, "Not accepted" after Google refuses the key; new `videolens-gemini-api-key-info` entry; `.key-split`, `.key-guide*`, `.key-steps`, `.key-signin*` removed
 - 2026-12-27 · Claude (project thread) · token use of the last 7 days under the saved key (Max)
+- 2026-12-27 · Claude (project thread) · Back link above the title on the website too, as on Releases

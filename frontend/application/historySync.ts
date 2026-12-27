@@ -208,6 +208,16 @@ export function patchFromRun(run: RunStatusResponse): HistoryPatch {
   return patch;
 }
 
+/** `patchFromRun`, plus when a finished run was seen to finish. The store
+ *  keeps the first one. Callers asking about several runs at once pass one
+ *  `seenAt` for all: which of them finished first is not known, so none may
+ *  look later than another. */
+function observedPatch(run: RunStatusResponse, seenAt: string): HistoryPatch {
+  const patch = patchFromRun(run);
+  if (run.status === "complete") patch.finished_at = seenAt;
+  return patch;
+}
+
 function patchFromSummary(summary: RunSummary): HistoryPatch {
   const patch: HistoryPatch = {
     run_id: summary.run_id,
@@ -312,7 +322,7 @@ function noteKeyOutcome(run: RunStatusResponse): void {
     .catch(() => undefined);
 }
 
-export function recordRunResponse(run: RunStatusResponse): void {
+export function recordRunResponse(run: RunStatusResponse, seenAt = new Date().toISOString()): void {
   if (!run?.run_id || forgotten.has(run.run_id)) return;
   const sig = signature(run);
   if (lastWritten.get(run.run_id) === sig) return;
@@ -328,7 +338,7 @@ export function recordRunResponse(run: RunStatusResponse): void {
       return;
     }
     historyStore
-      .upsert({ ...unfiled, ...patchFromRun(run) })
+      .upsert({ ...unfiled, ...observedPatch(run, seenAt) })
       .then(() => unfiledCreates.delete(run.run_id))
       .catch(() => lastWritten.delete(run.run_id));
     return;
@@ -337,7 +347,7 @@ export function recordRunResponse(run: RunStatusResponse): void {
      ("Remove from this device", account deletion, from any tab) means it
      stays gone; hidden from whoever is signed in now means it is left as it
      was. */
-  updateVisible(patchFromRun(run))
+  updateVisible(observedPatch(run, seenAt))
     .then((updated) => {
       if (!updated) lastWritten.delete(run.run_id);
     })
@@ -450,6 +460,7 @@ async function importOnce(): Promise<Set<string>> {
  *  result), noting each id in `handled`. `owner` is who the list request
  *  went out as. Never rejects. */
 async function importSummaries(summaries: RunSummary[], owner: string | null, handled: Set<string>): Promise<void> {
+  const seenAt = new Date().toISOString();
   for (const summary of summaries) {
     handled.add(summary.run_id);
     if (forgotten.has(summary.run_id)) continue;
@@ -461,6 +472,7 @@ async function importSummaries(summaries: RunSummary[], owner: string | null, ha
         /* A row this browser already filed keeps the owner it was filed
            with; one that was legacy (no owner) takes the list's. */
         if (owner && !existing.owner && mayCreate(owner)) patch.owner = owner;
+        if (summary.status === "complete") patch.finished_at = seenAt;
         if (!(await updateVisible(patch))) continue;
       } else {
         /* A new row: filed for the identity the list request went out as,
@@ -580,12 +592,13 @@ const heldElsewhere = new Set<string>();
  *  cannot reach is left as it is for the next round. Never rejects. */
 export async function followUnfinished(runIds: string[]): Promise<void> {
   const viewer = historyViewer();
+  const seenAt = new Date().toISOString();
   await Promise.all(
     runIds.map(async (runId) => {
       const asked = `${viewer}|${runId}`;
       if (heldElsewhere.has(asked) || forgotten.has(runId)) return;
       try {
-        recordRunResponse(await runsGateway.getRun(runId));
+        recordRunResponse(await runsGateway.getRun(runId), seenAt);
       } catch (err) {
         if (isRunGone(err) && (await recordGone(runId)).kind === "other-owner") heldElsewhere.add(asked);
       }
@@ -607,12 +620,13 @@ async function reconcileUnfinished(skip: Set<string>, onlyOwner?: string): Promi
       isVisibleNow(r.owner) &&
       (onlyOwner === undefined || r.owner === onlyOwner)
   );
+  const seenAt = new Date().toISOString();
   for (const record of unfinished) {
     try {
       const run = await runsGateway.getRun(record.run_id);
       /* An update: hidden by a sign-out while the answer was on its way
          means left alone. */
-      await updateVisible(patchFromRun(run));
+      await updateVisible(observedPatch(run, seenAt));
     } catch (err) {
       if (isRunGone(err)) await recordGone(record.run_id);
     }

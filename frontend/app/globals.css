@@ -2966,20 +2966,20 @@ h3 {
     min-width: 0;
   }
   /* Releases runs the nav's full content width, one line per version
-     (owner, 2026-12-27). Less padding than its siblings, so today's seven
-     versions fit a 726px-high window without scrolling. */
+     (owner, 2026-12-27). Less space at the bottom than its siblings, so today's
+     seven versions fit a 720px-high window without scrolling. */
   .releases {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 2.75rem);
+    padding-bottom: 1.5rem;
   }
-  /* Privacy, Terms and Contact open with the Back link, so their top
-     padding is small (owner, 2026-12-27: the link floated in empty space
-     under the nav): 24px from the nav's line to the word at every width,
-     then the title. Gemini key and Releases open with it in the installed
-     app only, and get the same there. */
+  /* Privacy, Terms, Contact, Releases and Gemini key (`.byok-page` sets its
+     own copy of this) open with the Back link, so their top padding is small
+     (owner, 2026-12-27: the link floated in empty space under the nav): 24px
+     from the nav's line to the word at every width, then the title. Account
+     opens with it in the installed app only, and gets the same there. */
   .legal-page,
-  :root[data-shell="app"] .key-page,
-  :root[data-shell="app"] .releases {
+  .releases,
+  :root[data-shell="app"] .key-page {
     padding-top: 1.25rem;
   }
 
@@ -3121,7 +3121,7 @@ h3 {
      page only; the `.key-*` pieces above are shared with Account. */
   .byok-page {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.75rem, 1.5rem + 0.5vw, 2rem);
+    padding-top: 1.25rem;
     padding-bottom: 0.75rem;
   }
   .byok-rows {
@@ -3420,11 +3420,19 @@ h3 {
   }
 
   @media (min-width: 48rem) {
+    .byok-page {
+      padding-bottom: 0.5rem;
+    }
+    .byok-rows {
+      margin-top: 0.875rem;
+    }
     .byok-row {
       grid-template-columns: 13.75rem minmax(0, 1fr);
       align-items: center;
       gap: 1.25rem;
-      padding-block: 0.875rem;
+      /* with the two values above, the tallest state (empty save) fits a
+         720px-high window under the Back link */
+      padding-block: 0.6875rem;
     }
     .byok-row[data-first] {
       align-items: start;
@@ -3870,7 +3878,8 @@ h3 {
      the two account-ending controls as plain text under it. */
   .acct-page--index {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.25rem, 0.75rem + 2.4vw, 1.75rem);
+    /* The same room under the nav as History (owner, 2026-12-27). */
+    padding-top: clamp(1.5rem, 0.9rem + 2.6vw, 3rem);
     padding-bottom: 1.5rem;
   }
   .acct-page--index > .key-card,
@@ -3984,17 +3993,21 @@ h3 {
     font-size: 2rem;
     line-height: 1.15;
   }
-  /* On an own key: tokens in and out instead of the runs left. Side by side
-     over their words; one under the other when the card has the room. */
+  /* On an own key: "Tokens", then in and out instead of the runs left. Side
+     by side over their words; one under the other when the card has the room. */
   .acct-page .acct-plan-tokens {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-xs) var(--space-sm);
-    min-height: 4.8125rem;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--space-2xs);
+    min-height: 6.8125rem;
     font-variant-numeric: tabular-nums;
   }
-  .acct-page .acct-plan-tokens > p:not(.acct-plan-count--words) {
+  .acct-page .acct-tokens-counts {
+    display: flex;
+    gap: var(--space-sm);
+  }
+  .acct-page .acct-tokens-counts > p {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -4009,8 +4022,17 @@ h3 {
     }
   }
   .acct-page .acct-plan-tokens .acct-plan-of {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     padding-bottom: 0;
     white-space: nowrap;
+  }
+  .acct-page .acct-plan-tokens .acct-plan-of > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    stroke-width: 2.25;
   }
   .acct-page .acct-plan-window {
     min-height: 1.55em;
@@ -4250,6 +4272,10 @@ h3 {
   }
   /* From 60rem: the card and the index side by side, tops and bottoms level. */
   @media (min-width: 60rem) {
+    /* Set tight at the end, so the page still fits a 726px-high window. */
+    .acct-page--index {
+      padding-bottom: 0.875rem;
+    }
     .acct-page .acct-columns {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       gap: 1.25rem;
@@ -4258,8 +4284,8 @@ h3 {
        not stretch it down the page. */
     .acct-page .acct-plan {
       align-self: start;
-      min-height: 27.625rem;
-      padding: 1.875rem 2rem;
+      min-height: 27rem;
+      padding: 1.5625rem 2rem;
     }
     .acct-page .acct-plan-count {
       min-height: 5.25rem;
@@ -4271,13 +4297,14 @@ h3 {
       font-size: 3.5rem;
     }
     .acct-page .acct-plan[data-roomy] .acct-plan-tokens {
-      flex-direction: column;
-      flex-wrap: nowrap;
-      align-items: flex-start;
-      justify-content: flex-end;
-      min-height: 11rem;
+      gap: var(--space-xs);
+      min-height: 14.5rem;
     }
-    .acct-page .acct-plan[data-roomy] .acct-plan-tokens > p:not(.acct-plan-count--words) {
+    .acct-page .acct-plan[data-roomy] .acct-tokens-counts {
+      flex-direction: column;
+      gap: 1.75rem;
+    }
+    .acct-page .acct-plan[data-roomy] .acct-tokens-counts > p {
       flex: none;
       flex-direction: row;
       align-items: baseline;
@@ -4289,7 +4316,7 @@ h3 {
     /* With the Plus offer in it the card is set tighter, so a free account's
        page still fits a 726px-high window. */
     .acct-page .acct-plan[data-offer] {
-      padding-block: 1.375rem;
+      padding-block: 1.0625rem;
     }
     .acct-page .acct-plan[data-offer] .acct-plan-usage {
       padding-top: 1rem;
@@ -4300,8 +4327,16 @@ h3 {
     .acct-page .acct-plan[data-offer] .acct-plan-number {
       font-size: 4.5rem;
     }
+    .acct-page .acct-plan[data-offer] .acct-plan-tokens {
+      min-height: 4.25rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-tokens-counts > p {
+      flex-direction: row;
+      align-items: baseline;
+      gap: var(--space-xs);
+    }
     .acct-page .acct-plan[data-offer] .acct-plan-tokens .acct-plan-number {
-      font-size: 3rem;
+      font-size: 2.5rem;
     }
     .acct-page .acct-plan[data-offer] .acct-plan-window {
       padding-top: var(--space-xs);

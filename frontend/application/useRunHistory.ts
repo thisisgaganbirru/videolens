@@ -42,6 +42,8 @@ export interface HistoryEntry extends RunSummary {
    *  before its result reached this browser (`EXPIRED_MESSAGE`). Nothing was
    *  wrong with the source, so the row says "Expired", not "Failed". */
   expired: boolean;
+  /** When this browser saw it finish, if it did (`HistoryRecord.finished_at`). */
+  finished_at?: string | null;
 }
 
 const STORAGE_MESSAGE = "History can’t be saved in this browser.";
@@ -89,6 +91,7 @@ function toEntry(record: HistoryRecord, thumbnailUrl: string | null): HistoryEnt
     height: record.height,
     thumbnail_url: thumbnailUrl,
     expired: record.status === "failed" && record.error === EXPIRED_MESSAGE,
+    finished_at: record.finished_at ?? null,
   };
 }
 
