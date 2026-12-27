@@ -49,6 +49,14 @@ export function formatTokenCounts(input: number, output: number): string {
   return `${n.format(input)} in · ${n.format(output)} out`;
 }
 
+/** One token count in short form: "842", "1.2K", "39.6K", "2.6M" (owner,
+ *  2026-12-27). For the running totals on Account and the Gemini key page; a
+ *  single result keeps the full count above. Always the English letters,
+ *  because the words around it are English. */
+export function formatTokens(count: number): string {
+  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(count);
+}
+
 /** An instant as a clock time in the reader's own time zone ("7:00 PM",
  *  "19:00" where the locale uses 24 hours), for when a daily count resets.
  *  The server's instant is UTC midnight, which is not the reader's midnight.
