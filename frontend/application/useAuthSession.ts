@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AuthUser } from "@/domain/entities";
 import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
 import { authSession } from "@/infrastructure/container";
+import { signInPageStamped, stampSignInPage } from "@/infrastructure/authSessionStamp";
 import { forgetAccountRuns } from "@/application/historySync";
 import { goToMainTab } from "@/application/useMainTab";
 import { resumeConnection } from "@/application/useAppConnection";
@@ -409,4 +410,47 @@ export function useSignOutEverywhere() {
   }, [phase]);
 
   return { phase, error, run };
+}
+
+/**
+ * The full-screen sign-in page (2026-12-27): whether `<html>` carries
+ * `data-sign-in-page`, which takes the menu, footer and dock away (CSS).
+ * The pre-paint script stamps it for a signed-out load of
+ * `/app?view=account`; from there the Account panel owns it.
+ *
+ * `shown` is the panel's answer: true or false once its reads are in, null
+ * while they are pending, which keeps whatever is there (the pre-paint
+ * guess) rather than flash the chrome in or out. Written in a layout effect,
+ * so the page and its chrome change in the same frame, and removed when the
+ * panel unmounts (another tab, or a client-side navigation to Terms), so no
+ * other page ever inherits hidden chrome.
+ *
+ * Returns whether to draw the sign-in page: the answer, or while it is
+ * pending, the stamp as the panel found it on its first render.
+ */
+export function useSignInPageFrame(shown: boolean | null): boolean {
+  /* The stamp as the first render finds it. Through useSyncExternalStore so
+     a server render (the dev server renders `?view=account` on the server;
+     the static export only ever renders this on the client) hydrates with
+     "not stamped" and then corrects itself, instead of mismatching. */
+  const stamped = useSyncExternalStore(subscribeNever, signInPageStamped, notStamped);
+  /* What the pre-paint script decided, read once before this hook first
+     writes: a pending answer writes it back, so a Strict Mode remount
+     (which runs the cleanup below first) restores it, and the hydration
+     render's "not stamped" never takes the stamp away. */
+  const atMount = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (atMount.current === null) atMount.current = signInPageStamped();
+    stampSignInPage(shown ?? atMount.current);
+  }, [shown]);
+  useLayoutEffect(() => () => stampSignInPage(false), []);
+  return shown ?? stamped;
+}
+
+function subscribeNever(): () => void {
+  return () => {};
+}
+
+function notStamped(): boolean {
+  return false;
 }

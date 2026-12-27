@@ -16,9 +16,11 @@ import {
   useAuthUser,
   useEmailCodeSignIn,
   useGoogleSignIn,
+  useSignInPageFrame,
   useSignOutEverywhere,
 } from "@/application/useAuthSession";
 import AppBackLink from "@/components/AppBackLink";
+import { BrandMark } from "@/components/AppNav";
 import { isPlainLeftClick } from "@/components/navClick";
 import { goToMainTab, mainTabHref, type MainTab } from "@/application/useMainTab";
 import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokenCounts } from "@/components/format";
@@ -42,9 +44,11 @@ import {
  * Developer tools · Information, then the quiet account-ending controls last
  * pre-emit critique: P4 H5 E4 S5 R5 V3
  * states: loading (capabilities or session not known yet) · unavailable ·
- *         signed out (lead reason, email, sending, code sent, verifying,
- *         field errors, resend countdown, run-in-progress guard, continue
- *         without an account, quiet extras) · signed in (account loading,
+ *         signed out (2026-12-27: the full-screen sign-in page, no menu,
+ *         footer or dock; reads pending, email, sending, code sent,
+ *         verifying, field errors, resend countdown, Google waiting and
+ *         error, run-in-progress guard, continue without an account,
+ *         checkout notice) · signed in (account loading,
  *         rejected, failed + retry) · plan and usage (always, billing or
  *         not: plan name, runs left, video length, reset in local time; each
  *         static placeholder in each reserved slot until its read lands; own Gemini key
@@ -69,7 +73,7 @@ import {
  *
  * Auth phases 2 and 3 (docs/frontend/auth-sign-in.md). Sign-in is optional
  * and the page says so: "Continue without an account" sits under the form.
- * The emailed code is the only method: Google is phase 4 and has no button.
+ * Google (phase 4) sits above the emailed code.
  * Deletion is the very last item, a muted link that opens the form, and is
  * confirmed by typing the account's email.
  *
@@ -179,6 +183,17 @@ export default function AccountPanel({
      signed in. Only the title and one line show, so nothing that appears
      later moves anything already on screen. */
   const loading = auth.enabled && (!capabilitiesSettled || (available && !auth.ready));
+  /* Signed out where sign-in works: the full-screen sign-in page (owner,
+     2026-12-27), with no menu, footer or dock. While the reads are pending
+     the pre-paint guess stands (null); the deleted card, a session that
+     could not be confirmed and the unavailable card keep the ordinary page. */
+  const signInPage = useSignInPageFrame(
+    deleted ? false : loading ? null : available && !auth.unconfirmed && auth.ready && !auth.user
+  );
+
+  if (signInPage) {
+    return <SignInPage pending={loading} runInProgress={runInProgress} checkoutReturn={checkoutReturn} />;
+  }
 
   return (
     <div className="key-page acct-page">
@@ -229,9 +244,7 @@ export default function AccountPanel({
           savedUntil={savedUntil}
           ownKeyTokens={ownKeyTokens}
         />
-      ) : (
-        <SignedOut runInProgress={runInProgress} limits={limits} />
-      )}
+      ) : null}
       {!loading && (deleted || !available || !auth.user) && (
         <>
           <DeviceGroup ownKeyTokens={ownKeyTokens} />
@@ -313,48 +326,147 @@ function SessionUnconfirmed({ runInProgress }: { runInProgress: boolean }) {
 
 /* ---------------------------------------------------------------- signed out */
 
-/* One reason first (the daily runs an account gives), then the form, then
-   the way on without one. What else an account unlocks is true but not why
-   most people sign in, so it comes last and quietly. Neither a Gemini key
-   nor a VideoLens API key is needed to use the app, and nothing here says
-   otherwise. */
-function SignedOut({ runInProgress, limits }: { runInProgress: boolean; limits: MediaLimitsState }) {
-  /* The length is the server's. Until its read answers, the line holds its
-     place unseen (worded with the usual number, so the height is right)
-     rather than quote one. */
-  const minutes = limits.settled ? limits.byokMinutes : 10;
+/* The full-screen sign-in page (owner, 2026-12-27; docs/frontend/auth-sign-in.md,
+   "Sign-in page"). No menu, footer or dock: `<html data-sign-in-page>` takes
+   them away (useSignInPageFrame). The logo is the way home, "Continue without
+   an account" the way on to Analyze.
+   - From 60rem: the form on the left, starting at the logo's edge, and a
+     wall of pictures with two result tiles on the right, the window's full
+     height. Follows the theme.
+   - Below 60rem: the form only, on a dark green page in both themes (the
+     ordinary tokens re-pointed in CSS), no card. No wall, so no pictures are
+     fetched: they are CSS backgrounds that only apply from 60rem.
+   `pending`: the capability report or the session is not known yet, on a
+   load the pre-paint stamp guessed signed out. The heading shows; the form
+   keeps its place, unseen and inert, so nothing moves when it arrives. */
+function SignInPage({
+  pending,
+  runInProgress,
+  checkoutReturn,
+}: {
+  pending: boolean;
+  runInProgress: boolean;
+  checkoutReturn: CheckoutReturn | null;
+}) {
   return (
-    <>
-      <SignInCard runInProgress={runInProgress} />
-      <p className="acct-continue-row">
-        <Link
-          href={mainTabHref("analyze")}
-          prefetch={false}
-          className="acct-link acct-continue"
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
-            goToMainTab("analyze");
-          }}
-        >
-          Continue without an account
-        </Link>
-      </p>
-      <p
-        className={limits.settled ? "key-help acct-also" : "key-help acct-also acct-ghost"}
-        aria-hidden={limits.settled ? undefined : true}
-      >
-        {minutes
-          ? `An account also unlocks videos up to ${minutes} minutes with your own Gemini key, and VideoLens API keys for scripts and other tools.`
-          : "An account also gives you VideoLens API keys for scripts and other tools."}
-      </p>
-    </>
+    <div className="acct-page acct-auth">
+      <div className="acct-auth-main">
+        <div className="acct-auth-top">
+          {/* The nav's two copies (AppNav): a link home in a browser tab, the
+              plain wordmark in the installed app, which has no landing page.
+              Signed out, home is the landing page. */}
+          <Link href="/" prefetch={false} className="brand brand--link">
+            <BrandMark />
+            videolens
+          </Link>
+          <span className="brand brand--static">
+            <BrandMark />
+            videolens
+          </span>
+        </div>
+        <div className="acct-auth-body">
+          {/* Always mounted so the change is announced; empty, it takes no
+              space. Signed out, only "Checkout finished. Sign in…" or
+              "Checkout cancelled…" can show. */}
+          <div role="status" className="acct-plan-notice-slot">
+            {checkoutReturn && <p className="acct-auth-notice">{checkoutNotice(checkoutReturn, false)}</p>}
+          </div>
+          <SignInCard runInProgress={runInProgress} page pending={pending} />
+          {pending && (
+            <p role="status" className="sr-only">
+              Loading…
+            </p>
+          )}
+          <p className="acct-continue-row">
+            <Link
+              href={mainTabHref("analyze")}
+              prefetch={false}
+              className="acct-link acct-continue"
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                goToMainTab("analyze");
+              }}
+            >
+              Continue without an account
+            </Link>
+          </p>
+        </div>
+      </div>
+      <SignInWall />
+    </div>
+  );
+}
+
+/* The wall (from 60rem): three columns, each a picture and a tile, a short
+   one and a tall one, staggered. What VideoLens makes from a video sits
+   beside it: the plant video's notes, the kettlebell video's transcript.
+   Decorative: hidden from assistive technology, and its words are not the
+   page's. The pictures are AI-generated for this page (public/sign-in). */
+const WALL_NOTES = ["Go one pot size up.", "Loosen the roots before you plant.", "Water it well, then leave it for a week."];
+const WALL_TRANSCRIPT: [string, string][] = [
+  ["0:03", "Feet a little wider than your hips."],
+  ["0:11", "Push your hips back, not down."],
+  ["0:24", "Let your legs do the lifting."],
+];
+
+function WallPhoto({ photo, caption, short = false }: { photo: string; caption: string; short?: boolean }) {
+  return (
+    <div className="acct-wall-tile acct-wall-photo" data-photo={photo} data-short={short || undefined}>
+      <span className="acct-wall-caption">{caption}</span>
+    </div>
+  );
+}
+
+function SignInWall() {
+  return (
+    <div className="acct-auth-wall" aria-hidden="true">
+      <div className="acct-wall-col">
+        <WallPhoto photo="travel" caption="An evening in the old town" short />
+        <WallPhoto photo="study" caption="How I take better notes" />
+      </div>
+      <div className="acct-wall-col">
+        <WallPhoto photo="plants" caption="Repotting a pothos" />
+        <div className="acct-wall-tile acct-wall-note" data-short>
+          <span className="acct-wall-note-title">Notes</span>
+          {WALL_NOTES.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </div>
+      <div className="acct-wall-col">
+        <div className="acct-wall-tile acct-wall-note" data-tone="green" data-short>
+          <span className="acct-wall-note-title">Transcript</span>
+          {WALL_TRANSCRIPT.map(([time, line]) => (
+            <p key={time}>
+              <span className="acct-wall-time">{time}</span>
+              {line}
+            </p>
+          ))}
+        </div>
+        <WallPhoto photo="fitness" caption="Kettlebell basics" />
+      </div>
+    </div>
   );
 }
 
 /** Also on `/oauth/consent`, for a person who is not signed in there yet. */
-/** `plain` leaves out the title and intro, for a page that has its own. */
-export function SignInCard({ runInProgress, plain = false }: { runInProgress: boolean; plain?: boolean }) {
+/** `plain` leaves out the title and intro, for a page that has its own.
+ *  `page` (2026-12-27) is the full-screen sign-in page's version: no card,
+ *  and the page's one h1 is drawn here, because only this component knows
+ *  the step ("Check your email" once a code is sent). `pending` keeps the
+ *  form's place, unseen and inert, while the page's reads are on the way. */
+export function SignInCard({
+  runInProgress,
+  plain = false,
+  page = false,
+  pending = false,
+}: {
+  runInProgress: boolean;
+  plain?: boolean;
+  page?: boolean;
+  pending?: boolean;
+}) {
   const flow = useEmailCodeSignIn();
   const emailId = useId();
   const emailHelpId = useId();
@@ -394,9 +506,16 @@ export function SignInCard({ runInProgress, plain = false }: { runInProgress: bo
 
   if (!codeStep) {
     const sending = flow.phase === "sending";
-    return (
-      <form className="key-card acct-sign-in" onSubmit={sendCode} noValidate aria-label="Sign in or create an account">
-        {!plain && (
+    const form = (
+      <form
+        className={page ? "acct-sign-in" : "key-card acct-sign-in"}
+        onSubmit={sendCode}
+        noValidate
+        aria-label="Sign in or create an account"
+        inert={pending || undefined}
+        data-pending={pending || undefined}
+      >
+        {!plain && !page && (
           <>
             <h2 className="acct-card-title">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day</h2>
             <p className="key-help acct-form-intro">
@@ -452,32 +571,60 @@ export function SignInCard({ runInProgress, plain = false }: { runInProgress: bo
           <p role="status" className="sr-only">
             {sending ? "Sending your code…" : ""}
           </p>
+          {/* Client-side links (2026-12-27), like the Account rows: a
+              full load reloaded the whole site. What is typed here is lost
+              either way on leaving; Back brings /oauth/consent back with its
+              `authorization_id`, as before. */}
           <p className="acct-consent">
             By continuing, you agree to VideoLens’s{" "}
-            <a className="text-link" href="/terms">
+            <Link className="text-link" href="/terms" prefetch={false}>
               Terms
-            </a>{" "}
+            </Link>{" "}
             and acknowledge the{" "}
-            <a className="text-link" href="/privacy">
+            <Link className="text-link" href="/privacy" prefetch={false}>
               Privacy Policy
-            </a>
+            </Link>
             .
           </p>
         </div>
       </form>
     );
+    if (!page) return form;
+    return (
+      <>
+        <h1 className="acct-auth-title">Sign in or create an account</h1>
+        <p className="acct-auth-sub">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day. No password needed.</p>
+        {form}
+      </>
+    );
   }
 
   const verifying = flow.phase === "verifying";
   const resending = flow.phase === "sending";
-  return (
-    <form className="key-card acct-sign-in" onSubmit={verify} noValidate aria-label="Enter your code">
-      <h2 className="acct-card-title">Check your email</h2>
-      <p id={codeHelpId} className="key-help acct-form-intro">
-        Enter the code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
-        It expires in 10 minutes.
-      </p>
-      <label htmlFor={codeId} className="key-label">
+  const intro = (
+    <>
+      Enter the code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
+      It expires in 10 minutes.
+    </>
+  );
+  const form = (
+    <form
+      className={page ? "acct-sign-in acct-auth-code" : "key-card acct-sign-in"}
+      onSubmit={verify}
+      noValidate
+      aria-label="Enter your code"
+    >
+      {!page && (
+        <>
+          <h2 className="acct-card-title">Check your email</h2>
+          <p id={codeHelpId} className="key-help acct-form-intro">
+            {intro}
+          </p>
+        </>
+      )}
+      {/* On the page the heading and intro say what the field is for; the
+          label stays for a screen reader, as the email field's does. */}
+      <label htmlFor={codeId} className={page ? "sr-only" : "key-label"}>
         Code from the email
       </label>
       <input
@@ -536,6 +683,16 @@ export function SignInCard({ runInProgress, plain = false }: { runInProgress: bo
         </button>
       </div>
     </form>
+  );
+  if (!page) return form;
+  return (
+    <>
+      <h1 className="acct-auth-title">Check your email</h1>
+      <p id={codeHelpId} className="acct-auth-sub">
+        {intro}
+      </p>
+      {form}
+    </>
   );
 }
 
