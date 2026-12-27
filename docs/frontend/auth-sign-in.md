@@ -682,6 +682,19 @@ free-with-a-key with the session and API responses mocked (staggered
 shift (the 0.001–0.002 left is the shared nav/dock when the Account entry
 appears). Not exercised: the code step, checkout, sign-out, key actions.
 
+## Signed-in visitors skip the home page (2026-12-27)
+
+A browser with a stored session goes from `/` straight to Analyze. The
+pre-paint `data-session` stamp now runs before the landing redirect, which
+reads it; the brand link follows `useStoredSessionHint()` for client-side
+navigation. Only presence is read, as before. Expired or unreadable sessions,
+sign-out and the other routes are covered in landing-page.md, "Signed-in
+visitors skip the landing". Google's web return is `/app?view=account&code=…`
+and never passes through `/`.
+
+The Privacy page's "Your session is stored in this browser and is removed
+when you sign out" still holds: nothing new is stored or sent.
+
 ## Known limits
 
 - Legal and offline routes render `AppNav` without `showAccount`, so the
@@ -910,3 +923,4 @@ billing.md). Nothing was added there.
 - 2026-11-26 · frontend agent · Android QA run 25b: `useAccountEntry` drops its private `readAuthCapability` promise for the shared capabilities read (`capabilitiesReport.ts`), which retries on `online` until a report arrives, so the Account entry (dock, nav, landing and Analyze "Sign in for 10 a day") returns after an offline launch without leaving the app
 - 2026-11-27 · frontend agent · "Tokens on your key" static row in On this device: last 7 days of own-key token counts from this browser's History (`useOwnKeyTokens`, read in HomeScreen, `ownKeyTokens` prop), only while a key is saved and a counted record exists; `.acct-row-static`
 - 2026-12-27 · Claude (MCP online thread) · `/oauth/consent`, the approval page for connected apps; `SignInCard` is exported and used there too
+- 2026-12-27 · frontend agent · the `data-session` stamp also routes: it runs before the landing redirect, which sends `/` to `/app` when a session is stored; `useStoredSessionHint()` also re-reads on `storage` and `pageshow` and drives the brand link (see landing-page.md)

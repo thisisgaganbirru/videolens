@@ -49,7 +49,8 @@ caller-scoped gateway (runs, free runs, account) uses: `X-Client-ID` always,
 `X-Device-Token` when held, `Authorization: Bearer` when signed in;
 `sendAs` also returns the identity a request went out as, which History files
 a run under. `authSessionStamp.ts` names the provider's storage key and
-exports the pre-paint script that stamps `data-session` on `<html>`;
+exports the pre-paint script that stamps `data-session` on `<html>` (it runs
+before the landing redirect, which reads it);
 `layoutHints.ts` keeps the small localStorage hints (runs spent, plan) and
 their pre-paint script, so reserved space matches before hydration.
 
@@ -78,7 +79,7 @@ pre-paint theme / shell / redirect / splash scripts), `manifest.ts`, CSS
 
 | Route | What it is |
 |---|---|
-| `/` | Landing page; the installed app and legacy `/?view=…` links are redirected to `/app` before paint |
+| `/` | Landing page; the installed app, legacy `/?view=…` links and browsers with a stored session are redirected to `/app` before paint |
 | `/app` | The tool, `RoutedHomeScreen` in a `<Suspense>` whose fallback is a real Analyze shell; plus `Splash` and `Welcome` when installed |
 | `/mcp` | `app/mcp/page.tsx`, `ConnectSetup` |
 | `/oauth/consent` | `ConnectApp`: "Connect Claude to VideoLens?". Reached only from the sign-in service, not linked or indexed |
@@ -179,3 +180,4 @@ scale into the WebView before first paint).
 - 2026-11-21 · Claude (frontend agent) · `HistoryStore.update(patch, when)`, per-viewer cap, `isVisibleOwner` in domain; `removeOwnedBy` now only for account deletion
 - 2026-11-22 · frontend agent · `AuthRedirectBrowser` port + `SystemAuthBrowser` adapter (`authBrowser.ts`) for Google sign-in, injected into `buildAuthSession`; hooks `useGoogleSignIn`/`useGoogleReturnLanding`; see docs/frontend/auth-sign-in.md
 - 2026-12-27 · frontend agent · `domain/mediaLink.ts` (`parseMediaLink`), pure, used by `UploadForm`
+- 2026-12-27 · frontend agent · `/` sends a browser with a stored session to `/app` (session stamp runs before the redirect); routes table updated

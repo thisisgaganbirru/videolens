@@ -4070,8 +4070,12 @@ h3 {
       flex: 1 1 100%;
     }
   }
-  /* The installed app never shows the landing page (refinement 8, NF-01). */
-  :root[data-shell="app"] .not-found-action--web {
+  /* The installed app never shows the landing page (refinement 8, NF-01),
+     and neither does a browser with a session stored (2026-12-27, owner:
+     signed-in people go straight to Analyze). `data-session` is stamped
+     pre-paint, so the lone "Open the app" never jumps. */
+  :root[data-shell="app"] .not-found-action--web,
+  :root[data-session] .not-found-action--web {
     display: none;
   }
 

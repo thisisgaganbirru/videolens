@@ -86,12 +86,30 @@ export function recoverSession(): Promise<void> {
 
 const noSession = () => false;
 const storedSession = () => authSession.hasSession();
-const subscribeSession = (onChange: () => void) => authSession.subscribe(onChange);
+/* The provider's own notifications, plus two the provider can miss
+   (2026-12-27, the brand link follows this hint): another tab signing in or
+   out (`storage` fires only in the other tabs, and the provider relays it
+   only once it has loaded and holds a session), and a page brought back
+   from the back/forward cache, which heard neither while it was away.
+   `useSyncExternalStore` re-renders only when the stored answer changed. */
+const subscribeSession = (onChange: () => void) => {
+  const unsubscribe = authSession.subscribe(onChange);
+  if (typeof window === "undefined") return unsubscribe;
+  window.addEventListener("storage", onChange);
+  window.addEventListener("pageshow", onChange);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("pageshow", onChange);
+  };
+};
 
 /**
  * A session is stored on this device, before the provider has loaded and
- * `useAuthUser().ready` turns true. Only a hint for holding layout (the
- * Gemini key page's sign-in line), never for who is signed in: the stored
+ * `useAuthUser().ready` turns true. Only a hint, for holding layout (the
+ * Gemini key page's sign-in line) and for where the brand link goes
+ * (Analyze rather than the landing page, the same rule as the `/` redirect),
+ * never for who is signed in: the stored
  * session may yet turn out to be expired. False during prerender and
  * hydration (localStorage is not read during render there); the client
  * value follows right after.

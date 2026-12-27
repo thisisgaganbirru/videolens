@@ -8,6 +8,7 @@ import { isPlainLeftClick } from "@/components/navClick";
 import { mainTabHref, navTabs, type MainTab } from "@/application/useMainTab";
 import type { AccountState } from "@/application/useAccountEntry";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
+import { useStoredSessionHint } from "@/application/useAuthSession";
 
 /* Hallmark · theme: editorial (app/tokens.css) · nav: flat top bar
  *
@@ -136,6 +137,11 @@ export default function AppNav({
     onSelectTab(tab);
   };
 
+  /* Where the brand goes: Analyze for a visitor with a stored session, the
+     landing page for everyone else (see the brand link below). */
+  const sessionStored = useStoredSessionHint();
+  const brandHref = sessionStored ? mainTabHref("analyze") : "/";
+
   return (
     <>
       {/* `data-menu-open` lives on the bar because the toggle that drives it
@@ -148,8 +154,21 @@ export default function AppNav({
               there is no landing page — `/` redirects straight back to
               `/app` — so it stays a plain wordmark there rather than a link
               that reloads the screen you are on. `<html data-shell>` is
-              stamped pre-paint, so neither flashes. */}
-          <Link href="/" className="brand brand--link" aria-current={activeTab === null && landing ? "page" : undefined}>
+              stamped pre-paint, so neither flashes.
+              With a session stored here (2026-12-27, owner) the link is the
+              Analyze tab's own: same href, same in-place switch on `/app`
+              (which leaves a run or a typed link alone, and does nothing on
+              Analyze itself). A full load of `/` already redirects such a
+              visitor; this covers client-side navigation, which never runs
+              that script. Prerendered as `/`; only the href changes after
+              hydration, so nothing moves, and a click before then is a full
+              load of `/`, which the redirect handles. */}
+          <Link
+            href={brandHref}
+            className="brand brand--link"
+            aria-current={!sessionStored && activeTab === null && landing ? "page" : undefined}
+            onClick={sessionStored ? handleTabClick("analyze") : undefined}
+          >
             <BrandMark />
             videolens
           </Link>

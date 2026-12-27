@@ -7,7 +7,12 @@
    on "a session is stored here" before then (today: the Gemini key page's
    held sign-in line, which a signed-in visit never shows). Only presence is
    read; the token never leaves storage. A stored session may turn out to be
-   expired, so this is a layout hint, never a statement of who is signed in. */
+   expired, so this is a hint, never a statement of who is signed in.
+
+   Since 2026-12-27 it also routes: it runs before the landing redirect
+   (app/layout.tsx), which sends a browser visit to `/` on to `/app` when the
+   attribute is there (application/landingRedirect.ts). An expired session
+   only costs that hop; `/app` never sends anyone back to `/`. */
 
 export const SESSION_ATTRIBUTE = "data-session";
 

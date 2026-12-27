@@ -25,14 +25,14 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 | `frontend/app/landing.css` | Landing-only styles, unlayered; `:root[data-redirecting] body { visibility: hidden }` |
 | `frontend/application/landingRedirect.ts` | `LANDING_REDIRECT_SCRIPT` (inline, blocking) and `TOOL_QUERY_PARAMS` |
 | `frontend/application/useMainTab.ts` | `APP_PATH = "/app"`, `isAppPath()`, `mainTabHref(tab, base)`; `goToMainTab` pushes onto `/app` |
-| `frontend/components/AppNav.tsx` | Brand is a `<Link href="/">` in a browser tab, a static `<span>` in the installed shell (CSS picks one); `landing` prop |
+| `frontend/components/AppNav.tsx` | Brand is a link in a browser tab, a static `<span>` in the installed shell (CSS picks one); `landing` prop. The link goes to `/`, or to Analyze (`/app`, the Analyze tab's own click) when a session is stored (2026-12-27) |
 | `frontend/app/tokens.css` | `--color-band` / `--color-band-ink` for the platform pages' closing band; `--color-band-green*` for the How it works band |
 | `frontend/app/globals.css` | `.faq-list`: the questions list, shared with `/mcp` (2026-12-27) |
 
 ## Redirects on `/` (before paint)
 
 `LANDING_REDIRECT_SCRIPT` runs inline in the **root layout's `<head>`**
-(`app/layout.tsx`, concatenated after the theme and shell scripts), before
+(`app/layout.tsx`, concatenated after the theme, shell and session-stamp scripts), before
 anything paints. Until refinement 1 it was rendered by the landing page itself;
 a client-side navigation to `/` then made React re-create the `<script>`, which
 never runs and logs "Encountered a script tag while rendering React component".
@@ -46,13 +46,64 @@ and calls `location.replace()`, so no history entry is left behind:
 | `/?view=X` (old tab URLs, old bookmarks, old shortcuts) | `/app?view=X` | The tabs live on `/app` now |
 | `/?share-target=1&…`, `/?url=…`, `/?text=…`, `/?title=…` | `/app` + the same query | Share links from older installs, which still have the old `share_target.action` |
 | `/` in the installed shell (`data-shell="app"` or Capacitor native) | `/app` + the same query | The installed app is the tool, not a website |
+| `/` in a browser with a session stored (`<html data-session>`, 2026-12-27) | `/app` + the same query and hash | Owner: people who have signed in go straight to Analyze |
 | `/` in a browser | stays, shows the landing | |
 
 The installed check is repeated once at `DOMContentLoaded`, because the shell
 script in `app/layout.tsx` does the same (Capacitor's bridge can arrive late).
 
 `TOOL_QUERY_PARAMS = ["view", "share-target", "url", "text", "title"]`. Any
-other query (`?utm_source=…`) stays on the landing.
+other query (`?utm_source=…`) stays on the landing, unless a session is stored.
+
+### Signed-in visitors skip the landing (2026-12-27)
+
+Owner: someone who has signed in in this browser should not see the home
+page again; `/` takes them straight to Analyze.
+
+- **How it knows.** `SESSION_INIT_SCRIPT` (`infrastructure/authSessionStamp.ts`)
+  stamps `<html data-session>` when the provider's storage key is present.
+  It now runs before the redirect, which reads the attribute. Presence only:
+  the token is never read. No cookie, no server change. With sign-in
+  unconfigured the stamp script is empty, so nothing changes.
+- **Only `/`.** Every other route (`/mcp`, the three transcript pages,
+  `/privacy`, `/terms`, `/contact`, `/oauth/consent`, `/app?view=releases`)
+  stays open to signed-in people.
+- **No flash, no history entry.** The same `data-redirecting` +
+  `location.replace` as the other rules. Measured on :3005 with CDP lifecycle
+  events: the `/` document records no paint event at all, `/app` paints;
+  history holds `/app` only, and Back from it goes to the page before `/`.
+- **Client-side navigation** never runs the script, so the brand link
+  (AppNav) follows `useStoredSessionHint()`: signed in, it is the Analyze
+  tab's own link (same href, same in-place switch on `/app`, nothing at all
+  on Analyze itself, so a run or a typed link is left alone); otherwise `/`.
+  Prerendered as `/`; only the href changes after hydration. A click before
+  hydration is a full load of `/`, which redirects. The hint also listens to
+  `storage` (another tab signing in or out) and `pageshow` (back/forward
+  cache). `aria-current="page"` stays only on the signed-out landing.
+- **404.** Its "Home page" button is hidden while `data-session` is set
+  (`globals.css`, next to the installed shell's rule); "Open the app" stays.
+- **Back to an already loaded home page** after signing in (home page, then
+  Account by client navigation, sign in, Back): left as is. The page shows the
+  landing with the brand link already pointing at Analyze. Replacing it with
+  `/app` would not trap Back either (a replace leaves no entry), but it could
+  only happen after paint, as a visible jump, on a page the person just asked
+  to go back to. Their next full load of `/` goes to Analyze.
+- **Expired or broken session.** Never a loop: nothing on `/app` sends anyone
+  to `/`. Expired with the provider reachable: one hop to `/app`, the provider
+  drops the session, Account shows the sign-in form, and `/` shows the landing
+  again. Provider unreachable: they land on Analyze, which works as usual;
+  the provider retries the refresh for about 25 seconds (Account says
+  "Loading…" meanwhile), then the bar shows "Sign in" and Account shows "We
+  can’t confirm your sign-in right now" with Retry and Continue signed out.
+  A stored value the provider cannot read goes straight to that card. In both
+  cases `/` keeps going to `/app` until Retry or Continue signed out settles
+  it.
+- **Signed out**, here or in another tab: the stored session is removed, the
+  brand link goes back to `/`, and `/` shows the landing.
+- **Unchanged:** search engines (no stored session; the prerendered HTML is
+  the same, only the head script's text differs and the build hashes it for
+  the CSP), the installed app, old `/?view=` links, the Google return
+  (`/app?view=account&code=…`) and Stripe's (`/app?view=account&billing=…`).
 
 ### Capacitor: extensionless paths
 
@@ -683,3 +734,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · dark green band lifted (`#1A3D27` / `#224931`, 1.29:1 to tint), seam lines removed; What it’s good for + Works with one paper screen (`.landing-pair--paper`), Works with off tint; AI card white with a green label and inset green bar, new line, no line above Questions; closing block on a full-width tint band with a centred heading and a second paste box (`.landing-close`, `LinkStart` `labelHidden`)
 - 2026-12-27 · frontend agent · AI card's green side bar removed (owner); closing block made one shared `ClosingBlock` and used on the three platform pages, old `.landing-band` / `.landing-band-title` / `.landing-btn` CSS removed
 - 2026-12-27 · frontend agent · owner's choice: green band (`--color-band-green*`) is the button green #1A7F37 in both themes, tiles #125A27 (darker than the band), band text #FFFFFF / #CFE3D4 / #7EE787 in both themes (previous values in `design-direction-editorial.md`'s changelog)
+- 2026-12-27 · frontend agent · signed-in visitors skip the landing: session stamp moved before the redirect, which sends `/` with a stored session to `/app` (query and hash kept, no paint, no history entry); brand link goes to Analyze for a stored session (`useStoredSessionHint`, now also on `storage` and `pageshow`); 404's "Home page" hidden with `data-session`

@@ -151,10 +151,10 @@ const SHELL_INIT_SCRIPT = `(function(){var r=document.documentElement,s;try{s=lo
 if(s==="app"||s==="web"){r.setAttribute("data-shell",s);return;}r.setAttribute("data-shell",d()?"app":"web");
 if(r.getAttribute("data-shell")==="web"){document.addEventListener("DOMContentLoaded",function(){if(d())r.setAttribute("data-shell","app");});}})();`;
 
-/* All four pre-paint scripts, in the order they depend on each other: theme,
-   shell (stamps data-shell), then the two route-specific ones that read it —
-   the landing redirect (acts only on `/`, and on the Capacitor export's
-   extensionless routes) and the splash flag (acts only on the tool's own
+/* The pre-paint scripts, in the order they depend on each other: theme,
+   shell (stamps data-shell), the session stamp (data-session), then the two
+   route-specific ones that read them — the landing redirect (acts only on
+   `/`, and on the Capacitor export's extensionless routes) and the splash flag (acts only on the tool's own
    document). The route-specific two used to be rendered by their pages; they
    moved here in refinement 1 because a page's <script> is re-created by React
    on client navigation, which never runs it and logs an error. The root
@@ -163,12 +163,14 @@ if(r.getAttribute("data-shell")==="web"){document.addEventListener("DOMContentLo
    The Android font-scale script (refinement 14) goes first; it depends on
    nothing and only acts in the native app. See application/nativeFontScale.ts.
 
-   The key-presence stamp (2026-11-14, Android QA run 22) goes last and
-   depends on nothing: `data-byok` lets CSS drop the free-runs strip's
-   reserved height before hydration. See infrastructure/apiKeyStore.ts.
-   The session stamp (2026-11-14) follows it the same way: `data-session`
-   lets CSS drop the Gemini key page's held sign-in line for a signed-in
-   visit. See infrastructure/authSessionStamp.ts. The layout hints
+   The session stamp (2026-11-14) runs right after the shell script and
+   before the redirect (2026-12-27), because the redirect reads it: a
+   browser visit to `/` with a stored session goes straight to `/app`.
+   `data-session` also lets CSS drop the Gemini key page's held sign-in line
+   for a signed-in visit. See infrastructure/authSessionStamp.ts.
+   The key-presence stamp (2026-11-14, Android QA run 22) depends on
+   nothing: `data-byok` lets CSS drop the free-runs strip's reserved height
+   before hydration. See infrastructure/apiKeyStore.ts. The layout hints
    (2026-11-14) go last: `data-runs-spent` (the out-of-runs block's space on
    Analyze, until the stored reset time) and `data-plan-paid` (the Billing
    card's stand-in on Account). See infrastructure/layoutHints.ts. */
@@ -176,10 +178,10 @@ const PRE_PAINT_SCRIPT =
   FONT_SCALE_INIT_SCRIPT +
   THEME_INIT_SCRIPT +
   SHELL_INIT_SCRIPT +
+  SESSION_INIT_SCRIPT +
   LANDING_REDIRECT_SCRIPT +
   SPLASH_INIT_SCRIPT +
   BYOK_INIT_SCRIPT +
-  SESSION_INIT_SCRIPT +
   LAYOUT_HINTS_INIT_SCRIPT;
 
 export default function RootLayout({
