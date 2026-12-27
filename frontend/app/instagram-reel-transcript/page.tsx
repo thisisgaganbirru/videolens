@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { socialCard } from "@/infrastructure/socialCard";
+import RouteLink from "@/components/RouteLink";
 import PlatformPage from "@/components/PlatformPage";
 import "../landing.css";
 import "../platform.css";
@@ -79,9 +80,9 @@ export default function InstagramPage() {
             <>
               A Reel can be up to 3 minutes. In a carousel the lengths of all its videos are added together, and photos
               don’t count. If you sign in and{" "}
-              <a className="text-link" href="/app?view=api-key">
+              <RouteLink className="text-link" href="/app?view=api-key">
                 add your own Gemini key
-              </a>
+              </RouteLink>
               , the limit is 10 minutes. Google’s prices and limits for that key then apply.
             </>
           ),

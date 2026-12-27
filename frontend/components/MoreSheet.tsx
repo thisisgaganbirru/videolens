@@ -4,6 +4,7 @@ import type { MouseEvent, Ref } from "react";
 import Link from "next/link";
 import { ChevronRight, FileText, KeyRound, Mail, Shield, SunMoon, Tag, type LucideIcon } from "lucide-react";
 import { isPlainLeftClick } from "@/components/navClick";
+import RouteLink from "@/components/RouteLink";
 import { mainTabHref, type MainTab, type SelectTab } from "@/application/useMainTab";
 import type { ThemePreference } from "@/components/theme";
 
@@ -25,8 +26,8 @@ export type LegalRoute = "privacy" | "terms" | "contact";
 
 /**
  * One row. Three kinds, because the sheet holds three kinds of thing: a tab
- * that lives on `/app` (in-place navigation), a standalone route (a document
- * navigation, plain `<a>` so it also works from the offline page), and the
+ * that lives on `/app` (in-place navigation), a standalone route (a
+ * client-side page link; plain `<a>` on the offline page), and the
  * theme choice (System / Light / Dark).
  */
 export type MoreSheetRow =
@@ -78,6 +79,8 @@ type MoreSheetProps = {
   onChooseTheme: (preference: ThemePreference) => void;
   /** Fired by the dialog's own `close` event, however it closed. */
   onClose: () => void;
+  /** Page rows as plain `<a>` (document loads). /offline only. */
+  plainLinks?: boolean;
 };
 
 export default function MoreSheet({
@@ -88,6 +91,7 @@ export default function MoreSheet({
   themePreference,
   onChooseTheme,
   onClose,
+  plainLinks = false,
 }: MoreSheetProps) {
   /* The dialog has no padding of its own (it is on `.sheet-body`), so the only
      click whose target is the <dialog> element itself is one on ::backdrop. */
@@ -99,8 +103,8 @@ export default function MoreSheet({
     event.currentTarget.closest("dialog")?.close();
     if (!onSelectTab || !isPlainLeftClick(event)) return;
     event.preventDefault();
-    /* A sheet row is a step deeper, like Privacy and Terms (document
-       navigations): push, so Android hardware Back returns to the view the
+    /* A sheet row is a step deeper, like Privacy and Terms (pushed page
+       links): push, so Android hardware Back returns to the view the
        sheet was opened over (2026-11-26, Android QA run 25; a plain switch
        replaces the entry there, and Back from Releases went to Analyze).
        From one sheet view to another, replace: Back still skips to the view
@@ -168,19 +172,23 @@ export default function MoreSheet({
       );
     }
 
-    /* Plain <a>: the legal routes are also reached from /offline, which is
-       served from the service-worker cache where a client-side navigation
-       cannot resolve — the same reason the web footer uses plain anchors. */
+    /* A client-side link (2026-12-27), so the page changes without a reload;
+       plain `<a>` only on /offline (`plainLinks`), which is served from the
+       service-worker cache where it must not depend on the client router.
+       The row closes the sheet itself: a client-side navigation does not
+       dispose of an open modal the way a document load did. */
     return (
-      <a
+      <RouteLink
         className="sheet-row"
         href={row.href}
+        plain={plainLinks}
         aria-current={currentRoute === row.route ? "page" : undefined}
+        onClick={(event) => event.currentTarget.closest("dialog")?.close()}
       >
         {icon}
         <span className="sheet-label">{row.label}</span>
         <ChevronRight className="sheet-chevron" aria-hidden="true" />
-      </a>
+      </RouteLink>
     );
   };
 

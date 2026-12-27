@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { socialCard } from "@/infrastructure/socialCard";
+import RouteLink from "@/components/RouteLink";
 import PlatformPage, { Steps } from "@/components/PlatformPage";
 import "../landing.css";
 import "../platform.css";
@@ -73,9 +74,9 @@ export default function TikTokPage() {
           a: (
             <>
               Up to 3 minutes. For videos up to 10 minutes, sign in and{" "}
-              <a className="text-link" href="/app?view=api-key">
+              <RouteLink className="text-link" href="/app?view=api-key">
                 add your own Gemini key
-              </a>
+              </RouteLink>
               . Google’s prices and limits for that key then apply.
             </>
           ),

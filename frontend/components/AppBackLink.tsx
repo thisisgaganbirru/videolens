@@ -1,10 +1,11 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useEffect, type MouseEvent } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { isPlainLeftClick } from "@/components/navClick";
-import { hasInAppPrevious } from "@/application/backNavigation";
+import { hasInAppPrevious, stampInAppEntry } from "@/application/backNavigation";
 import { goToMainTab, isAppPath, mainTabHref } from "@/application/useMainTab";
 
 /* Hallmark · theme: editorial · component: back link (app shell; every shell on Privacy/Terms)
@@ -36,6 +37,14 @@ type AppBackLinkProps = {
 };
 
 export default function AppBackLink({ everywhere = false }: AppBackLinkProps) {
+  /* Reached by a `RouteLink` click (a client-side navigation): mark this
+     history entry as in-app, so Back works without a Navigation API too.
+     Keyed on the address, in case the page is kept rather than remounted. */
+  const pathname = usePathname();
+  useEffect(() => {
+    stampInAppEntry();
+  }, [pathname]);
+
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(event)) return;
     if (hasInAppPrevious()) {

@@ -4464,9 +4464,11 @@ h3 {
     align-items: center;
     min-height: 44px;
     color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
+    /* No underline in any state (owner, 2026-12-27). The muted colour, the
+       ink colour on hover and for the current page, and the focus outline
+       tell them apart. Not the header's ink pill: its padding would move the
+       links. */
+    text-decoration: none;
     transition: color var(--dur-short) var(--ease-out);
   }
   .foot-legal a[aria-current="page"] {

@@ -968,6 +968,33 @@
   }
 }
 
+/* Wide layout, very short window (under 40rem tall, 2026-12-27): below the
+   full-band range the page used to fall back to the old 5rem top padding,
+   and from about 600px tall the footer covered "Start analyzing". Here the
+   hero keeps the 1.5rem padding it has at 640px, and as the window gets
+   shorter the text moves up with it (1px per px, at most 2.5rem, which
+   lines it up with the top of the sample card) while the headline eases
+   down to the phone size, 2.5rem. Both equal their 640px values at 640px,
+   so nothing jumps there. The card may run under the footer. */
+@media (min-width: 60rem) and (max-height: 39.99rem) {
+  main[data-view="landing"] .landing {
+    padding-top: 0;
+  }
+  main[data-view="landing"] .landing-hero {
+    padding-block: var(--space-md);
+  }
+  main[data-view="landing"] .landing-intro {
+    position: relative;
+    top: max(100vh - 40rem, -2.5rem);
+  }
+  main[data-view="landing"] .landing-title {
+    font-size: min(
+      clamp(2.5rem, 0.6rem + 3.6vw, 3.375rem),
+      max(2.5rem, 3.375rem + (100vh - 40rem) * 0.15)
+    );
+  }
+}
+
 /* ---- questions (2026-12-27) ----
    Laid out like the MCP page's questions (owner, 2026-12-27): heading
    centred, the list in the shared narrow column on the page's centre line.

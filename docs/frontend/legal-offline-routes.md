@@ -490,8 +490,10 @@ without a size jump, which in a single-face type system is otherwise expensive.
   inside it.
 - **Plain `<a>` in the offline footer, not `next/link`.** This page is served
   from cache with the network down, where a client-side RSC navigation cannot
-  resolve. `HomeScreen`'s footer uses plain anchors too; `LegalShell` uses
-  `Link`, which is correct for pages that are only reached online.
+  resolve. Since 2026-12-27 it is the only page that does this: `/offline`
+  passes `plainLinks` to `SiteFooter` and `BottomTabBar`, and every other page
+  gets client-side links (`RouteLink`, see app-shell-layout.md, "Page links
+  without a reload").
 - **Legal copy and effective dates are byte-identical** to the pre-redesign
   versions. These are policy documents; the Terminal port restyled them only.
 
@@ -611,6 +613,9 @@ registered and `setOffline(true)`:
 Also verified offline: `next/link` navigation *between* cached documents works
 (footer Privacy → Terms lands on Terms of Use), and the crumb `back` link from
 `/privacy` correctly reaches `/offline`.
+(2026-12-27: the footer was plain `<a>` then; it is now client-side on every
+page but /offline, and with the network cut a click fails its data request and
+Next starts a document load, which the worker answers.)
 
 **A cold offline start is now proven**, which the previous note recorded as
 unproven because the CSS was arriving from the browser's HTTP cache rather than
@@ -700,7 +705,8 @@ Two honest costs:
   Next falls back to a full document navigation, which the worker answers
   correctly. Measured: every offline navigation succeeded, and the only failed
   requests in the whole offline run were `?_rsc=` ones. Cosmetic console noise,
-  no user-visible effect.
+  no user-visible effect. (2026-12-27: the footer, More sheet and text links use
+  `RouteLink` with `prefetch={false}`, so they add no prefetches.)
 - **Whichever build runs last owns `public/sw.js`.** Running `npm run build`
   then `npm run build:mobile` leaves the file describing the *export's* assets.
   Harmless in practice — the Dockerfile runs only `npm run build`, and the
@@ -1000,4 +1006,5 @@ share the one column, and nothing (no rule or divider) runs past it.
 - 2026-12-27 · frontend agent · owner: "full width, not a narrow column". Privacy, Terms and Contact run the nav's full width; from 60rem each section is heading left, text to the right edge between hairlines (`.legal-body` wrapper); phones unchanged; `--measure-legal` deleted
 - 2026-12-27 · frontend agent · Back link on Privacy, Terms and Contact brought up under the nav (1.25rem top padding), enlarged and spaced evenly from the title; see app-shell-layout.md
 - 2026-12-27 · frontend agent · `/oauth/consent` no longer shares `.legal-page` (it has its own `.consent-page` column); Privacy, Terms and Contact unchanged
+- 2026-12-27 · frontend agent · plain-anchor rule narrowed to /offline: `SiteFooter plainLinks` and `BottomTabBar plainLinks` there, client-side `RouteLink` everywhere else; offline fallback re-measured (dev): with the network cut, a footer click on /privacy fails its data request and Next starts a document load of /terms; footer links have no underline
 - 2026-12-27 · frontend agent · Privacy "Signing in": new paragraph after the account-record one, saying Google shares the name and profile picture link, Supabase keeps them, we do not use or save them; the deletion paragraph now says copies of the name and picture link (Google sign-in) can also stay up to about 7 days in backups and logs. Wording approved by the owner; effective date unchanged

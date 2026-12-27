@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { socialCard } from "@/infrastructure/socialCard";
+import RouteLink from "@/components/RouteLink";
 import PlatformPage from "@/components/PlatformPage";
 import "../landing.css";
 import "../platform.css";
@@ -73,9 +74,9 @@ export default function YouTubePage() {
           a: (
             <>
               Up to 3 minutes for everyone. If you sign in and{" "}
-              <a className="text-link" href="/app?view=api-key">
+              <RouteLink className="text-link" href="/app?view=api-key">
                 add your own Gemini key
-              </a>
+              </RouteLink>
               , up to 10 minutes, at Google’s prices and limits for that key. An hour-long talk won’t work.
             </>
           ),

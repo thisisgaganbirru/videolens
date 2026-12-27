@@ -10,6 +10,7 @@ shells").
 - `frontend/components/HomeScreen.tsx` — the shell for one tab: nav band, active view, footer band. Takes the tab as a prop; `RoutedHomeScreen` (same file) is the variant that reads it from the URL. Also the single caller of `useCapabilities()` — see `capability-reporting.md`.
 - `frontend/components/AppNav.tsx` — the top bar as one component: brand, the four tab links (desktop, web shell), theme toggle, phone hamburger + full-screen menu panel. Exports `TAB_LABEL`. Rendered by `HomeScreen`, `LegalShell` and `/offline`.
 - `frontend/components/SiteFooter.tsx` — the web shell's footer (one copy; was three).
+- `frontend/components/RouteLink.tsx` — the link to another page: client-side (`next/link`, no prefetch), plain `<a>` on /offline only (2026-12-27).
 - `frontend/components/BottomTabBar.tsx` — the installed-app dock: Analyze, History, Account (only when sign-in is available, 2026-11-14), More. Owns the More sheet's open state.
 - `frontend/components/MoreSheet.tsx` — the More `<dialog>`; contents are `MORE_SHEET_GROUPS` (data).
 - `frontend/components/shell.ts` — `ShellMode`, `SHELL_STORAGE_KEY`; `navClick.ts` — `isPlainLeftClick` shared by every nav.
@@ -69,7 +70,7 @@ History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** e
 De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
-**Footer** is a compact bar — "VideoLens AI" left, underlined Privacy/Terms right, full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+**Footer** is a compact bar — "VideoLens AI" left, MCP, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
 Below 32rem in the web shell it **ends the page and scrolls with it** (since 2026-12-27, owner: "the footer is also sticking"; it was `position: sticky; bottom: 0`). On a page shorter than the screen `margin-top: auto` and the shell's `min-height: 100%` keep it on the bottom edge. Its paper fill and the bottom safe-area padding stay. From 32rem nothing changed: nav and footer fixed, the middle scrolls.
 
 ## Responsive model
@@ -122,7 +123,7 @@ confined to the phone-width app shell: the rule is "same chrome on every route
 
 - **Content never sits under the dock.** *(Refinement 1: the dock is now `position: sticky` in flow at the end of `.shell`, not `position: fixed`, so the shell's old bottom padding is 0 and the scroller simply ends where the dock begins.)* See "Refinement 1" below.
 - **Top bar is sticky, full-bleed.** `.viewport` is `container-type: inline-size`; `.nav-wrap` and `.page-end` break out of the shell's gutter with `margin-inline: calc((100% - 100cqi) / 2)` + matching padding — full width without `100vw` (which counts the scrollbar and causes horizontal scroll).
-- **More sheet** is a native modal `<dialog>` opened with `showModal()`: top layer, inert page, Escape via `cancel`, `::backdrop` click closes (dialog has no own padding, so only a backdrop click targets the element), focus returns to More on every close path. Add rows by editing `MORE_SHEET_GROUPS` — three row kinds: `tab` (in-place nav on `/`), `route` (plain `<a>`, works from `/offline`), `theme` (a System/Light/Dark radio group since refinement 4, THM-01; see "Refinement 13" for how it fits at large text).
+- **More sheet** is a native modal `<dialog>` opened with `showModal()`: top layer, inert page, Escape via `cancel`, `::backdrop` click closes (dialog has no own padding, so only a backdrop click targets the element), focus returns to More on every close path. Add rows by editing `MORE_SHEET_GROUPS` — three row kinds: `tab` (in-place nav on `/`), `route` (a client-side `RouteLink` since 2026-12-27; plain `<a>` only on `/offline`, through `plainLinks`), `theme` (a System/Light/Dark radio group since refinement 4, THM-01; see "Refinement 13" for how it fits at large text).
 - **Cascade-layer trap.** The responsive `@media` blocks in `globals.css` are *unlayered*, so they beat anything in `@layer components` regardless of specificity. The ≥ 48rem `.nav-links { display: flex }` is therefore written `:root:not([data-shell="app"]) .nav-links` — unscoped, it would resurrect the links in app mode. Any new unlayered responsive rule touching chrome needs the same guard.
 
 ### App-shell Back link (2026-11-01)
@@ -137,7 +138,7 @@ and iOS standalone has no back button.
 
 - **Visibility is CSS.** `.app-back` is `display: none`; `:root[data-shell="app"] .app-back` is `inline-flex`. Same layer (`components`), no media query, so it shows at every app width (an iPad in standalone has no back button either). `data-shell` is stamped pre-paint, so no flash; `display: none` keeps it out of the tab order and the accessibility tree in the web shell (measured: 0 `link "Back"` in phone web and 1366, 1 in app).
 - **Look (2026-12-27, owner: "squeezed", floating under the nav, then "stuck to the title").** Lucide `ChevronLeft` at 20px + "Back", Hanken 16px/500, `--color-ink-2`; 8px between the chevron's stroke and the word; the chevron's visible stroke (8 of its 24 units in) on the logo's and title's left edge, not its box. Privacy, Terms and Contact, and Gemini key and Releases in the installed app, start 1.25rem under the nav, so the word is 24px below the nav's line; below the link a positive margin (`--app-back-after`, 0.5rem; 0.125rem under 48rem, where the title is smaller) puts the word 27-28px above the title's capitals on desktop and 20-21px on phones, measured from screenshot pixels at 1440, 1024, 768 and 390, light and dark, web and installed shell (Account, Gemini key, Releases, Privacy). Target 73x44, no overflow. Earlier look, superseded: Lucide `ChevronLeft` + "Back", Hanken 15px/500, `--color-muted`, ink on hover/active/focus, 2px `--color-focus` ring (`outline-offset: 0`, `--radius-control`). The 44px target is padding pulled out with negative margins (12px up into the column's top padding, 6px left so the chevron sits on the title's edge), so the title moves down only ~32px: measured at 390×844 app, title top 132 vs 100 in the web shell; link box 69×44.
-- **Behaviour** (`application/backNavigation.ts` → `hasInAppPrevious()`). A real `<Link href="/">` (middle-click / copy link = Analyze). Plain left-click: if the previous history entry is in-app → `history.back()` (returns to the view the user came from: a tab on `/` or a legal route); else on `/` → `goToMainTab("analyze")` (push, like any tab switch); else (legal route opened cold) the link navigates to `/`. "In-app previous" is, in order: Navigation API `navigation.currentEntry.index > 0` (same-origin entries only); else the `videolensInApp` marker `goToMainTab` now writes into every entry it pushes (Next's patched `pushState` keeps its own `__NA`/tree keys beside it — measured); else a same-origin `document.referrer` (Privacy/Terms are document navigations from the More sheet's plain `<a>`).
+- **Behaviour** (`application/backNavigation.ts` → `hasInAppPrevious()`). A real `<Link href="/">` (middle-click / copy link = Analyze). Plain left-click: if the previous history entry is in-app → `history.back()` (returns to the view the user came from: a tab on `/` or a legal route); else on `/` → `goToMainTab("analyze")` (push, like any tab switch); else (legal route opened cold) the link navigates to `/`. "In-app previous" is, in order: Navigation API `navigation.currentEntry.index > 0` (same-origin entries only); else the `videolensInApp` marker `goToMainTab` now writes into every entry it pushes (Next's patched `pushState` keeps its own `__NA`/tree keys beside it — measured); else a same-origin `document.referrer` (for a page reached by a document load). Since 2026-12-27 the sheet rows, the footer and the text links to Privacy/Terms are client-side, which keeps the old referrer, so `RouteLink` and `AppBackLink` put the marker on those entries instead (see "Page links without a reload").
 - **Measured** (Playwright, mocked `/api`, app shell 390×844), with and without the Navigation API (`window.navigation` shadowed to `undefined`): Analyze → More → API key → Back = `/` Analyze; History → More → Releases → Back = `/?view=history`; History → More → Privacy → Back = `/?view=history`; Analyze → More → Terms → Back = `/`; cold `/?view=api-key`, `/?view=releases`, `/privacy`, `/terms` → Back = `/` Analyze. 16/16 pass.
 - **Not covered:** a tab view reached by a *Next router* navigation (e.g. the More sheet's API key row tapped on `/privacy`) on a browser **without** the Navigation API has no marker and no useful referrer, so Back goes to Analyze instead of the legal page. Chromium and Safari 26+ take the Navigation API path and are unaffected.
 
@@ -1057,6 +1058,53 @@ at 390, the same on both pages). The list's rules are one shared
 `.faq-list` block in `globals.css`; the copies in `connect.css` and
 `landing.css` are gone. See `landing-page.md`.
 
+## Page links without a reload (2026-12-27)
+
+Max: moving from one page to another (MCP, Privacy, Terms) reloaded the whole
+site. The footer and the More sheet's page rows were plain `<a>` on every page,
+because /offline shares them. Now they are client-side links.
+
+- `components/RouteLink.tsx` is the one link for moving to another page:
+  `next/link` with `prefetch={false}`, or a plain `<a>` when `plain` is set.
+  `SiteFooter` and the More sheet's route rows use it, and so do the text links
+  to Privacy, Terms and app tabs (Contact, the three transcript pages, /mcp,
+  the Gemini key page and the Analyze terms line).
+- Only /offline asks for plain links: `<SiteFooter plainLinks />` and
+  `<BottomTabBar plainLinks />` (passed to `MoreSheet`). Nothing guesses it from
+  the address.
+- A route row closes the sheet itself before navigating: a client-side
+  navigation does not dispose of the open modal the way a document load did.
+- Back without a Navigation API (older iOS): a client-side link leaves the
+  referrer unchanged, so `RouteLink` notes the target (`noteInAppNavigation`)
+  and `AppBackLink` stamps the `videolensInApp` marker on the new entry
+  (`stampInAppEntry`). Measured with `window.navigation` removed: History, then
+  Privacy from the sheet or the footer, then Back lands on History.
+- `prefetch={false}`: the footer is on every page (always visible on desktop),
+  so default prefetching would fetch four pages' data on every load, /app
+  included. From the 2026-12-05 build, a page's data is about 4 to 6 KB
+  gzipped plus a small tree file each (no /mcp or /contact in that build); an
+  estimate. Without prefetch a click waits for one request; nothing reloads.
+
+Measured on the dev server (3005), headless Chromium: every footer link from
+/, /app, /mcp, /privacy, /terms, /contact and /tiktok-transcript, the sheet rows
+and the text links keep the same document. The new page opens at the top
+(every scroller), title, canonical link and the footer's `aria-current` update,
+focus goes to the body, no dialog stays open, and Back returns in the same
+document, the sign-in page (`/app?view=account`) included. Each public page
+and /app opened cold vs reached by a click from / and from /tiktok-transcript,
+and back again: element positions identical at 1529x726 and 390x844, light
+and dark, and pixels identical once images have settled (the first pass's
+differences on /mcp were an early screenshot; cold vs cold showed the same).
+Computed styles of every element compared at 1529x726, light, for /mcp,
+/privacy, /app, /contact and /. Page CSS (landing.css,
+platform.css, connect.css) stays loaded after leaving its page, which changes
+nothing because every rule in them is scoped to their own pages' classes.
+
+Still a document load: links on /offline (by design), and links from the 404
+page, where Next loads a new document for every link, the existing "Open the
+app" and header tabs included (measured on the dev server). Not verified here: the service worker and the
+Capacitor export (both need a production build).
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1109,3 +1157,4 @@ at 390, the same on both pages). The list's rules are one shared
 - 2026-12-27 · frontend agent · Back link: 16px ink-2 text, 20px chevron with its stroke on the title edge, 8px to the word, 24px under the nav and 27-28px (desktop) / 20-21px (phone) above the title, measured from pixels; Gemini key and Releases in the installed app get the legal pages' 1.25rem top padding
 - 2026-12-27 · Claude (project thread) · History joins the `--frame-content` width rule (run-history.md)
 - 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)
+- 2026-12-27 · frontend agent · footer, More sheet page rows and text links to other pages navigate client-side through `RouteLink` (no reload); plain `<a>` only on /offline via `plainLinks`; sheet rows close the sheet; Back marker for client-side links; footer links lose their underline

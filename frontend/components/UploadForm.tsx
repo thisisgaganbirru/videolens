@@ -11,6 +11,7 @@ import { goToMainTab, mainTabHref } from "@/application/useMainTab";
 import { FALLBACK_LIMITS, durationLabel } from "@/application/useMediaLimits";
 import { ACCOUNT_FREE_RUNS_PER_DAY, PAID_RUNS_PER_DAY } from "@/application/accountAllowance";
 import { isPlainLeftClick } from "@/components/navClick";
+import RouteLink from "@/components/RouteLink";
 import { parseMediaLink } from "@/domain/mediaLink";
 import { MEDIA_FILE_ACCEPT, readTermsAccepted, writeTermsAccepted } from "@/components/mediaTerms";
 
@@ -574,13 +575,13 @@ export default function UploadForm({
         </span>
         <span>
           I will only submit media I own or am allowed to process, and I agree to the{" "}
-          <a className="text-link" href="/terms">
+          <RouteLink className="text-link" href="/terms">
             Terms
-          </a>{" "}
+          </RouteLink>{" "}
           and{" "}
-          <a className="text-link" href="/privacy">
+          <RouteLink className="text-link" href="/privacy">
             Privacy Policy
-          </a>
+          </RouteLink>
           .
         </span>
       </label>

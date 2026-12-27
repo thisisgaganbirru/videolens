@@ -45,9 +45,12 @@ type BottomTabBarProps = {
   /** Draw the Account dock item (auth phase 2); off unless `/app` says
    *  sign-in is available. */
   showAccount?: boolean;
+  /** The More sheet's page rows as plain `<a>`. Set by /offline only, which
+   *  must not depend on the client router (see `RouteLink`). */
+  plainLinks?: boolean;
 };
 
-export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, showAccount = false }: BottomTabBarProps) {
+export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, showAccount = false, plainLinks = false }: BottomTabBarProps) {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -125,6 +128,7 @@ export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, sho
         themePreference={preference}
         onChooseTheme={handleChooseTheme}
         onClose={handleSheetClose}
+        plainLinks={plainLinks}
       />
     </>
   );
