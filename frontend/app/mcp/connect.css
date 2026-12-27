@@ -2,10 +2,14 @@
  * landing's own sheet is not loaded here, so the few shapes they have in
  * common are declared again under these names. */
 
+/* Between the nav's content edges, as on the landing (2026-12-27): the
+   shell's content width from --frame-content (globals.css), because the
+   scroller's own box is a classic scrollbar narrower on its right. The end
+   margin goes negative by that bar so it never scrolls sideways. */
 .connect {
-  width: 100%;
-  max-width: 68rem;
-  margin-inline: auto;
+  width: var(--frame-content);
+  max-width: none;
+  margin-inline: 0 calc(100% - var(--frame-content));
   padding-block: var(--space-lg) var(--space-xl);
   min-width: 0;
 }
@@ -748,7 +752,7 @@
 /* ---- questions ---- */
 .connect-faq {
   margin: var(--space-sm) auto 0;
-  max-width: 48rem;
+  max-width: var(--column-width);
 }
 .connect-faq details {
   border-bottom: var(--rule-w) solid var(--color-border-strong);
@@ -839,8 +843,6 @@
     grid-template-columns: 14rem minmax(0, 1fr) 14rem;
     gap: var(--space-lg) var(--space-md);
     align-items: center;
-    /* As wide as the page allows, past the text column. */
-    margin-inline: calc(-1 * clamp(0rem, (100vw - 74rem) / 2, 3rem));
   }
   .connect-intro {
     grid-column: 2;

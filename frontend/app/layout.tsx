@@ -8,6 +8,7 @@ import { LANDING_REDIRECT_SCRIPT } from "@/application/landingRedirect";
 import { SPLASH_INIT_SCRIPT } from "@/application/firstRunScripts";
 import { FONT_SCALE_INIT_SCRIPT } from "@/application/nativeFontScale";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_NOINDEX, SITE_URL } from "@/infrastructure/siteOrigin";
+import { socialCard } from "@/infrastructure/socialCard";
 import { BYOK_INIT_SCRIPT } from "@/infrastructure/apiKeyStore";
 import { SESSION_INIT_SCRIPT } from "@/infrastructure/authSessionStamp";
 import { LAYOUT_HINTS_INIT_SCRIPT } from "@/infrastructure/layoutHints";
@@ -48,11 +49,16 @@ const newsreader = Newsreader({
    inherited from here. `metadataBase` is what turns the relative icon, image
    and canonical paths into absolute URLs (infrastructure/siteOrigin.ts).
 
-   The Open Graph / Twitter card is one site-level image (`public/og.png`,
-   1200×630, rendered from the landing hero) rather than a per-page one: the
-   four public pages are one product, and a legal page's link preview should
-   still show the product. `alt` is the hero's own line. See
-   docs/frontend/seo-and-discovery.md. */
+   The link-preview card here is only the fallback. Until 2026-12-27 it was
+   the one card for the whole site, on the argument that the public pages are
+   one product; but Next replaces a page's `openGraph`/`twitter` objects
+   rather than merging them, so every page inherited this `og:url` of "/" and
+   the home page's title, and a shared /mcp or /privacy link said it was the
+   home page. Each public page (/, /app, /mcp, /privacy, /terms) now sets its
+   own card through `socialCard` (infrastructure/socialCard.ts), with its own
+   1200x630 image in public/og/; the 404 page sets one with no address. What
+   is left here (`public/og.png`, no `og:url`) covers any page that forgets.
+   See docs/frontend/seo-and-discovery.md. */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE_NAME,
@@ -69,27 +75,12 @@ export const metadata: Metadata = {
     ],
     apple: "/apple-touch-icon.png",
   },
-  openGraph: {
-    type: "website",
-    siteName: SITE_NAME,
+  ...socialCard({
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    url: "/",
-    images: [
-      {
-        url: "/og.png",
-        width: 1200,
-        height: 630,
-        alt: "VideoLens AI. Turn any short video into clean notes.",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: SITE_NAME,
-    description: SITE_DESCRIPTION,
-    images: ["/og.png"],
-  },
+    image: "/og.png",
+    alt: "VideoLens AI. Turn any short video into clean notes.",
+  }),
   /* Only the dev deployment sets NEXT_PUBLIC_NOINDEX; production inherits the
      browser default (index, follow), so nothing is written there. */
   ...(SITE_NOINDEX ? { robots: { index: false, follow: false } } : {}),

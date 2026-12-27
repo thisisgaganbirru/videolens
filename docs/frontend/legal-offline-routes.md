@@ -836,6 +836,19 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
   `videolens-media-terms-v3` were **not** bumped, as with the earlier draft
   edits: the owner decides when the drafts become binding.
 
+## Widths, 404 buttons and previews (2026-12-27)
+
+- Privacy and Terms (`.legal-page`) are 46rem (`--column-width`, was 43.5rem),
+  centred on the nav: 352 to 1088 at 1440, the same edges as Analyze's intake
+  and the `/mcp` questions. The text keeps its reading measure.
+- The 404's two buttons ("Open the app", "Home page") take one width when they
+  stack: below 18.25rem (the pair's own ~289px, rounded up) the row is a container and both fill
+  it. Measured: 320 both 288px (were 146 and 131), 360 and 390 unchanged on
+  one row. Height unchanged (44px). The installed shell shows one button there
+  and is left alone.
+- `/privacy`, `/terms` and the 404 each set their own link preview
+  (`seo-and-discovery.md`); the 404's has no address.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported privacy/terms/offline off the Midnight Glass classes
@@ -869,3 +882,4 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 2026-11-14 · frontend agent · Privacy: new "Saved runs on the paid plan" section (draft), Information retained and History point to it, account deletion described as a 30-day hold that completes within 30 days, billing records removed when deletion completes; Terms "Paid plan": restore comes back on the free plan, saved runs' retention; Contact placeholder and draft markers kept; effective date and terms key unchanged (flagged)
 - 2026-11-14 · frontend agent · Privacy and Terms effective date bumped to November 14, 2026 (paid saved runs, 30-day hold); terms key `videolens-media-terms-v4` (v3 retired, everyone re-confirms once). Draft markers and placeholder contact unchanged
 - 2026-12-26 · Claude (run media) · Privacy, Information retained: pictures an API client asks for are kept for the same hour. Effective date and terms key unchanged (owner to decide)
+- 2026-12-27 · frontend agent · Privacy/Terms column 46rem centred on the nav; 404 buttons share one width when stacked; own link previews for Privacy, Terms and the 404

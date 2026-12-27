@@ -108,6 +108,26 @@ h3 {
   }
 }
 
+/* The shell's content width as a length (2026-12-27): the nav's and footer's
+   content edges, 74rem between the gutters on a wide window. Registered so it
+   is computed once, on `.shell`, against `.viewport` (its container), and
+   inherited as pixels: inside a size container (the landing and intake
+   scrollers on desktop) a bare `100cqi` would measure that container
+   instead.
+
+   Why columns need it: the scroller (`main.view-scroll`) keeps a classic
+   scrollbar's room on its right edge only, so its content box is narrower
+   than the nav's by the scrollbar and anything centred in it sits half a
+   scrollbar left of the nav (7px with a 14px bar). A column that sizes and
+   offsets itself from this length instead lines up with the nav on both
+   sides whatever the bar's width (none on touch screens, where it is an
+   overlay and the two are the same). See `.intake-layout, .legal-page` below. */
+@property --frame-content {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer components {
   /* ========================================================================
      SHELL — nav band / active view (flex:1) / footer band, inside one viewport
@@ -147,6 +167,32 @@ h3 {
        on the bottom edge of a short page. */
     flex: 0 0 auto;
     min-height: 100%;
+    /* This box's content width (see @property --frame-content at the top):
+       its border box is `min(100cqi, --shell-width)` and it carries the
+       gutter as padding. */
+    --frame-content: calc(
+      min(100cqi, var(--shell-width)) -
+        2 * max(var(--page-gutter), var(--safe-left), var(--safe-right))
+    );
+  }
+
+  /* Columns that line up with the nav rather than with the scroller's
+     narrower content box (2026-12-27). A narrow column takes the shared
+     --column-width and is offset from the shell's content edge by half of
+     what is left, so it is centred on the nav's centre line; the landing and
+     MCP pages set the full --frame-content width the same way in their own
+     sheets. The end margin is written out (`100%` minus the rest) so that it
+     goes negative by the scrollbar's width when it has to: an implicit used
+     margin did not stop Chrome counting the scroller's end padding past the
+     column as horizontal overflow (measured: 15px of sideways scroll at
+     1440). With no classic scrollbar this is exactly `margin-inline: auto`. */
+  .intake-layout,
+  .legal-page {
+    --frame-column: min(var(--column-width), var(--frame-content));
+    --frame-start: calc((var(--frame-content) - var(--frame-column)) / 2);
+    width: var(--frame-column);
+    max-width: none;
+    margin-inline: var(--frame-start) calc(100% - var(--frame-start) - var(--frame-column));
   }
 
   /* Analyze is the exception on mobile: the results pane bounds itself and
@@ -1291,16 +1337,62 @@ h3 {
   .tab-more--start {
     left: calc(-1 * var(--tab-bleed));
     justify-content: flex-start;
-    background: linear-gradient(to right, var(--color-surface) 70%, transparent);
   }
   .tab-more--end {
     right: calc(-1 * var(--tab-bleed));
     justify-content: flex-end;
-    background: linear-gradient(to left, var(--color-surface) 70%, transparent);
   }
   .tab-scroller[data-more-start="true"] .tab-more--start,
   .tab-scroller[data-more-end="true"] .tab-more--end {
     display: inline-flex;
+  }
+  /* The edge fade (2026-12-27): a mask on the row itself, not a gradient
+     painted in the card's colour, so it works on any surface in both
+     themes, and in the landing's sample card, which has no chevrons. Shown
+     only on the side that has more (useScrollEdges sets the attributes),
+     so it is gone at the end of the scroll and whenever all four tabs fit.
+     48px wide, the same as scroll-padding-inline, so a chosen or focused tab
+     always stops clear of it, focus ring included. A second, solid layer
+     keeps the bottom 6px (the 4px focus-ring padding and the 2px active
+     underline sitting on the 1px row rule) fully drawn, so the rule and the
+     underline never fade. A mask does not change hit testing: the tabs
+     under it still take taps, and the row's height is unchanged. Where
+     masks are unsupported the row simply has no fade, as before. */
+  .tab-scroller > .tab-list {
+    --fade-start: 0px;
+    --fade-end: 0px;
+  }
+  .tab-scroller[data-more-start="true"] > .tab-list {
+    --fade-start: 48px;
+  }
+  .tab-scroller[data-more-end="true"] > .tab-list {
+    --fade-end: 48px;
+  }
+  .tab-scroller:is([data-more-start="true"], [data-more-end="true"]) > .tab-list {
+    -webkit-mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      ),
+      linear-gradient(#000, #000);
+    -webkit-mask-size: 100% 100%, 100% 6px;
+    -webkit-mask-position: 0 0, 0 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      ),
+      linear-gradient(#000, #000);
+    mask-size: 100% 100%, 100% 6px;
+    mask-position: 0 0, 0 100%;
+    mask-repeat: no-repeat;
   }
 
   .panel {
@@ -2410,11 +2502,17 @@ h3 {
   /* The centred page column. The title's cap line sits ~32px under the nav
      on a phone and ~64px at 1280, as the boards measure. */
   .key-page,
-  .releases,
-  .legal-page {
+  .releases {
     width: 100%;
     max-width: 43.5rem;
     margin-inline: auto;
+  }
+  /* Privacy and Terms take the shared narrow column (--column-width, the
+     intake's 46rem, 2026-12-27; width and centring are set with the intake's
+     in the SHELL block); their text keeps the reading measure (.legal-copy). */
+  .key-page,
+  .releases,
+  .legal-page {
     padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
     padding-bottom: var(--space-xl);
     min-width: 0;
@@ -3759,6 +3857,24 @@ h3 {
     min-height: 3rem;
     padding-inline: 1.5rem;
   }
+  /* When the 404 pair cannot share a row (under ~330px), both buttons take
+     the column's width instead of stacking at two widths (2026-12-27). The
+     row is stretched to the column so it can be a size container (a
+     centred, shrink-wrapped one would measure 0); with the buttons centred
+     inside it nothing moves while they fit. 18.25rem is the pair's own
+     width on one row at 1rem (both buttons plus the gap, about 289px)
+     rounded up, so the switch follows the text size and a sub-pixel
+     overflow never wraps into two unequal buttons. The installed shell shows one button there, so
+     it is left alone. */
+  .not-found-actions {
+    align-self: stretch;
+    container: not-found-actions / inline-size;
+  }
+  @container not-found-actions (width < 18.25rem) {
+    :root:not([data-shell="app"]) .not-found-actions > .not-found-action {
+      flex: 1 1 100%;
+    }
+  }
   /* The installed app never shows the landing page (refinement 8, NF-01). */
   :root[data-shell="app"] .not-found-action--web {
     display: none;
@@ -4344,10 +4460,9 @@ h3 {
      rem, so it scales with the text. Narrower windows simply fill the
      gutters and wrap. */
   .intake-layout {
-    width: 100%;
+    /* width, max-width and centring: the shared narrow column (SHELL block,
+       --column-width, which is this 46rem) */
     min-width: 0;
-    max-width: 46rem;
-    margin-inline: auto;
     padding-block: var(--space-md) var(--space-md);
     display: grid;
     grid-template-columns: minmax(0, 1fr);

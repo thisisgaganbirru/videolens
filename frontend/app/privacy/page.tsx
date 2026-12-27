@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
+
+const DESCRIPTION =
+  "How VideoLens AI handles your media, what the server keeps for an hour, what it saves for you on Plus, and what stays only in your browser.";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description:
-    "How VideoLens AI handles your media, what the server keeps for an hour, what it saves for you on Plus, and what stays only in your browser.",
+  description: DESCRIPTION,
   alternates: { canonical: "/privacy" },
+  ...socialCard({
+    title: "Privacy · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/privacy",
+    image: "/og/privacy.png",
+    alt: "VideoLens AI privacy: what happens to your video. It is deleted when the run finishes, the result is kept for about an hour, and your History stays in your browser.",
+  }),
 };
 
 export default function PrivacyPage() {

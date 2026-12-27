@@ -112,7 +112,8 @@ Use the real token names only.
 
 `--radius-card` 20px, `--radius-control` 12px, plus 16px and pill (999px).
 `--page-gutter: clamp(1rem, 4vw, 3rem)`; `--shell-width` is 74rem of content +
-two max gutters. Touch targets ≥ 44px; focus is a 2px accent outline at 2px
+two max gutters. `--column-width` (46rem, 2026-12-27) is the one narrow
+column: Analyze's intake, Privacy, Terms and both question lists. Touch targets ≥ 44px; focus is a 2px accent outline at 2px
 offset everywhere.
 
 ## Shell mode
@@ -156,3 +157,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-11-01 · frontend agent (Phase 4, boards) · pages rebuilt to design/phase4-boards/; `.view-title` (and History's title) now clamp(2.25rem, 1.75rem + 1.6vw, 3rem) = 36px phone / 48px at 1280 to match the boards; new `.release-latest` pill reuses accent-strong on accent-soft (already audited both themes); no token change
 - 2026-11-01 · frontend agent (Phase 5c) · added --color-band / --color-band-ink (landing closing band) with computed contrast
 - 2026-11-06 · lead (videolens-ac) · design/ untracked and gitignored before the PR into dev; noted that the boards these docs cite are local-only
+- 2026-12-27 · frontend agent · `--column-width` token (46rem, the shared narrow column)

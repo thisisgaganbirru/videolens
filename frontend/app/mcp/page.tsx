@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/AppNav";
@@ -20,11 +21,20 @@ import "./connect.css";
  * their own computer. When it is hosted, the three steps become "add the link
  * and sign in"; the rest of the page stands. */
 
+const DESCRIPTION =
+  "Use VideoLens from Claude, Cursor, Codex or any app that runs MCP servers. Paste a video link and ask about it: transcript, on-screen text and notes, in the chat.";
+
 export const metadata: Metadata = {
   title: "MCP for Claude, Cursor and Codex",
-  description:
-    "Use VideoLens from Claude, Cursor, Codex or any app that runs MCP servers. Paste a video link and ask about it: transcript, on-screen text and notes, in the chat.",
+  description: DESCRIPTION,
   alternates: { canonical: "/mcp" },
+  ...socialCard({
+    title: "MCP for Claude, Cursor and Codex · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/mcp",
+    image: "/og/mcp.png",
+    alt: "VideoLens MCP server. Let your AI watch the video, in Claude Code, Claude Desktop, Cursor or Codex.",
+  }),
 };
 
 const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode }[] = [

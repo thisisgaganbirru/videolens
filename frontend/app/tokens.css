@@ -116,6 +116,12 @@
      1184px between the two 48px gutters on the 1280 board) plus those gutters,
      because .shell is border-box and carries the gutter as padding. */
   --page-gutter: clamp(1rem, 4vw, 3rem);
+  /* The one narrow column (2026-12-27): Analyze's intake, Privacy and Terms,
+     and both FAQ lists share it, so their edges line up from page to page.
+     46rem is the intake's width, set by the owner on 2026-11-14 ("don't wrap
+     anything, extend the box"); the others were widened to match. Text inside
+     keeps its own reading measure (--measure). */
+  --column-width: 46rem;
   --shell-width: calc(74rem + 2 * 3rem);
   --measure: 40rem;
   /* The serif reading measure (Notes, TL;DR, transcript). Newsreader sets

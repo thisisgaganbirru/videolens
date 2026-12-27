@@ -678,6 +678,32 @@ nothing.
   `.result-saved`'s ink-2), tabular figures, pulled up to `.result-saved` so
   the two read as one footnote. No new tokens.
 
+## Edge fade on the tab row (2026-12-27)
+
+On a small phone the four tabs do not fit and the row slides sideways (below
+360px at 100% text here; the landing's sample card from about 360px down).
+The side that has more now fades out, in both the results view and the
+landing's sample card.
+
+- **One hook.** `application/useScrollEdges.ts` replaces ResultsView's own
+  `tabScroller` callback: a callback ref for `.tab-scroller` that writes
+  `data-more-start` / `data-more-end` on scroll and on resize (no React
+  state). `SampleResult` wraps its row in `.tab-scroller` and uses the same
+  hook; it has no chevrons, and a tapped tab scrolls itself fully into view.
+- **A mask, not a painted gradient.** The fade is a `mask-image` on the
+  `.tab-list` itself, 48px wide (the `scroll-padding-inline`, so a chosen or
+  focused tab stops clear of it), only on a side whose attribute is `true`:
+  gone at the end of the scroll and whenever the tabs fit. A second mask layer
+  keeps the bottom 6px solid, so the row rule and the 2px active underline
+  never fade. The `.tab-more` chevrons lost their `--color-surface` gradient
+  (refinements 11 and 12 above) and sit on the masked edge, so the fade now
+  works on any surface in both themes. A mask does not change hit testing or
+  height (the row is 52px at 320). Without mask support the row has no
+  fade, as before refinement 11.
+- Checked at 320 (overflows: end fades at the start; start fades at the end),
+  360 (sample card overflows by 9px, end fades) and 390 (fits, nothing shows),
+  in the app's "See a sample result" and the landing, light and dark.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported ResultsView + SourceCard; de-boxed the source card, wired .disclosure and role=tabpanel, rebuilt SourceCard.preview with six states
@@ -711,3 +737,4 @@ nothing.
 - 2026-12-27 · Antigravity · UX audit pass: added 2-second `"Downloaded"` button confirmation + `sr-only` live announcement on browser downloads (`!savesViaShareSheet`), and added instant built-in `"See a sample result"` preview (`components/sampleAnalysis.ts`, `HomeScreen.tsx`) accessible from the `/app` intake heading without spending a run
 - 2026-12-05 · frontend agent · `MarkdownDocument.text` is always link-free and a zip-only `bundleText` (paired with `images` in the type) carries the `![Slide N]` links; `linkSlides` removed. Fixes the Android `.zip` write-failure fallback writing an `.md` with links to missing pictures
 - 2026-12-27 · claude (project thread) · the built-in sample closes when a link is shared into the app (`sample.openedWith` in `HomeScreen.tsx`) or a run is opened from History; before, it stayed up over the intake and hid the link
+- 2026-12-27 · frontend agent · tab row edge fade is a mask on the list (only the side with more, bottom 6px kept solid); scroll-edge tracking moved to `application/useScrollEdges.ts`, shared with the landing's sample card

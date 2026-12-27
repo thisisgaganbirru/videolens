@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
+
+const DESCRIPTION =
+  "The terms for using VideoLens AI: what you may submit, prohibited use, your own Gemini key, the Plus plan, generated results and availability.";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description:
-    "The terms for using VideoLens AI: what you may submit, prohibited use, your own Gemini key, the Plus plan, generated results and availability.",
+  description: DESCRIPTION,
   alternates: { canonical: "/terms" },
+  ...socialCard({
+    title: "Terms · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/terms",
+    image: "/og/terms.png",
+    alt: "The terms for using VideoLens AI.",
+  }),
 };
 
 export default function TermsPage() {

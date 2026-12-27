@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import Link from "next/link";
 import { Compass } from "lucide-react";
 import RouteNav from "@/components/RouteNav";
@@ -38,6 +39,15 @@ import SiteFooter from "@/components/SiteFooter";
    document, and a second meta would only repeat it. */
 export const metadata: Metadata = {
   title: "Page not found",
+  /* Its own card with no address (2026-12-27): the layout's fallback card has
+     no `og:url` either, but its title and description are the home page's,
+     so a shared broken link would have previewed as the site's front door. */
+  ...socialCard({
+    title: "Page not found · VideoLens AI",
+    description: "The address may be mistyped, or the page has moved.",
+    image: "/og.png",
+    alt: "VideoLens AI. Turn any short video into clean notes.",
+  }),
 };
 
 export default function NotFound() {

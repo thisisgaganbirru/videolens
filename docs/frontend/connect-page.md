@@ -26,6 +26,14 @@ page (2026-12-27); the look and words are ours.
 - The Claude Code command has no `--`: PowerShell drops it for npm's `.ps1` wrappers. `--scope` sits between the last `--env` and the name because `--env` takes every value after it.
 - `tool_timeout_sec = 660` for Codex: its default is 60 seconds and `mcp/src/poll.ts` waits up to 600.
 
+**Widths (2026-12-27).** `.connect` runs the nav's content edges
+(`--frame-content`: 128 to 1312 at 1440, was 169 to 1257) and the hero no
+longer needs its negative-margin bleed to reach them. The questions sit in
+the shared narrow column (`--column-width`, 46rem, was 48rem): 352 to 1088,
+the same edges as Analyze, Privacy and Terms. Headings and the hero art are
+unchanged. The page has its own link preview (`public/og/mcp.png`, see
+`seo-and-discovery.md`).
+
 **Known issues**
 - Install clones the default branch (`dev`).
 - The steps have not been followed end to end inside Claude Desktop, Cursor or Codex. Checked: the install commands (also on Windows, Git Bash), that the server connects in Claude Code there with its four tools, that Claude Code accepts the add command, that the snippets parse, and that the built server lists its four tools.
@@ -36,3 +44,4 @@ page (2026-12-27); the look and words are ours.
 - 2026-12-27 · claude (project thread) · rebuilt as a product page after owner feedback: hero, app buttons, example chats, abilities, questions
 - 2026-12-27 · claude (project thread) · hero laid out as in the screenshot the owner sent: centred headline, an example each side, app buttons with icons in one row
 - 2026-12-27 · claude (project thread) · photos in the examples, a picture on every ability card, steps and examples in two columns, centred sections
+- 2026-12-27 · frontend agent · page width is the nav's content width (hero bleed removed), questions in the shared 46rem column; own Open Graph/Twitter card and image

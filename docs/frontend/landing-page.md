@@ -12,10 +12,12 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 |---|---|
 | `frontend/app/page.tsx` | `/`: inlines `LANDING_REDIRECT_SCRIPT`, then `<LandingScreen />`; imports `landing.css` |
 | `frontend/app/app/page.tsx` | `/app`: the tool (Suspense, fallback `<HomeScreen activeTab="analyze" />`, then `<RoutedHomeScreen />`), plus the 5d splash and Welcome (see `first-run.md`) |
-| `frontend/components/LandingScreen.tsx` | Server component: hero, sample card, How it works, What you get, closing band, footer, dock |
+| `frontend/components/LandingScreen.tsx` | Server component: hero, sample card, How it works, What you get, Questions (`FAQ`), closing band, footer, dock |
+| `frontend/components/LandingStartDock.tsx` | Client: the phone's sticky "Start analyzing" (2026-12-27) |
+| `frontend/application/useScrollEdges.ts` | Shared hook: which ends of the sample's tab row have more (edge fades) |
 | `frontend/components/SampleResult.tsx` | Client: the sample results card with working ARIA tabs (TL;DR, Notes, Transcript, On-screen) |
 | `frontend/components/LandingAllowance.tsx` | Client: the two allowance lines under the hero actions (fallback prerendered; server numbers after the reads) |
-| `frontend/application/accountAllowance.ts` | `ACCOUNT_FREE_RUNS_PER_MONTH` (plain module, readable from the server-component landing) |
+| `frontend/application/accountAllowance.ts` | `ACCOUNT_FREE_RUNS_PER_DAY` (plain module, readable from the server-component landing; the name in this row was `_PER_MONTH` until 2026-12-27, stale since 2026-11-14) |
 | `frontend/app/landing.css` | Landing-only styles, unlayered; `:root[data-redirecting] body { visibility: hidden }` |
 | `frontend/application/landingRedirect.ts` | `LANDING_REDIRECT_SCRIPT` (inline, blocking) and `TOOL_QUERY_PARAMS` |
 | `frontend/application/useMainTab.ts` | `APP_PATH = "/app"`, `isAppPath()`, `mainTabHref(tab, base)`; `goToMainTab` pushes onto `/app` |
@@ -188,10 +190,9 @@ changes and brought the new pieces into the editorial system:
   explainer jump) and over a separate link line (repeats the tier sentence).
 - **Nav label** "Get 10 free runs" (signed out), "Sign up free" from 48rem to
   50rem; see `auth-sign-in.md`, "Landing label, final".
-- **Details list** (`.landing-details`). Terms are serif 400 at 1.1875rem,
-  like every other heading on the page, instead of Codex's 600 sans; bodies
-  keep the foot's ink-2 0.9375rem; the hairline above is the existing
-  `.landing-wyg-foot` rule. Phones stack, three columns from 48rem.
+- ~~**Details list** (`.landing-details`).~~ Removed 2026-12-27 with the
+  lower row of "What you get"; its three facts are in the questions now (see
+  "Website pass" below).
 - `#how` keeps Codex's natural height (top inset `--space-lg`, scroll margin
   `--space-md`): "See how it works" lands the heading 24px under the bar and
   "What you get" starts 48px below the steps.
@@ -213,6 +214,69 @@ changes and brought the new pieces into the editorial system:
   not honour CDP `display-mode: standalone` emulation, so the real standalone
   media query was not exercised.
 - Offline: see `legal-offline-routes.md`.
+
+## Website pass (2026-12-27)
+
+Owner-approved, from the UX audit. Measured on the dev server at 1440x900
+(classic 15px scrollbar), 1024, 768, 390, 360 and 320, light and dark.
+
+- **Edges.** `.landing` is the frame's content width (`--frame-content`, see
+  `app-shell-layout.md`, "One frame, one narrow column"), so the hero, sample,
+  steps, What you get, questions and band run 128 to 1312 at 1440, the nav's
+  own content edges. Before: 169 to 1257 (the boards' 68rem plus a 48px
+  inset), and 7px off-centre because of the scrollbar. The end margin is
+  written out (`calc(100% - var(--frame-content))`): left implicit, Chrome
+  counted the scrollbar into the scroller's overflow and the band scrolled
+  15px sideways.
+- **One inner inset.** `--landing-inset` (24px on phones, 32px from 48rem) is
+  the padding of the sample card, every step card, What you get and the
+  closing band. They had 20 to 48px each, so their text started on different
+  lines.
+- **What you get is the four outputs only** (owner, same day). The lower row
+  (Your files, Your history, When today's runs are used), its hairline and
+  `.landing-details` / `.landing-wyg-foot` are gone; the outputs stay one
+  column on phones and two from 48rem. Nothing linked to the removed row; its
+  one link (`/app?view=api-key`) is in the cost answer now. The interim
+  "shared column lines" grid for the two rows was dropped with them.
+- **Questions** (`FAQ` in `LandingScreen.tsx`), between What you get and the
+  band: native `details`/`summary` like `/mcp`'s, styles copied into
+  `landing.css` as `.landing-faq-list` (the two sheets are never loaded
+  together), left-aligned in the shared 46rem column (`--column-width`).
+  Each answer names its source in a comment beside it. The only number is
+  `ACCOUNT_FREE_RUNS_PER_DAY`. Plus is not named: it is not on sale in
+  production yet, so the answers say "if your plan saves it to your account",
+  the wording the page already used. MCP is not mentioned.
+  | Question | Answer (short) | Checked against |
+  |---|---|---|
+  | Which links work? | Public videos from YouTube, TikTok, Instagram and many other sites; not private videos or playlists; or an MP3, MP4 or MOV file | `README.md`, `docs/backend/media-validation.md`, `UploadForm.tsx`, backend `config.py` |
+  | What does it cost? | Free runs every day without an account, N a day signed in; used runs come back every day; to keep going sooner, use your own Gemini key (link `/app?view=api-key`), where Google's prices and limits apply | `accountAllowance.ts`, `docs/backend/free-runs.md` (both counters per UTC day), `docs/backend/byok.md` |
+  | Do I need an account? | No, you can analyze videos without one; signing in is optional and gives more free runs each day | `/privacy` ("Signing in is optional"), `docs/backend/free-runs.md` |
+  | How long are my results kept? | Video deleted when the run finishes; result kept about an hour, or longer if your plan saves it to your account; History saves recent runs in this browser so you can come back anytime; link to Privacy | `/privacy`, `CLAUDE.md` (`RUN_TTL_SECONDS`), `historyStore.ts` |
+  | What languages does it handle? | Transcript and on-screen text stay in the video's language; title, summary and notes always English | backend `gemini_engine.py` prompt |
+- **Phone call to action** (`LandingStartDock`). Below 37.5rem in a browser
+  tab, a full-width "Start analyzing" waits at the bottom once the hero's
+  button has scrolled away, and hides while the hero's or the band's button is
+  in view (both carry `data-landing-start`), so there are never two. Not
+  `position: fixed` (`.viewport` is a container and would catch it): it is a
+  zero-height `position: sticky` last child of `.landing`, so showing it moves
+  nothing. The observer's root is whichever box scrolls (`.viewport` below
+  32rem, `main.view-scroll` from 32rem), with the nav's and footer's overlap
+  taken off; the footer overlap also goes to `--dock-clear` so the button
+  ends 16px (`--space-sm`) above the sticky footer and the safe area. Hidden is
+  `visibility: hidden` (out of tab order and the accessibility tree);
+  reduced motion gets a 120ms opacity change only. Never in the installed
+  shell, never from 37.5rem. Measured at 390x844: hidden at the top, shown
+  in the middle (button 706 to 756, footer at 771), hidden at the end with
+  the band's button in view; at 560x800 it ends 16px above the footer.
+- **Stacked buttons share one width.** When the hero pair cannot share a row
+  (the column is narrower than 21.5rem, the pair's own 340.4px rounded up), both take the
+  column's width. A container query, so it follows the text size. Measured:
+  320 both 288px, 360 both 328px (stacked before too), 390 unchanged on one
+  row (156 + 172px). Height stays 50px, text one line.
+- **Sample tab row** fades at the edge that has more (`useScrollEdges`, the
+  same hook and mask as the results view; `results-view.md`). At 100% text it
+  overflows below 360px: at 320 the end fades, and at the end the start fades
+  instead.
 
 ## Known issues
 
@@ -263,3 +327,5 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · Antigravity · UX audit pass: `SampleResult` now defaults to `TL;DR` (with Key takeaway + summary paragraph) to match `ResultsView`; removed unlinked "on Plus" mentions from the landing "What you get" footnote (`Your files`, `Your history`)
 - 2026-12-27 · claude (project thread) · "Your files" says the result is kept up to an hour, "or longer if your plan saves it to your account" ("then deleted" was untrue for Plus)
 - 2026-12-27 · claude (project thread) · sample card keeps one height on every tab: the four panels share a grid cell (`.sample-panels`), inactive ones `visibility: hidden`; 1.25rem gap added under the TL;DR key takeaway
+- 2026-12-27 · frontend agent · content runs the nav's content edges (128 to 1312 at 1440, was 169 to 1257) with no sideways scroll; one inner inset (`--landing-inset`) for sample, steps, What you get and band; Questions section (five answers, sources in comments); phone sticky "Start analyzing" (`LandingStartDock`); stacked hero buttons share one width; sample tab row edge fade (`useScrollEdges`)
+- 2026-12-27 · frontend agent · owner: What you get keeps only the four outputs; its lower row (Your files, Your history, When today's runs are used) moved into the questions, merged with the cost and results-kept answers, the Gemini key link with it; `.landing-details` and `.landing-wyg-foot` deleted

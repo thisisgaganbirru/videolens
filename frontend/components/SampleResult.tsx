@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
+import { useScrollEdges } from "@/application/useScrollEdges";
 
 /* Hallmark · component: tabs (sample result card) · genre: editorial · theme: custom (app/tokens.css)
  * states: default · hover · focus-visible · selected — reuses .tab-list/.tab/.panel from the results view
@@ -26,6 +27,10 @@ const TABS: { id: SampleTab; label: string }[] = [
 
 export default function SampleResult() {
   const [active, setActive] = useState<SampleTab>("tldr");
+  /* Under ~360px the four tabs do not fit the card and the row slides; the
+     shared hook marks which end has more, and CSS fades that edge (as in the
+     results view, without its chevrons). */
+  const tabScroller = useScrollEdges(".tab-list");
   const tabRefs = useRef<Record<SampleTab, HTMLButtonElement | null>>({
     tldr: null,
     notes: null,
@@ -54,25 +59,31 @@ export default function SampleResult() {
         A week of lunches, cooked in one hour
       </h2>
 
-      <div className="tab-list sample-tabs" role="tablist" aria-label="Sample result" onKeyDown={onKeyDown}>
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            ref={(node) => {
-              tabRefs.current[tab.id] = node;
-            }}
-            type="button"
-            role="tab"
-            id={`sample-tab-${tab.id}`}
-            className="tab"
-            aria-selected={active === tab.id}
-            aria-controls={`sample-panel-${tab.id}`}
-            tabIndex={active === tab.id ? 0 : -1}
-            onClick={() => setActive(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="tab-scroller" ref={tabScroller} data-more-start="false" data-more-end="false">
+        <div className="tab-list sample-tabs" role="tablist" aria-label="Sample result" onKeyDown={onKeyDown}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                tabRefs.current[tab.id] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`sample-tab-${tab.id}`}
+              className="tab"
+              aria-selected={active === tab.id}
+              aria-controls={`sample-panel-${tab.id}`}
+              tabIndex={active === tab.id ? 0 : -1}
+              onClick={(event) => {
+                setActive(tab.id);
+                /* A tab half under the edge fade comes fully into view. */
+                event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="sample-panels">

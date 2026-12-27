@@ -1005,6 +1005,30 @@ in the web build and the static export, and no inline script, so nothing
 for the CSP. The disconnect on unmount drops any pending record, so another
 route's title is left alone.
 
+## One frame, one narrow column (2026-12-27)
+
+At 1440x900 with a classic scrollbar the nav's content ran 128 to 1312 while
+the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
+(Analyze 345 to 1081, Privacy/Terms 43.5rem, `/mcp` questions 48rem).
+
+- **`--frame-content`** (registered `<length>` on `.shell`): the nav's
+  content width, `min(100cqi, --shell-width) - 2 * gutter`, resolved against
+  `.viewport`'s container width. Registered so it is a pixel value by the
+  time it is used inside the nested size containers (the landing and intake
+  bands). `.landing` and `.connect` are exactly this wide with
+  `margin-inline: 0 calc(100% - var(--frame-content))`. The scroller's
+  scrollbar sits inside the band, so a plain centred column lands half the
+  bar off the nav's centre; starting at 0 lines it up with the nav, and the
+  explicit end margin (negative by the bar's width) stops Chrome counting it
+  as sideways overflow (15px of horizontal scroll otherwise).
+- **`--column-width: 46rem`** (tokens.css): the one narrow column for the
+  Analyze intake, Privacy, Terms and both question lists. `.intake-layout`
+  and `.legal-page` are centred on the nav's centre inside the frame
+  (`--frame-column`, `--frame-start`): 352 to 1088 at 1440. Text inside keeps
+  `--measure`. API key, Releases and History are unchanged (43.5rem).
+- Checked: no sideways scroll at 390, 768, 1024 and 1440 on `/`, `/app`,
+  `/mcp`, `/privacy` and `/terms`.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1049,3 +1073,4 @@ route's title is left alone.
 - 2026-11-14 · frontend agent · idle Analyze column widened to 46rem (one line per intake line on desktop); Codex's single-column layout verified in the browser at 320-1440, both shells, both themes
 - 2026-11-20 · Claude (frontend agent) · `useDocumentTitle` re-asserts the view's title when something overwrites it (MutationObserver on head); removed the deleted `components/useMediaQuery.ts` from the file list
 - 2026-11-26 · frontend agent · Android QA run 25: More sheet rows (Gemini key, Releases) push on the native shell (`SelectTab` / `TabSwitchOptions` in `useMainTab.ts`), so hardware Back and the Back link return to the view the sheet was opened over instead of Analyze; sheet-to-sheet replaces. See "More sheet rows push"
+- 2026-12-27 · frontend agent · `--frame-content` (nav content width) for the landing and `/mcp`; `--column-width` 46rem for Analyze's intake, Privacy, Terms and the question lists, centred on the nav; Analyze moved 7px right at 1440 to sit on that centre

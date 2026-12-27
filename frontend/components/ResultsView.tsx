@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResultExport } from "@/application/useResultExport";
+import { useScrollEdges } from "@/application/useScrollEdges";
 import type { ExportImage, MarkdownDocument } from "@/domain/ports";
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -874,31 +875,11 @@ export default function ResultsView({
   /* Refinement 11 (D-R10-2): with large text on a narrow phone the four tabs
      do not fit, and a scroller with a hidden scrollbar just cut "Transcript"
      off mid-word, which read as broken. The row still scrolls, but now says
-     so: an edge fade with a chevron appears on whichever side has more, and
-     tapping it pages the row. The state is written straight onto the
-     wrapper's data attributes (no React state, so no re-render per scroll
-     event); CSS shows the chevrons from those. */
-  const scrollerCleanup = useRef<(() => void) | null>(null);
-  const tabScroller = useCallback((wrap: HTMLDivElement | null) => {
-    scrollerCleanup.current?.();
-    scrollerCleanup.current = null;
-    const list = wrap?.querySelector<HTMLElement>(".tab-list");
-    if (!wrap || !list) return;
-    const update = () => {
-      const max = list.scrollWidth - list.clientWidth;
-      /* scrollLeft is negative in an RTL row; the row here is always LTR. */
-      wrap.dataset.moreStart = String(list.scrollLeft > 1);
-      wrap.dataset.moreEnd = String(max - list.scrollLeft > 1);
-    };
-    update();
-    list.addEventListener("scroll", update, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(list);
-    scrollerCleanup.current = () => {
-      list.removeEventListener("scroll", update);
-      observer?.disconnect();
-    };
-  }, []);
+     so: the side with more fades out (a mask on the row, 2026-12-27) with a
+     chevron on it, and tapping the chevron pages the row. The scroll state
+     is written onto the wrapper's data attributes by the shared hook (no
+     React state, so no re-render per scroll event); CSS reads them. */
+  const tabScroller = useScrollEdges(".tab-list");
   const pageTabs = (direction: 1 | -1) => (event: { currentTarget: HTMLElement }) => {
     const list = event.currentTarget.parentElement?.querySelector<HTMLElement>(".tab-list");
     list?.scrollBy({ left: direction * list.clientWidth * 0.7, behavior: "smooth" });

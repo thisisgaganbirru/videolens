@@ -8,14 +8,25 @@
  * styles, and an imported file cannot open `@layer components` without a
  * matching `@tailwind components` directive of its own. */
 
-/* The content column. The boards inset it from the nav's edges (96px at
-   1280 against the nav's 48px), so it is narrower than the shell. */
+/* The content column runs between the nav's content edges (2026-12-27).
+   The boards inset it 48px further (68rem), so its edges sat on no other
+   line on the page; the owner approved dropping that inset. It takes the
+   shell's content width from --frame-content (globals.css) instead of
+   `100%`, because the scroller's content box is a classic scrollbar
+   narrower than the nav on its right side. The end margin goes negative by
+   that bar, or the scroller's end padding past the column scrolls sideways
+   (15px at 1440, measured); with no classic bar it is 0. */
 .landing {
-  width: 100%;
-  max-width: 68rem;
-  margin-inline: auto;
+  width: var(--frame-content);
+  max-width: none;
+  margin-inline: 0 calc(100% - var(--frame-content));
   padding-block: var(--space-lg) var(--space-xl);
   min-width: 0;
+  /* One inner inset for every box on the page (2026-12-27): the sample
+     card, the steps, "What you get" and the closing band. They had 20 to
+     48px each, so their text started on different lines. 24px on a phone,
+     32px from 48rem. */
+  --landing-inset: 1.5rem;
 }
 
 /* ---- hero: intro + sample card ---- */
@@ -52,6 +63,21 @@
   flex-wrap: wrap;
   gap: var(--space-xs);
   margin-top: var(--space-md);
+  /* For the stacked pair below: its own width, not the window's, so the
+     switch follows the text size (a rem threshold tracks a larger font). */
+  container: landing-actions / inline-size;
+}
+/* When the pair cannot share a row (a phone under about 380px), the two buttons
+   stack at one width, the column's, instead of two ragged ones
+   (2026-12-27). 21.5rem is the pair's own width on one row (the two
+   buttons at their natural widths plus the gap: 340.4px at 1rem, measured)
+   rounded up, so a row the pair overflows by a fraction of a pixel never
+   wraps into two unequal buttons. Above it nothing changes. Text stays on one line (`.landing-btn` is nowrap) and
+   the 50px height is untouched. */
+@container landing-actions (width < 21.5rem) {
+  .landing-actions > .landing-btn {
+    flex: 1 1 100%;
+  }
 }
 .landing-btn {
   min-height: 3.125rem;
@@ -100,32 +126,10 @@
   }
 }
 
-/* The foot of "What you get" as three short definitions. The page's other
-   headings are serif 400, so the terms are too, small, with the body in the
-   foot's ink-2; the hairline above is the existing .landing-wyg-foot rule. */
-.landing-details {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-sm) var(--space-lg);
-}
-.landing-details dt {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: 1.1875rem;
-  line-height: 1.3;
-  color: var(--color-ink);
-}
-.landing-details dd {
-  margin: 0.25rem 0 0;
-}
-.landing-details .text-link {
-  white-space: nowrap;
-}
-
 /* The sample card: the results card in miniature. */
 .sample-card {
   min-width: 0;
-  padding: 1.25rem 1.5rem 1.5rem;
+  padding: var(--landing-inset);
   background: var(--color-surface);
   border: var(--rule-w) solid var(--color-rule);
   border-radius: var(--radius-card);
@@ -238,7 +242,7 @@
 }
 .landing-step {
   min-width: 0;
-  padding: 1.5rem;
+  padding: var(--landing-inset);
   background: var(--color-surface);
   border: var(--rule-w) solid var(--color-rule);
   border-radius: var(--radius-card);
@@ -269,7 +273,7 @@
 /* "What you get": the intake's tint panel at landing scale. Rows reuse the
    intake's .wyg-row and .chip, so the two pages say it the same way. */
 .landing-wyg {
-  padding: 1.5rem 1.25rem;
+  padding: var(--landing-inset);
   border-radius: var(--radius-card);
   background: var(--color-tint);
 }
@@ -289,20 +293,11 @@
   line-height: 1.5;
   color: var(--color-ink);
 }
-.landing-wyg-foot {
-  margin: var(--space-md) 0 0;
-  padding-top: var(--space-md);
-  border-top: var(--rule-w) solid var(--color-border-strong);
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--color-ink-2);
-  text-wrap: pretty;
-}
 
 /* The closing band: near-black in light mode, raised tint in dark. */
 .landing-band {
   margin-top: var(--space-xl);
-  padding: 1.75rem 1.5rem;
+  padding: var(--landing-inset);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -322,17 +317,12 @@
 
 /* ---- wider ---- */
 @media (min-width: 48rem) {
-  .landing-details {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .landing {
     padding-block: var(--space-xl) 4rem;
+    --landing-inset: 2rem;
   }
   .landing-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .landing-wyg {
-    padding: 2.5rem 2.75rem;
   }
   .landing-wyg-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -341,7 +331,6 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding: 2.25rem 3rem;
   }
   .landing-block {
     margin-top: 4.5rem;
@@ -385,5 +374,140 @@
     margin-top: 0;
     padding-top: var(--space-lg);
     scroll-margin-top: var(--space-md);
+  }
+}
+
+/* ---- questions (2026-12-27) ----
+   The native details/summary pattern of the MCP page's questions, declared
+   again here because connect.css is not loaded on this page (and this sheet
+   is not loaded there). Left-aligned under its heading like every other
+   section here, in the shared narrow column (--column-width), so a question
+   and its chevron stay within reach of each other. */
+.landing-faq-list {
+  margin-top: var(--space-sm);
+  max-width: var(--column-width);
+  border-top: var(--rule-w) solid var(--color-border-strong);
+}
+.landing-faq-list details {
+  border-bottom: var(--rule-w) solid var(--color-border-strong);
+}
+.landing-faq-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 3.5rem;
+  padding-block: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.landing-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+.landing-faq-list summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.landing-faq-list summary svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-muted);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+@media (hover: hover) {
+  .landing-faq-list summary:hover svg {
+    color: var(--color-ink);
+  }
+}
+.landing-faq-list details[open] summary svg {
+  transform: rotate(180deg);
+}
+.landing-faq-list p {
+  margin: 0;
+  padding-bottom: 1.25rem;
+  max-width: var(--measure);
+  line-height: 1.65;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-faq-list summary svg {
+    transition: none;
+  }
+}
+
+/* ---- the phone's "Start analyzing" (2026-12-27; LandingStartDock) ----
+   Phones in a browser tab only: never the installed shell (which never shows
+   this page anyway) and never from 37.5rem up, where the hero's button stays
+   near. It shows once the hero's button has scrolled away and hides while
+   that button or the closing band's is in view, so there are never two.
+
+   No position: fixed. `.viewport` is a container, and containment makes it
+   the containing block of fixed descendants (the dock was caught that way
+   once). Instead the dock is the last child of `.landing`, sticky to the
+   bottom of whichever box scrolls (`.viewport` below 32rem, the band from
+   32rem), and zero pixels tall, so showing it moves nothing. The button
+   hangs up from that zero-height line. Below 32rem the sticky footer
+   overlaps the scroller's bottom edge; LandingStartDock measures that
+   overlap into --dock-clear, so the button always ends above the footer and
+   the safe area. At the end of the page the dock reaches its place in the
+   flow and hangs over the foot of the closing band, whose own button is in
+   view by then, so it is hidden there and covers nothing.
+
+   Hidden is `visibility: hidden`: out of the tab order and the
+   accessibility tree, and still laid out, so nothing jumps. */
+.landing-dock {
+  display: none;
+}
+@media (width < 37.5rem) {
+  :root:not([data-shell="app"]) .landing-dock {
+    display: block;
+    position: sticky;
+    bottom: calc(max(var(--dock-clear, 0px), var(--safe-bottom)) + var(--space-sm));
+    z-index: 2;
+    height: 0;
+  }
+}
+.landing-dock__btn {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  min-height: 3.125rem;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-card);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out),
+    visibility 0s linear var(--dur-short);
+}
+.landing-dock[data-shown="true"] .landing-dock__btn {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out),
+    visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-dock__btn,
+  .landing-dock[data-shown="true"] .landing-dock__btn {
+    transform: none;
+    transition:
+      opacity 120ms linear,
+      visibility 0s linear 120ms;
+  }
+  .landing-dock[data-shown="true"] .landing-dock__btn {
+    transition: opacity 120ms linear, visibility 0s;
   }
 }
