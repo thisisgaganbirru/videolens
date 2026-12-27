@@ -2779,6 +2779,54 @@ h3 {
     }
   }
 
+  /* Gemini key on wide web windows (owner, 2026-12-27, over the board's
+     centred 43.5rem column: "left alignment, two columns, one screen").
+     The page takes the nav's full content width through the same frame
+     rule as before: with --frame-measure at --frame-content the column is
+     the frame and its start is 0, so it runs logo edge to header edge,
+     like History and the legal pages. Title and lede on top, as wide as
+     the form column so the lede ends where the card does; then the form
+     (7 parts) and the guide (5 parts) side by side, tops and bottoms
+     level. The guide's link sits on the guide's bottom edge, across from
+     the form's buttons. `.key-page--split` is this page only: Account also
+     wears `.key-page` and keeps its column. Phones, narrow windows and the
+     installed app shell keep the single column above. */
+  @media (min-width: 60rem) {
+    :root:not([data-shell="app"]) .key-page--split {
+      --frame-measure: var(--frame-content);
+      --key-split-gap: var(--space-lg);
+    }
+    :root:not([data-shell="app"]) .key-page--split > .view-head {
+      max-width: calc((100% - var(--key-split-gap)) * 7 / 12);
+    }
+    :root:not([data-shell="app"]) .key-page--split .view-lede {
+      max-width: none;
+    }
+    :root:not([data-shell="app"]) .key-split {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: var(--key-split-gap);
+      align-items: stretch;
+      margin-top: var(--space-md);
+    }
+    :root:not([data-shell="app"]) .key-split > .key-card,
+    :root:not([data-shell="app"]) .key-split > .key-guide {
+      margin-top: 0;
+    }
+    :root:not([data-shell="app"]) .key-split > .key-guide {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 1.75rem;
+    }
+    :root:not([data-shell="app"]) .key-split .key-guide-note {
+      margin-bottom: 0.25rem;
+    }
+    :root:not([data-shell="app"]) .key-split .key-guide-link {
+      margin-top: auto;
+    }
+  }
+
   /* ---- Account (auth phase 2, docs/frontend/auth-sign-in.md) ----
      The API key page's anatomy (.key-page, .key-card, .key-label) with a
      few additions: a card title, the code field, quiet text links, the

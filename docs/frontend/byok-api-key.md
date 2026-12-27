@@ -26,7 +26,61 @@ key; `GET /api/runs/{id}` and `GET /api/runs` carry none; all three carry
 `X-Client-ID`. If a future endpoint genuinely needs the key, opt it in
 explicitly — never flip the default.
 
-## Layout (Phase 4, `design/phase4-boards/ApiKey*.png`)
+## Layout (owner, 2026-12-27: left-aligned, two columns, one screen)
+
+The owner overrode the Phase 4 board's centred 43.5rem column ("move it to
+left alignment and do two columns so that it fits one screen"). At 1917x913
+the old column scrolled and the guide was cut off by the footer.
+
+- **Wide web windows (from 60rem, `html[data-shell]` not `app`).** The page
+  (`.key-page.key-page--split`) runs the nav's full content width, logo edge
+  to header edge, like History and Privacy/Terms. It reuses the shared frame
+  rule rather than a new width: `--frame-measure: var(--frame-content)` makes
+  the column the whole frame with a start of 0 and the written-out end
+  margin, so the scrollbar is never counted as sideways overflow. Title and
+  lede on top, left-aligned, the head as wide as the form column so the lede
+  ends where the card does. The `daily_budget` notice stays above the
+  columns. Then `.key-split`, a grid of form card (7 parts) and guide
+  (5 parts), `--space-lg` apart, `align-items: stretch`: tops and bottoms
+  level. The guide is a flex column with its link pushed to the bottom
+  (`margin-top: auto`), so "Open Google AI Studio" sits across from Save
+  key; the guide's padding matches the card's 1.75rem.
+- **Phones, windows under 60rem and the installed app shell at any width**
+  keep the single centred 43.5rem column described below; `.key-split` is a
+  plain block there and every measurement matches the pre-change page.
+  Note the installed shell on a wide window shows the web chrome but stays
+  single column by brief, so it still scrolls at 1280x800 (841/666).
+- **Account** also wears `.key-page` (`key-page acct-page`) and is untouched:
+  the split rules key on `.key-page--split`.
+- **Guide step 3** is "Paste the key and press Save key." (was "Paste it
+  above ..."): beside the form there is no "above"; the neutral wording is
+  right in both layouts and no longer than before, so phones do not wrap
+  more. All other copy is verbatim.
+
+Measured (headless Chromium 1217 with a 15px classic scrollbar, dev server
+on :3005, fake key `FAKE-TEST-KEY-...` in a clean profile). Page left/right
+equal the logo's left and the nav's content right to 0px at every
+two-column size (366.5-1550.5 at 1917, 91-1275 at 1366, 48-1232 at 1280,
+38.4-921.6 at 960); `document.documentElement` never scrolls; `main`
+scrollWidth equals clientWidth. `main.view-scroll` scrollHeight/clientHeight:
+
+| State | 1917x913 | 1366x768 | 1280x800 | 960x800 |
+|---|---|---|---|---|
+| Default (sign-in line shown) | 779/779 | 634/634 | 666/666 | 666/666 |
+| Sign-in line held (ghost) | 779/779 | 634/634 | — | 666/666 |
+| Budget notice | 779/779 | 634/634 | 666/666 | 666/666 |
+| Empty-save error | 779/779 | 634/634 | 666/666 | 666/666 |
+| Key stored (Remove + pill) | 779/779 | 634/634 | 666/666 | 666/666 |
+| Budget + stored + cleared, error | 779/779 | 634/634 | 666/666 | 678/666 |
+
+Least room under the columns: 56px (including the 48px bottom padding) at
+1366x768 in the last row; at 960x800 that row overflows by 12px, which is
+the bottom padding. The ghost and resolved sign-in line give identical card
+and guide boxes, so it still lands without a shift. At 959 (single column)
+and 390 the numbers equal the pre-change page (390 web 881/881; app shell
+904/687 as before).
+
+### Single column (phones, narrow windows, installed app; Phase 4 boards)
 
 Centred `.key-page` column (43.5rem, the board's 696px): serif `.view-title`
 "API key", lede, the `daily_budget` callout when present, then a white
@@ -237,3 +291,4 @@ is never written into History.
 - 2026-11-14 · frontend agent · sign-in line's space held while it is unknown whether it applies (`signInPending`, inert ghost); pre-paint `data-session` stamp + `useStoredSessionHint` so a signed-in visit holds nothing; CLS at 412 web 0.0235 -> 0.0000 signed out, 0 signed in; consent paragraph untouched
 - 2026-11-20 · Claude (frontend agent) · masked text field (where supported) plus manager opt-outs so the key is not offered as a password; `useGeminiApiKey` subscribes to the key store (one known lint finding gone)
 - 2026-11-27 · frontend agent · `createRun` returns `CreatedRun.byok` (whether the key header went out) so own-key runs can show their token counts; key handling unchanged
+- 2026-12-27 · frontend agent · wide web windows (60rem+): page runs logo edge to header edge via the frame rule, title and lede on top, form card and guide side by side with level tops and bottoms (`.key-page--split`, `.key-split`); phones, narrow windows and the installed app keep the single column; guide step 3 now "Paste the key and press Save key."; measured fits at 1917x913, 1366x768, 1280x800 in every state
