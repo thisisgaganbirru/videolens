@@ -956,8 +956,8 @@ dark. `verify_reach.py` covers the reachability notice (32/32).
 ## Document titles (UX fix spec, 2026-11-14)
 
 `application/useDocumentTitle.ts` sets `document.title` in an effect to
-`<label> · <suffix>`; the suffix is the prerendered title's last " · " part
-(the site name), read once. `HomeScreen` labels: Analyze idle "Analyze a
+`<label> · VideoLens AI` (`SITE_NAME`; since 2026-12-27 no longer read off
+the current title, see "Tab title kept"). `HomeScreen` labels: Analyze idle "Analyze a
 video", queued/processing/lost "Analyzing", failed "Run failed", expired "Run
 expired", result the result title (or "Result"); "History", "Gemini key",
 "Releases", "Account". No render-time DOM read, no localStorage.
@@ -1013,6 +1013,15 @@ check ends the loop its own write starts. Plain DOM in an effect: the same
 in the web build and the static export, and no inline script, so nothing
 for the CSP. The disconnect on unmount drops any pending record, so another
 route's title is left alone.
+
+**Freeze fixed (2026-12-27).** Going from `/privacy`, `/contact` or `/terms`
+into `/app` on a slow phone could freeze the tab for good. The site name was
+read off `document.title`, which can be empty during that move, so the
+wanted title ended in " · ". A title reads back trimmed, the equality check
+never passed, and the observer rewrote it without end. The name now comes
+from `SITE_NAME`, and the check compares with what `document.title` read back
+after the last write, so no title can start that loop. Checks:
+`website-tests/check-freeze.js` and `check-titles.js` in the project files.
 
 ## One frame, one narrow column (2026-12-27)
 
@@ -1166,3 +1175,4 @@ Capacitor export (both need a production build).
 - 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)
 - 2026-12-27 · frontend agent · footer, More sheet page rows and text links to other pages navigate client-side through `RouteLink` (no reload); plain `<a>` only on /offline via `plainLinks`; sheet rows close the sheet; Back marker for client-side links; footer links lose their underline
 - 2026-12-27 · Claude (project thread) · Gemini key taken out of the top bar and phone menu (owner); still in the installed app's More sheet
+- 2026-12-27 · Claude (project thread) · fixed the tab freezing on the way from another page into `/app`: `useDocumentTitle` takes the site name from `SITE_NAME` and compares with the title as read back
