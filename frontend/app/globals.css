@@ -3963,9 +3963,10 @@ h3 {
     gap: var(--space-2xs) var(--space-sm);
     margin: var(--space-sm) 0;
   }
-  /* Beside the plan's name without making its line taller. */
+  /* Beside the plan's name without making its line taller, and set up from
+     the renewal line, which runs under it. */
   .acct-page .acct-plan-head > .acct-plan-btn {
-    margin-block: -0.3125rem;
+    margin-block: -0.75rem 0.125rem;
   }
   .acct-page .acct-plan-btn {
     background: var(--color-band-green-ink);
