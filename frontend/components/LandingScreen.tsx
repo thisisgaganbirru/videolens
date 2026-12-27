@@ -8,16 +8,15 @@ import SampleResult from "@/components/SampleResult";
 import SampleTimeline from "@/components/SampleTimeline";
 import LandingAllowance from "@/components/LandingAllowance";
 import ClosingBlock from "@/components/ClosingBlock";
-import LinkStart from "@/components/LinkStart";
 import SaidAndShown from "@/components/SaidAndShown";
 import { MoreLink, PLATFORM_PAGES } from "@/components/PlatformLinks";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 
 /* Hallmark · macrostructure: owner board (design/shots/Landing.png, LandingWeb.png)
  * genre: editorial · theme: custom (app/tokens.css — the owner's handoff)
- * sections (round five, 2026-12-27): hero (paste box) + sample card · said /
- *   on screen (tint) · how it works (green) · what you get (tint) · what it’s
- *   good for (paper) · works with (tint) · questions (paper) · closing band.
+ * sections (2026-12-27): hero (two buttons) + sample card · said / on screen
+ *   (tint) · how it works (green) + what you get (tint) · what it’s good for +
+ *   works with (paper) · AI assistant card · questions (paper) · closing block.
  *   Full-width bands alternate with paper so the sections tell apart;
  *   `.landing-bleed` paints them edge to edge (app/landing.css).
  * pre-emit critique: P5 H5 E4 S5 R5 V4
@@ -139,27 +138,22 @@ export default function LandingScreen() {
                   which links, the screen text and the summary. Sites: the
                   "Which links work?" answer below. */}
               <p className="landing-lede">
-                Paste a public link from TikTok, Instagram or YouTube. You also get the text on screen and a
-                short summary.
+                Use a TikTok, Instagram or YouTube link, or your own file. You also get the text on screen and
+                a short summary.
               </p>
-              {/* The two hero buttons gave way to the paste box (owner,
-                  2026-12-27): it opens Analyze with the link filled in and
-                  starts nothing. Files have no box here, only the quiet link. */}
-              <LinkStart
-                className="landing-start"
-                label="Paste a video link"
-                placeholder="https://…"
-                buttonLabel="Start analyzing"
-                next={null}
-                emptyHint="Paste a video link here first. In most apps it’s under Share, then Copy link."
-                after={
-                  <p className="link-start__file">
-                    <Link href="/app" className="text-link">
-                      Or add an MP3, MP4 or MOV file
-                    </Link>
-                  </p>
-                }
-              />
+              {/* Two buttons (owner's choice, 2026-12-27, after a round with a
+                  paste box here): Analyze itself takes a link or a file. "See
+                  how it works" is a plain in-page link to the How it works +
+                  What you get screen, so the browser scrolls the page and
+                  moves its focus start there. */}
+              <div className="landing-actions">
+                <Link href="/app" className="btn btn-primary btn-pill landing-btn">
+                  Start analyzing
+                </Link>
+                <a href="#how" className="btn btn-secondary btn-pill landing-btn">
+                  See how it works
+                </a>
+              </div>
               <LandingAllowance />
             </div>
 
@@ -313,16 +307,9 @@ export default function LandingScreen() {
           </section>
 
           {/* The closing block (ClosingBlock, shared with the platform
-              pages): the question, centred, with a second paste box under it.
-              Its screen-reader label differs from the hero's. */}
-          <ClosingBlock
-            id="landing-close-title"
-            title="Have a video in mind?"
-            label="Paste your video link"
-            placeholder="https://…"
-            buttonLabel="Start analyzing"
-            emptyHint="Paste a video link here first. In most apps it’s under Share, then Copy link."
-          />
+              pages): the question, centred, with one "Start analyzing" button
+              under it here; the platform pages put their paste box there. */}
+          <ClosingBlock id="landing-close-title" title="Have a video in mind?" start={{ href: "/app", label: "Start analyzing" }} />
         </div>
       </main>
 

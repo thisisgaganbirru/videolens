@@ -12,9 +12,9 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 |---|---|
 | `frontend/app/page.tsx` | `/`: inlines `LANDING_REDIRECT_SCRIPT`, then `<LandingScreen />`; imports `landing.css` |
 | `frontend/app/app/page.tsx` | `/app`: the tool (Suspense, fallback `<HomeScreen activeTab="analyze" />`, then `<RoutedHomeScreen />`), plus the 5d splash and Welcome (see `first-run.md`) |
-| `frontend/components/LandingScreen.tsx` | Server component: hero (paste box), sample card, said / on screen, How it works + What you get (`.landing-pair`), What it’s good for (`USES`) + Works with (`.landing-pair--paper`), the AI assistant card, Questions (`FAQ`), closing block (second paste box), footer |
-| `frontend/components/LinkStart.tsx` | Client: the paste box, shared with the platform pages (2026-12-27; props for the button, next line, empty hint and a slot under it; ids from `useId`) |
-| `frontend/components/ClosingBlock.tsx` | The closing block that ends the home and platform pages: centred question and a second `LinkStart` (screen-reader-only label) on a full-width tint band down to the footer (`.landing-close`) |
+| `frontend/components/LandingScreen.tsx` | Server component: hero (two buttons since 2026-12-27; a paste box for one round before), sample card, said / on screen, How it works + What you get (`.landing-pair`), What it’s good for (`USES`) + Works with (`.landing-pair--paper`), the AI assistant card, Questions (`FAQ`), closing block (one "Start analyzing" button), footer |
+| `frontend/components/LinkStart.tsx` | Client: the platform pages' paste box (top and closing block); props for the label, placeholder, next line and a screen-reader-only label; ids from `useId`. Not on the home page since the two buttons came back |
+| `frontend/components/ClosingBlock.tsx` | The closing block that ends the home and platform pages: centred question on a full-width tint band down to the footer (`.landing-close`), with either one button (`start`, the home page) or a second `LinkStart` (`field`, screen-reader-only label, the platform pages) |
 | `frontend/components/SaidAndShown.tsx` | Server: "It reads the screen as well as the sound", two columns read from `SAMPLE_ANALYSIS` (2026-12-27) |
 | `frontend/components/PlatformLinks.tsx` | `PLATFORM_PAGES` and the `MoreLink` card, shared with the platform pages (2026-12-27) |
 | `frontend/application/useScrollEdges.ts` | Shared hook: which ends of the sample's tab row have more (edge fades) |
@@ -199,6 +199,43 @@ height is subtracted from `100dvh`. Shorter windows and phones keep the natural
 height, so the CTAs are never pushed off-screen. Measured in dev (iframe
 probes): 1366×768, 1440×900, 1920×1080 and 1024×700, hero = band and `#how`
 below the band; 1280×600 and 390×844 unchanged.
+
+### Narrow or short wide windows (2026-12-27)
+
+Full test of ff69f82: around 1024px wide and short, the hero's text touched
+the top bar, and at 640px tall "Start analyzing" sat under the footer. The
+intro column beside the 30.5rem card is only 390 to 560px wide at 1024 to
+1279px, so the 54px headline took three or four lines, and the hero had no
+padding of its own; the sample card alone is about 508px, more than the
+506px band at 640px tall. Rules on the home page's hero only
+(`main[data-view="landing"]`, so the platform pages are untouched):
+
+- 60rem to 79.99rem wide: gap between intro and card 3rem (was 4rem); the
+  headline eases from 40px at 960px to the full 54px at 1280px
+  (`clamp(2.5rem, 0.6rem + 3.6vw, 3.375rem)`: 46.5px at 1024, 49px at 1100,
+  52px at 1180).
+- 60rem to 79.99rem wide, or under 41.5rem (664px) tall, from 40rem tall:
+  `padding-block: 1.5rem` on the hero. It is centred in the band, so this
+  moves nothing that already fitted.
+- Measured with classic scrollbars, two-button markup (top / bottom
+  clearance of the hero text and card inside the band): 1024x700 29 / 29,
+  1024x768 63 / 63, 1180x700 29 / 29. At 640px tall (1024, 1100, 1280) the
+  card cannot fit with room to spare, so the hero keeps its natural height
+  (about 556px): 24px under the bar, the buttons 75 to 110px above the
+  footer, the card's foot under the footer until a scroll. Before: 0px under
+  the bar at all three, and with the paste box the button 25px under the
+  footer at 1024x640.
+- 1529x726, 1440x900, 1366x768, 1280x720, 1920x1080, 768, 390 and 320
+  unchanged: 0px in every hero rect, measured on the two-button markup with
+  these rules and with them removed in the page, and earlier the same on the
+  paste-box markup.
+- The other full-band parts (said, the two pairs) were checked at the same
+  sizes: their text keeps the sections' 44px padding from both edges; where
+  the band is shorter than their content they grow to it and scroll. No
+  change needed.
+- A first pass also shrank the headline under 41.5rem tall and went to
+  40px at 1024; with the two buttons the intro is shorter than the card at
+  every size, so that was dropped.
 
 `#how` now uses its natural content height, with a modest top inset and
 scroll margin. The hero still fills the first desktop screen, but the process
@@ -669,6 +706,51 @@ Measured (headless Chrome against `:3005`, `/api/*` stubbed, no runs):
   (`--color-input-border`) against tint 2.98 / 3.15: just under 3:1 in
   light; the white fill against the tint (1.20) also marks the field.
 
+## Two buttons in the hero again (owner's choice, 2026-12-27)
+
+Max chose the two buttons over the paste box for the first screen.
+
+- **Hero:** "Start analyzing" (`btn-primary`, to `/app`) and "See how it
+  works" (`btn-secondary`, plain `<a href="#how">`), both `btn-pill
+  landing-btn`, 52px tall like the paste box's button; one row while it
+  fits, stacked at one width when not (`.landing-actions` is an inline-size
+  container, `< 21.5rem`; only 320 stacks). The headline, sample card and
+  free-runs lines with "Sign in" are as before.
+- **Lede:** "Use a TikTok, Instagram or YouTube link, or your own file. You
+  also get the text on screen and a short summary." Two lines at 1529, 1440,
+  1366, 1280 and 768; three at 1024, 390 and 320.
+- **"See how it works"** lands the How it works + What you get pair at the
+  bar's bottom edge on desktop (`scroll-margin-top: 0` there; pair top = 77
+  = band top at 1529x726, 1440x900, 77.2 at 1024x640) and 19px under the
+  sticky bar on phones (87.9 vs 69 at 390, the 5.5rem scroll margin), by
+  click, by Enter and by opening `/#how`, the same with reduced motion
+  (which only turns smooth scrolling off). Focus: the browser moves its
+  focus start point to `#how`; the next Tab goes to the first link after it
+  ("TikTok transcript" in Works with), on screen. The section is not made
+  focusable, so no outline is drawn around the green band.
+- **Closing block:** one centred "Start analyzing" button to `/app`
+  (`ClosingBlock start={…}`, `.landing-close__btn`), same tint, title and
+  height: 304px from 48rem as before (the button is the box's 52px row);
+  below 48rem the box was two rows (112px), so `.landing-close--button` puts
+  the 60px back as padding, half above and half below: 306.5px at 390 and
+  320, as before.
+- **Removed:** the home page's `LinkStart` and its file link; LinkStart's
+  `buttonLabel`, `emptyHint` and `after` props and its hint state (only the
+  home page used them; the platform pages show "Paste a link first." as an
+  error, as before); CSS `.link-start__next[data-hint]`, `.link-start__file`,
+  `.landing-start + .landing-allowance`. Back: `.landing-actions`,
+  `.landing-btn`. ClosingBlock takes `start` or `field` instead of loose
+  field props.
+- **Platform pages:** both paste boxes identical before and after (rects and
+  pixel hashes of the hero and closing block, 1440 and 390, light and dark).
+- **Copy check:** page title, description and link preview say "Paste a
+  TikTok, Instagram or YouTube link, or add a file", a description of the
+  product, kept. Nothing else on the page mentions a box.
+- **Checked:** no sideways scroll at 1529x726, 1440x900, 1366x768, 1280x720,
+  1024x768, 1024x640, 768, 390, 320, light and dark; tab order bar → "Start
+  analyzing" → "See how it works" → "Sign in" → the sample tabs. A signed-in
+  visit to `/` still goes to `/app`.
+
 ## Known issues
 
 - **The Capacitor `/app` → `/app.html` hop is untested on a device.** It
@@ -735,3 +817,5 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · AI card's green side bar removed (owner); closing block made one shared `ClosingBlock` and used on the three platform pages, old `.landing-band` / `.landing-band-title` / `.landing-btn` CSS removed
 - 2026-12-27 · frontend agent · owner's choice: green band (`--color-band-green*`) is the button green #1A7F37 in both themes, tiles #125A27 (darker than the band), band text #FFFFFF / #CFE3D4 / #7EE787 in both themes (previous values in `design-direction-editorial.md`'s changelog)
 - 2026-12-27 · frontend agent · signed-in visitors skip the landing: session stamp moved before the redirect, which sends `/` with a stored session to `/app` (query and hash kept, no paint, no history entry); brand link goes to Analyze for a stored session (`useStoredSessionHint`, now also on `storage` and `pageshow`); 404's "Home page" hidden with `data-session`
+- 2026-12-27 · frontend agent · narrow or short wide windows (60 to 79.99rem wide, or under 41.5rem tall): hero padding 1.5rem, gap 3rem and a headline easing 40 to 54px, home page only; 640px-tall windows keep a natural-height hero with 24px under the bar and the buttons in view; 1280 and wider at 664px+ unchanged (0px)
+- 2026-12-27 · frontend agent · owner's choice: two hero buttons ("Start analyzing", "See how it works") replace the paste box; new lede; closing block's one "Start analyzing" button (`ClosingBlock start`); home-only LinkStart props (`buttonLabel`, `emptyHint`, `after`) and their CSS removed; platform pages unchanged

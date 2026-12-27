@@ -6,7 +6,7 @@
  *
  * Imported by app/page.tsx and the three platform pages (which add
  * platform.css), so none of this reaches the tool's routes. Shared there: the
- * frame, hero, paste box (`.link-start`), example card, tint panel, link
+ * frame, hero, paste box (`.link-start`, platform pages only), example card, tint panel, link
  * cards, full-width bands (`.landing-bleed`), questions, closing block
  * (`.landing-close`, ClosingBlock).
  * Unlayered on purpose: these are new class names that nothing in globals.css
@@ -69,12 +69,39 @@
   color: var(--color-ink-2);
   text-wrap: pretty;
 }
+/* ---- the hero's two buttons (owner's choice, 2026-12-27) ----
+   "Start analyzing" (green) and "See how it works" (outlined), 52px tall
+   like the paste box's button. One row while it fits; when the pair cannot
+   share a row the two stack at one width, the column's, instead of two
+   ragged ones. The switch follows the row's own width (a container), so it
+   tracks a larger text size too: 21.5rem is the pair's natural width on
+   one row plus the gap, rounded up. The closing block's lone button is the
+   same `.landing-btn`. */
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+  container: landing-actions / inline-size;
+}
+@container landing-actions (width < 21.5rem) {
+  .landing-actions > .landing-btn {
+    flex: 1 1 100%;
+  }
+}
+.landing-btn {
+  min-height: 3.25rem;
+  padding-inline: 1.5rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 /* ---- the paste box (LinkStart) ----
-   On the home page's hero and the three platform pages (moved here from
-   platform.css on 2026-12-27, when the home page took it too). A labelled
-   field and one green button on a row; below 30rem the button takes the
-   row under the field at full width. One message slot under it: the muted
-   next line, the hint for an empty submit, or the error. */
+   On the three platform pages, at the top and in the closing block (moved
+   here from platform.css on 2026-12-27, when the home page had it for a
+   round). A labelled field and one green button on a row; below 30rem the
+   button takes the row under the field at full width. One message slot
+   under it: the muted next line or the error. */
 .link-start {
   margin-top: var(--space-md);
   max-width: 34rem;
@@ -116,29 +143,9 @@
 .link-start__next {
   color: var(--color-muted);
 }
-/* The empty-submit hint helps rather than scolds: the body colour, not red,
-   and no alert. Empty (the home page has no next line) it takes no room. */
-.link-start__next[data-hint="true"] {
-  color: var(--color-ink-2);
-}
+/* Empty (the closing block's box has no next line) it takes no room. */
 .link-start__next:empty {
   margin: 0;
-}
-/* The home page's quiet way to a file: a plain text link, 44px tall so it
-   is a whole touch target, pulled up so its text sits one line under the
-   box. */
-.link-start__file {
-  margin: 0.125rem 0 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-.link-start__file .text-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-.landing-start + .landing-allowance {
-  margin-top: 0;
 }
 @media (max-width: 29.99rem) {
   .link-start__btn {
@@ -759,11 +766,12 @@
    rounded `.landing-band` with one button and ends the page instead of
    reading as one more strip. A full-width tint band
    (.landing-bleed) that runs down to the footer, the question centred and
-   the paste box centred under it, with clearly more room above and below
-   than a section has. The page's own bottom padding is taken back so the
-   tint meets the footer. Tint keeps every state of the box on tokens it is
-   already checked against: the white field, the green button, the muted
-   placeholder, the ink-2 hint, the red error and the green focus ring. */
+   under it the home page's one button or a platform page's paste box, with
+   clearly more room above and below than a section has. The page's own
+   bottom padding is taken back so the tint meets the footer. Tint keeps
+   every state of the box on tokens it is already checked against: the
+   white field, the green button, the muted placeholder, the red error and
+   the green focus ring. */
 .landing-close {
   margin-bottom: calc(-1 * var(--space-xl));
   padding-block: 4rem;
@@ -784,6 +792,18 @@
 .landing-close__start {
   width: 100%;
   margin-top: var(--space-lg);
+}
+.landing-close__btn {
+  margin-top: var(--space-lg);
+}
+/* On phones the paste box was two rows (field, then button: 112px); the
+   home page's one button is 52px. The 60px goes back into the padding, half
+   above and half below, so the block keeps its height (owner: same height).
+   From 48rem the box is one 52px row, the same as the button. */
+@media (max-width: 47.99rem) {
+  .landing-close--button {
+    padding-block: calc(4rem + 1.875rem);
+  }
 }
 
 /* ---- wider ---- */
@@ -918,6 +938,33 @@
   .landing-said,
   .landing-pair > .landing-section {
     scroll-margin-top: 0;
+  }
+}
+
+/* Wide layout, narrow or short window (2026-12-27): from 60rem the intro
+   sits beside the 30.5rem sample card, so at 1024 to 1279px its column is
+   only 390 to 560px and the 54px headline took three or four lines. The
+   hero also had no padding of its own: where it was taller than the band
+   (the card alone is about 508px, the band 506px at 640px tall) its text
+   ran into the top bar. Here only: a narrower gap between intro and card,
+   a headline that eases from 40px at 960px to the full 54px at 1280px, and
+   padding so the hero never meets the bar or the footer. With the hero
+   centred in the band, the padding moves nothing that already fitted.
+   Home page only (`data-view="landing"`): the platform pages have their own
+   hero height and title. 1280px and wider at 41.5rem (664px) and taller
+   are untouched. */
+@media (min-width: 60rem) and (max-width: 79.99rem) {
+  main[data-view="landing"] .landing-hero {
+    gap: var(--space-xl);
+  }
+  main[data-view="landing"] .landing-title {
+    font-size: clamp(2.5rem, 0.6rem + 3.6vw, 3.375rem);
+  }
+}
+@media (min-width: 60rem) and (min-height: 40rem) and (max-width: 79.99rem),
+  (min-width: 60rem) and (min-height: 40rem) and (max-height: 41.49rem) {
+  main[data-view="landing"] .landing-hero {
+    padding-block: var(--space-md);
   }
 }
 

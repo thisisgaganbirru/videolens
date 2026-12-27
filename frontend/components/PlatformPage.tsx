@@ -144,8 +144,7 @@ export default function PlatformPage({
           <ClosingBlock
             id="pp-band-title"
             title={bandTitle}
-            label={field.closingLabel}
-            placeholder={field.placeholder}
+            field={{ label: field.closingLabel, placeholder: field.placeholder }}
           />
         </div>
       </main>

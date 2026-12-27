@@ -4,11 +4,11 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { parseMediaLink } from "@/domain/mediaLink";
 
 /* Hallmark · component: link field with one button · genre: editorial · theme: custom (app/tokens.css)
- * states: default · focus-visible · hint (empty) · error (the shared .field / .btn-primary / .error-note)
+ * states: default · focus-visible · error (the shared .field / .btn-primary / .error-note)
  *
- * The paste box on the public platform pages (2026-12-27) and, since the same
- * day, at the top of the home page's hero; a second one sits in the closing
- * block that ends those pages (ClosingBlock). It hands the link to Analyze the
+ * The paste box on the public platform pages (2026-12-27), at the top and
+ * again in the closing block that ends them (ClosingBlock). The home page had
+ * it for a round too; it has two buttons now. It hands the link to Analyze the
  * way a share does (`/app?url=…`, docs/frontend/share-intake.md): the field
  * there is filled in, nothing starts, and the terms box and "Analyze link"
  * are the visitor's own next step.
@@ -18,11 +18,7 @@ import { parseMediaLink } from "@/domain/mediaLink";
  * browser submits the form: a full page load, so the address is in place when
  * the share reader looks at it, and it works before React has loaded.
  *
- * Ids come from `useId`, so two boxes on one page never share one. The
- * defaults are the platform pages' words; the home page passes its own.
- * `emptyHint`: an empty submit then shows a quiet hint in the next line's
- * place (no red, no alert), because pressing the button before pasting is
- * usually a question ("where do I get the link?"), not a mistake. */
+ * Ids come from `useId`, so two boxes on one page never share one. */
 
 const MESSAGES = {
   empty: "Paste a link first.",
@@ -33,34 +29,24 @@ const MESSAGES = {
 type LinkStartProps = {
   label: string;
   placeholder: string;
-  /** The button's words. */
-  buttonLabel?: string;
   /** The muted line under the box; `null` for none (the slot stays, empty,
-   *  for the hint). */
+   *  for an error). */
   next?: ReactNode | null;
-  /** Said, without alarm, when the box is sent empty. */
-  emptyHint?: string;
-  /** Shown under the next line whatever the state (the home page's file link). */
-  after?: ReactNode;
   /** Keep the label for screen readers only, where a heading right above
-   *  already asks for the link (the home page's closing block). */
+   *  already asks for the link (the closing block). */
   labelHidden?: boolean;
   className?: string;
 };
 
-type Message = { kind: "error" | "hint"; text: string };
 
 export default function LinkStart({
   label,
   placeholder,
-  buttonLabel = "Get transcript",
   next = "Opens in Analyze with your link filled in.",
-  emptyHint,
-  after,
   labelHidden = false,
   className,
 }: LinkStartProps) {
-  const [message, setMessage] = useState<Message | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const fieldId = `${id}-url`;
@@ -72,19 +58,13 @@ export default function LinkStart({
     const link = parseMediaLink(input.value);
     if (!link.ok) {
       event.preventDefault();
-      setMessage(
-        link.reason === "empty" && emptyHint
-          ? { kind: "hint", text: emptyHint }
-          : { kind: "error", text: MESSAGES[link.reason] },
-      );
+      setError(MESSAGES[link.reason]);
       input.focus();
       return;
     }
     /* The browser submits the form with the link alone, not the text around it. */
     input.value = link.url;
   };
-
-  const isError = message?.kind === "error";
 
   return (
     <form
@@ -106,32 +86,25 @@ export default function LinkStart({
           className="field"
           placeholder={placeholder}
           autoComplete="off"
-          onChange={() => setMessage(null)}
-          aria-invalid={isError ? "true" : undefined}
+          onChange={() => setError(null)}
+          aria-invalid={error ? "true" : undefined}
           aria-describedby={messageId}
         />
         <button type="submit" className="btn btn-primary link-start__btn">
-          {buttonLabel}
+          Get transcript
         </button>
       </div>
-      {/* One slot for the next line, the hint and the error, so the box below
-          never moves by more than the message's own wrap. The hint is polite;
-          an error is an alert. */}
-      {isError ? (
+      {/* One slot for the next line and the error, so the box below never
+          moves by more than the message's own wrap. */}
+      {error ? (
         <p id={messageId} role="alert" className="error-note">
-          {message.text}
+          {error}
         </p>
       ) : (
-        <p
-          id={messageId}
-          className="link-start__next"
-          data-hint={message ? "true" : undefined}
-          aria-live="polite"
-        >
-          {message ? message.text : next}
+        <p id={messageId} className="link-start__next">
+          {next}
         </p>
       )}
-      {after}
     </form>
   );
 }

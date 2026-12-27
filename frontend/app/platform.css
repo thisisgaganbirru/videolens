@@ -25,8 +25,8 @@
 .pp .landing-lede {
   text-wrap: pretty;
 }
-/* The paste box (`LinkStart`) is styled in landing.css since 2026-12-27,
-   when the home page's hero took it too. */
+/* The paste box (`LinkStart`) is styled in landing.css (moved there on
+   2026-12-27, when the home page had it for a round). */
 
 /* ---- example result: the landing's card, plus a notes list and one line ---- */
 .pp-notes {
