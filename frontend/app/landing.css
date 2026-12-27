@@ -605,9 +605,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
+/* Text starts at the top so the titles in a row share one line however
+   long each card's sentence is; the arrow stays centred on the card. On a
+   phone each card is its own height, so nothing changes there. */
 .landing-link {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-sm);
   height: 100%;
@@ -629,6 +632,7 @@
 }
 .landing-link svg {
   flex: none;
+  align-self: center;
   width: 1.25rem;
   height: 1.25rem;
   color: var(--color-accent);
