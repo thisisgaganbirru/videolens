@@ -4392,7 +4392,7 @@ h3 {
   .intake-sample-link:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-    border-radius: var(--radius-xs);
+    border-radius: 4px;
   }
   .intake-title {
     margin: 0;
@@ -4485,9 +4485,8 @@ h3 {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "title runs";
       align-items: center;
-      column-gap: var(--space-md);
     }
-    .intake-head > .intake-title {
+    .intake-head > .intake-head-row {
       grid-area: title;
     }
     .intake-layout .intake-head > .free-runs-slot {
@@ -4496,6 +4495,11 @@ h3 {
       min-width: 0;
       max-width: 26rem;
       margin-bottom: 0;
+    }
+    /* The gap belongs to the strip, not the grid: with no strip the sample
+       link ends on the card's right edge. */
+    .intake-layout .intake-head > .free-runs-slot:not(:empty) {
+      margin-left: var(--space-md);
     }
     .intake-layout .intake-head .free-runs {
       padding: var(--space-2xs) var(--space-sm);

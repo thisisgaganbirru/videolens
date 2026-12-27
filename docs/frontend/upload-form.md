@@ -545,3 +545,4 @@ one is one line).
 - 2026-11-20 · Claude (frontend agent) · `readMediaDuration` times out after 5 s and treats Infinity/NaN as unknown; upload cut-off message for a file upload with no response
 - 2026-11-20 · Claude (frontend agent) · the upload cut-off message is now used only when fetch itself fails; a sign-in that could not be confirmed has its own message (run-analysis-hook.md)
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
+- 2026-12-27 · claude (project thread) · intake title row: "See a sample result" ends on the card's right edge when no free-runs strip shows (the 24px gap moved from the grid to the strip); its focus outline has real corners (`--radius-xs` did not exist)
