@@ -1959,28 +1959,22 @@ h3 {
     flex-wrap: wrap;
     gap: 0.625rem 0.5rem;
     align-items: center;
-    /* One card around the whole toolbar, quiet tinted pills inside it and the
-       chosen one in green (owner, 2026-12-27, after Stitch's version). */
-    padding: var(--history-bar-pad);
-    --history-bar-pad: min(0.75rem, 3vw);
-    background: var(--color-surface);
-    border: var(--rule-w) solid var(--color-rule);
-    border-radius: var(--radius-card);
+    /* Plain tabs on one line, no card (owner, 2026-12-27). The chosen tab's
+       underline sits on this rule, so the filters are always the last row. */
+    border-bottom: var(--rule-w) solid var(--color-rule);
   }
   .history-filters {
     order: 1;
     flex: 1 1 100%;
     display: flex;
-    gap: 0.5rem;
+    /* all five fit from 320px; with large text the row scrolls sideways */
+    justify-content: space-between;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
-    /* room for the 2px + 2px focus ring, which a scroll box would clip */
-    padding: 0.25rem;
-    margin: -0.25rem;
-    /* the row slides under the card's own edge */
-    margin-right: calc(-1 * var(--history-bar-pad));
-    padding-right: var(--history-bar-pad);
+    /* the first and last words line up with the page's edges */
+    --tab-pad: 0.375rem;
+    margin: 0 calc(-1 * var(--tab-pad)) calc(-1 * var(--rule-w));
   }
   .history-filters::-webkit-scrollbar {
     display: none;
@@ -2005,7 +1999,10 @@ h3 {
     /* vw caps: at 200% text on a 320px phone the icon would otherwise take
        the room the placeholder needs */
     padding-inline: min(2.25rem, 11vw) 0.75rem;
-    background: var(--color-paper);
+    background: var(--color-tint);
+  }
+  .history-search .field:not(:focus) {
+    border-color: transparent;
   }
   .search-icon {
     position: absolute;
@@ -2036,29 +2033,29 @@ h3 {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    min-height: 2.25rem;
-    padding: 0 0.9375rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-tint);
-    color: var(--color-ink);
-    font-size: 0.875rem;
+    min-height: 2.875rem;
+    padding: 0 var(--tab-pad);
+    color: var(--color-muted);
+    font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
-    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-  }
-  /* 36px drawn, 44px to press */
-  .filter-pill::after {
-    content: "";
-    position: absolute;
-    inset: -0.25rem 0;
+    transition: color var(--dur-short) var(--ease-out);
   }
   .filter-pill[aria-pressed="true"] {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
+    color: var(--color-ink);
   }
+  .filter-pill[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--tab-pad) 0;
+    /* a border, so it still shows in Windows high contrast */
+    border-bottom: 2px solid currentColor;
+  }
+  /* inside the tab: the scroll box would clip a ring around it */
   .filter-pill:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline-offset: -2px;
+    border-radius: 0.375rem;
   }
 
   .sort-select {
@@ -2067,8 +2064,8 @@ h3 {
     height: 2.75rem;
     padding: 0 2.125rem 0 0.9375rem;
     border-radius: var(--radius-pill);
-    border: var(--rule-w) solid var(--color-rule);
-    background: var(--color-paper);
+    border: var(--rule-w) solid transparent;
+    background: var(--color-tint);
     color: var(--color-ink);
     font-family: inherit;
     font-size: 0.875rem;
@@ -2097,10 +2094,6 @@ h3 {
   .layout-switch {
     display: none;
     flex: 0 0 auto;
-    padding: 0.1875rem;
-    border: var(--rule-w) solid var(--color-rule);
-    border-radius: var(--radius-pill);
-    background: var(--color-paper);
   }
   .layout-switch__option,
   .layout-toggle {
@@ -2133,8 +2126,6 @@ h3 {
     flex: 0 0 auto;
     width: 2.75rem;
     height: 2.75rem;
-    border: var(--rule-w) solid var(--color-rule);
-    background: var(--color-paper);
     color: var(--color-ink);
   }
   .layout-switch__option svg,
@@ -2739,6 +2730,10 @@ h3 {
     .layout-switch {
       display: flex;
     }
+    .history-filters {
+      justify-content: flex-start;
+      --tab-pad: 0.75rem;
+    }
     .layout-toggle {
       display: none;
     }
@@ -2785,7 +2780,6 @@ h3 {
   @media (min-width: 48rem) {
     .history-controls {
       margin-top: var(--space-lg);
-      --history-bar-pad: 0.875rem;
     }
     .history-group {
       margin-top: var(--space-lg);
@@ -2798,17 +2792,26 @@ h3 {
   @media (min-width: 56rem) {
     /* Still the wrapping row: with large text the search and sort drop under
        the pills instead of squeezing the field. */
+    .history-controls {
+      row-gap: 0;
+    }
     .history-search {
       max-width: 16.25rem;
       margin-left: auto;
     }
+    .history-search,
+    .history-sort,
+    .layout-switch {
+      margin-bottom: 0.625rem;
+    }
     .history-filters {
       order: 0;
       flex: 0 1 auto;
-      flex-wrap: wrap;
-      overflow: visible;
-      margin-right: -0.25rem;
-      padding-right: 0.25rem;
+      align-self: flex-end;
+    }
+    .filter-pill {
+      min-height: 3.25rem;
+      font-size: 1rem;
     }
   }
   @media (min-width: 52rem) {
@@ -6592,10 +6595,10 @@ h3 {
     opacity: 0.06;
   }
   .filter-pill:not([aria-pressed="true"]):hover {
-    background: var(--color-rule);
+    color: var(--color-ink);
   }
   .sort-select:hover {
-    background: var(--color-tint);
+    background: var(--color-rule);
   }
   .foot-legal a:hover {
     color: var(--color-ink);

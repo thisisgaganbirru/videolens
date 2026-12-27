@@ -102,9 +102,9 @@ Source of truth: `design/shots/HistoryA.png`, `HistoryADark.png`,
 
 - **Header**: `h1.history-title` "History" in Newsreader (36→48px; shares the `.view-title` rule with API key, Releases and the legal pages since Phase 4), lede
   "Your last {HISTORY_LIMIT} runs, saved in this browser. Not synced." (since 2026-11-14, UX fix spec batch d)
-- **Controls** (populated state only): filter pills All / Instagram / TikTok /
-  YouTube / Files (`button[aria-pressed]` in a `role="group"`; active = filled
-  ink pill), search (`input[type=search].field.field-pill`, matches title +
+- **Controls** (populated state only): filter tabs All / Instagram / TikTok /
+  YouTube / Files (`button[aria-pressed]` in a `role="group"`; active = ink with an
+  underline), search (`input[type=search].field.field-pill`, matches title +
   `summary_snippet`, every whitespace term must match), sort (native `<select>`
   styled as a pill: Newest / Oldest). From 48rem: pills left, search (260px) +
   sort right. Phone (below 48rem, Phase 4): search alone, full width, on its own
@@ -397,6 +397,13 @@ and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
   (`videolens-history-layout`, `HistoryLayoutStore`, `useHistoryLayout`).
 - **Filter kept**: opening a run remembers the filter, search and sort until
   History next mounts, for the same person, in memory only (`leftFor`).
+- **Plain tabs** (the owner's pick of three drawings, replacing the white
+  card with pills): the sources are words on one line across the page, the
+  chosen one in ink with an underline on that line. No green here, so "Open
+  notes" is the only green on the page. All five fit on a phone from 320px
+  and spread across it; from 40rem they sit together at the left. With large
+  text the row scrolls sideways. Search and sort are tinted with no border.
+  The class is still `.filter-pill`.
 - **Bar width**: all controls share one row from 56rem (was 48rem).
 
 Laws of UX (owner, same day), where they changed something: with a mouse the
@@ -710,3 +717,4 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-12-27 · Claude (project thread) · toolbar card with tinted pills and green selection, smaller posters (up to 6 across), summary under the title, no play disc, quieter remove and delete, centered empty states (owner)
 - 2026-12-27 · Claude (project thread) · the filter bar is shared (`HistoryControls`, `useHistoryView`) with the saved page, see `saved-history.md` (owner)
 - 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)
+- 2026-12-27 · Claude (project thread) · the filter bar is plain tabs, no card and no green (owner)
