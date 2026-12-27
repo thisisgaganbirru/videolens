@@ -76,7 +76,7 @@ A 401 carries `WWW-Authenticate: Bearer`.
 
 | Route | Who | Returns |
 |---|---|---|
-| `GET /api/me` | person or key | `subject`, `method`, `email`, `account_id`, `workspace {workspace_id, name}`, `entitlement {plan, max_duration_seconds, max_file_size_mb, metered, api_access, library}`, `accounts_enabled`, `saved_history {saving, expires_at}` (`saved-history.md`) |
+| `GET /api/me` | person or key | `subject`, `method`, `email`, `account_id`, `workspace {workspace_id, name}`, `entitlement {plan, max_duration_seconds, max_file_size_mb, metered, api_access, library}`, `accounts_enabled`, `saved_history {saving, expires_at, limit, used}` (`saved-history.md`) |
 | `GET /api/keys` | person (workspace owner) | `{keys: [...]}`, newest first, including revoked keys (`active: false`, `revoked_at`) |
 | `POST /api/keys` `{name}` | person (workspace owner) | 201 with the key and its `secret`, shown once. Names are trimmed to 80 characters and default to "Unnamed key" |
 | `DELETE /api/keys/{key_id}` | person (workspace owner) | 204. A key from another workspace or an unknown key gets 404 |

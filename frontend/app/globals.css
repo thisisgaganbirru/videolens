@@ -1958,6 +1958,49 @@ h3 {
     line-height: 1.5;
     color: var(--color-ink-2);
   }
+  /* A free account's room beside the title (owner, 2026-12-27: "make it
+     small"). Drops under the title when the line does not fit (full, on a
+     phone, or large text). */
+  .history-head__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.25rem;
+  }
+  .saved-meter {
+    /* Upgrade's 44px target is taller than the title on a phone; this keeps
+       the header the height it had while loading. */
+    margin-block: -0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    color: var(--color-ink-2);
+  }
+  .saved-meter__room {
+    display: grid;
+    gap: 0.3125rem;
+  }
+  .saved-meter__text {
+    font-variant-numeric: tabular-nums;
+  }
+  .saved-meter__track {
+    height: 0.25rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--color-rule);
+  }
+  /* Level with the words, not with the words and the bar together. */
+  .saved-meter .saved-meter__upgrade {
+    padding-bottom: 0.5rem;
+  }
+  .saved-meter__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-accent);
+  }
   .history-state {
     margin-top: var(--space-lg);
   }
@@ -2943,11 +2986,11 @@ h3 {
     --frame-measure: var(--frame-content);
     padding-bottom: 1.5rem;
   }
-  /* Privacy, Terms, Contact and Releases open with the Back link, so their top
-     padding is small (owner, 2026-12-27: the link floated in empty space
-     under the nav): 24px from the nav's line to the word at every width,
-     then the title. Gemini key opens with it in the installed app only, and
-     gets the same there. */
+  /* Privacy, Terms, Contact, Releases and Gemini key (`.byok-page` sets its
+     own copy of this) open with the Back link, so their top padding is small
+     (owner, 2026-12-27: the link floated in empty space under the nav): 24px
+     from the nav's line to the word at every width, then the title. Account
+     opens with it in the installed app only, and gets the same there. */
   .legal-page,
   .releases,
   :root[data-shell="app"] .key-page {
@@ -3092,7 +3135,7 @@ h3 {
      page only; the `.key-*` pieces above are shared with Account. */
   .byok-page {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.75rem, 1.5rem + 0.5vw, 2rem);
+    padding-top: 1.25rem;
     padding-bottom: 0.75rem;
   }
   .byok-rows {
@@ -3391,11 +3434,19 @@ h3 {
   }
 
   @media (min-width: 48rem) {
+    .byok-page {
+      padding-bottom: 0.5rem;
+    }
+    .byok-rows {
+      margin-top: 0.875rem;
+    }
     .byok-row {
       grid-template-columns: 13.75rem minmax(0, 1fr);
       align-items: center;
       gap: 1.25rem;
-      padding-block: 0.875rem;
+      /* with the two values above, the tallest state (empty save) fits a
+         720px-high window under the Back link */
+      padding-block: 0.6875rem;
     }
     .byok-row[data-first] {
       align-items: start;

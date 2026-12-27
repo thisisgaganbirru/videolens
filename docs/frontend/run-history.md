@@ -729,4 +729,5 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)
 - 2026-12-27 · Claude (project thread) · the filter bar is plain tabs, no card and no green (owner)
 - 2026-12-27 · Claude (project thread) · the large card keeps the newest finished run while others are processing; History follows unfinished runs by itself; shorter line under the title when signed in (owner)
+- 2026-12-27 · Claude (project thread) · signed in, the account's saved runs show for free accounts too, with a counter in place of "Your last 20 runs on this device." (saved-history.md); that line stays only where the server saves nothing (owner)
 - 2026-12-27 · Claude (project thread) · the large card goes by finish time (`finished_at`), not start time (owner)

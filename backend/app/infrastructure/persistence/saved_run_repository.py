@@ -1,4 +1,4 @@
-"""SavedRunRepository adapters: a paid account's saved runs
+"""SavedRunRepository adapters: accounts' saved runs
 (docs/backend/saved-history.md, migration `0006_saved_history`).
 
 `SqlSavedRuns` is the deployed one (Postgres via asyncpg, SQLite in tests):
@@ -121,7 +121,20 @@ class SqlSavedRuns:
         # Row locks are Postgres-only; SQLite serialises writers anyway.
         return query.with_for_update() if self._db.dialect == "postgresql" else query
 
-    async def save(self, run: SavedRun) -> bool:
+    def _beyond(self, account_id: str, keep: int):
+        """Deletes all but the account's newest `keep` runs, in list order."""
+        statement = delete(saved_runs).where(saved_runs.c.account_id == account_id)
+        if keep <= 0:
+            return statement
+        newest = (
+            select(saved_runs.c.id)
+            .where(saved_runs.c.account_id == account_id)
+            .order_by(saved_runs.c.created_at.desc(), saved_runs.c.id.desc())
+            .limit(keep)
+        )
+        return statement.where(saved_runs.c.id.not_in(newest))
+
+    async def save(self, run: SavedRun, *, keep: Optional[int] = None, expire_at: Optional[datetime] = None) -> bool:
         statement = (
             self._insert()(saved_runs)
             .values(
@@ -140,8 +153,26 @@ class SqlSavedRuns:
             .on_conflict_do_nothing(index_elements=["account_id", "run_id"])
         )
         async with self._db.connect() as conn:
-            inserted = await conn.execute(statement)
-        return inserted.rowcount == 1
+            if keep is None:
+                return (await conn.execute(statement)).rowcount == 1
+            # The account row is locked first, so two runs finishing together
+            # are counted one after the other, and never against a purge.
+            account = (
+                await conn.execute(
+                    self._locked(select(accounts.c.saved_runs_expire_at).where(accounts.c.id == run.account_id))
+                )
+            ).first()
+            before = await self._count(conn, run.account_id)
+            if (await conn.execute(statement)).rowcount != 1:
+                return False
+            if account is not None and account.saved_runs_expire_at is None:
+                if before > keep:
+                    await conn.execute(
+                        update(accounts).where(accounts.c.id == run.account_id).values(saved_runs_expire_at=expire_at)
+                    )
+                elif before == keep:
+                    await conn.execute(self._beyond(run.account_id, keep))
+        return True
 
     async def list_page(
         self,
@@ -214,7 +245,7 @@ class SqlSavedRuns:
                 .values(saved_runs_expire_at=None)
             )
 
-    async def accounts_to_arm(self, now: datetime, *, limit: int) -> list[str]:
+    async def accounts_to_arm(self, now: datetime, *, limit: int, keep: int = 0) -> list[str]:
         # The SQL half of `policies.subscription_has_ended`, so paid accounts
         # are never scanned (they would crowd out the ones that need it);
         # the caller re-checks each candidate with the policy itself.
@@ -229,7 +260,15 @@ class SqlSavedRuns:
                 billing_accounts.c.current_period_end < now - SUBSCRIPTION_RENEWAL_GRACE,
             ),
         )
-        has_runs = select(saved_runs.c.account_id).where(saved_runs.c.account_id == accounts.c.id).exists()
+        # More than `keep`: there is a row after the first `keep` of them.
+        has_more = (
+            select(saved_runs.c.id)
+            .where(saved_runs.c.account_id == accounts.c.id)
+            .correlate(accounts)
+            .offset(max(0, keep))
+            .limit(1)
+            .exists()
+        )
         query = (
             select(accounts.c.id)
             .select_from(accounts.outerjoin(billing_accounts, billing_accounts.c.account_id == accounts.c.id))
@@ -238,7 +277,7 @@ class SqlSavedRuns:
                 accounts.c.purge_at.is_(None),
                 # Complimentary Plus is on the paid plan without Stripe.
                 accounts.c.complimentary_plus.is_(False),
-                has_runs,
+                has_more,
                 not_paid,
             )
             .order_by(accounts.c.id)
@@ -264,7 +303,7 @@ class SqlSavedRuns:
             ).all()
         return [row.id for row in rows]
 
-    async def purge_expired(self, account_id: str, now: datetime) -> int:
+    async def purge_expired(self, account_id: str, now: datetime, *, keep: int = 0) -> int:
         async with self._db.connect() as conn:
             due = await conn.scalar(
                 self._locked(
@@ -278,16 +317,18 @@ class SqlSavedRuns:
             )
             if due is None:
                 return 0
-            gone = await conn.execute(delete(saved_runs).where(saved_runs.c.account_id == account_id))
+            gone = await conn.execute(self._beyond(account_id, keep))
             await conn.execute(update(accounts).where(accounts.c.id == account_id).values(saved_runs_expire_at=None))
         return int(gone.rowcount or 0)
 
     async def count(self, account_id: str) -> int:
-        """Tests and operators: how many runs the account has saved."""
         async with self._db.connect() as conn:
-            value = await conn.scalar(
-                select(func.count()).select_from(saved_runs).where(saved_runs.c.account_id == account_id)
-            )
+            return await self._count(conn, account_id)
+
+    async def _count(self, conn, account_id: str) -> int:
+        value = await conn.scalar(
+            select(func.count()).select_from(saved_runs).where(saved_runs.c.account_id == account_id)
+        )
         return int(value or 0)
 
 
@@ -311,12 +352,27 @@ class InMemorySavedRuns:
     def _pending(self, account_id: str) -> bool:
         return self._accounts is not None and self._accounts.is_pending(account_id)
 
-    async def save(self, run: SavedRun) -> bool:
+    async def save(self, run: SavedRun, *, keep: Optional[int] = None, expire_at: Optional[datetime] = None) -> bool:
         mine = self._rows.setdefault(run.account_id, {})
         if run.run_id in mine:
             return False
+        before = len(mine)
         mine[run.run_id] = SavedRun(**{**run.__dict__, "saved_id": run.saved_id or str(uuid.uuid4())})
+        if keep is not None and run.account_id not in self._expiry:
+            if before > keep and expire_at is not None:
+                self._expiry[run.account_id] = expire_at
+            elif before == keep:
+                self._keep_newest(run.account_id, keep)
         return True
+
+    def _keep_newest(self, account_id: str, keep: int) -> int:
+        """Drops all but the account's newest `keep` runs, in list order."""
+        mine = self._rows.get(account_id, {})
+        newest_first = sorted(mine.values(), key=lambda r: (r.created_at, r.saved_id), reverse=True)
+        beyond = newest_first[max(0, keep) :]
+        for row in beyond:
+            del mine[row.run_id]
+        return len(beyond)
 
     async def list_page(
         self,
@@ -377,11 +433,11 @@ class InMemorySavedRuns:
     async def clear_expiry(self, account_id: str) -> None:
         self._expiry.pop(account_id, None)
 
-    async def accounts_to_arm(self, now: datetime, *, limit: int) -> list[str]:
+    async def accounts_to_arm(self, now: datetime, *, limit: int, keep: int = 0) -> list[str]:
         candidates = [
             account_id
             for account_id, rows in sorted(self._rows.items())
-            if rows and account_id not in self._expiry and not self._pending(account_id)
+            if len(rows) > max(0, keep) and account_id not in self._expiry and not self._pending(account_id)
         ]
         return candidates[:limit]
 
@@ -393,12 +449,12 @@ class InMemorySavedRuns:
         )
         return [account_id for _, account_id in due[:limit]]
 
-    async def purge_expired(self, account_id: str, now: datetime) -> int:
+    async def purge_expired(self, account_id: str, now: datetime, *, keep: int = 0) -> int:
         expire_at = self._expiry.get(account_id)
         if expire_at is None or expire_at > now or self._pending(account_id):
             return 0
         del self._expiry[account_id]
-        return len(self._rows.pop(account_id, {}))
+        return self._keep_newest(account_id, keep)
 
     async def count(self, account_id: str) -> int:
         return len(self._rows.get(account_id, {}))

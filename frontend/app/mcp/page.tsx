@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/AppNav";
 import ConnectExamples from "@/components/ConnectExamples";
 import { HeroCarousel, HeroReel, Shot } from "@/components/ConnectHeroArt";
-import { AppButtons, ClientSetup, ConnectProvider } from "@/components/ConnectSetup";
+import { AppButtons, ClientSetup, ConnectedApps, ConnectProvider, WhenConnected } from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
 import RouteLink from "@/components/RouteLink";
 import RouteTabBar from "@/components/RouteTabBar";
@@ -160,7 +160,8 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
       <>
         Your key stays in your AI app’s settings file and is sent only to VideoLens, so keep that file out of Git
         and shared folders. If it gets out, revoke it under Account. The video is deleted when the run finishes, and the
-        result is kept for about an hour. On Plus, results are also saved to your account. More in {link("/privacy", "Privacy")}.
+        result is kept for about an hour. It is also saved to your account, which keeps your last 50 runs, or all of them on
+        Plus. More in {link("/privacy", "Privacy")}.
       </>
     ),
   },
@@ -195,15 +196,21 @@ export default function ConnectPage() {
                 <h1 id="connect-title" className="connect-title">
                   Let your AI watch the <mark>video</mark>
                 </h1>
-                <p className="connect-lede">
-                  Connect VideoLens to Claude, Cursor or Codex. Paste a link and ask: it answers from what was said and
-                  what was on screen.
-                </p>
+                {/* A signed-in person who has allowed an app sees that
+                    instead of being asked to connect again (2026-12-27). */}
+                <WhenConnected connected={<ConnectedApps />}>
+                  <p className="connect-lede">
+                    Connect VideoLens to Claude, Cursor or Codex. Paste a link and ask: it answers from what was said and
+                    what was on screen.
+                  </p>
+                </WhenConnected>
               </div>
               <HeroReel />
               <HeroCarousel />
               <div className="connect-choose">
-                <p className="connect-choose__label">Connect your AI</p>
+                <p className="connect-choose__label">
+                  <WhenConnected connected="Connect another app">Connect your AI</WhenConnected>
+                </p>
                 <AppButtons label="Choose your AI app" />
                 <p className="connect-fine">Free to connect with your VideoLens account. Runs on your computer.</p>
               </div>
@@ -211,7 +218,7 @@ export default function ConnectPage() {
 
             <section id="connect" className="connect-block" aria-labelledby="connect-steps-title">
               <h2 id="connect-steps-title" className="connect-h2">
-                Connect in three steps
+                <WhenConnected connected="Connect another app in three steps">Connect in three steps</WhenConnected>
               </h2>
               <p className="connect-sub">
                 You need a computer with {link("https://nodejs.org", "Node.js")} 22 or newer and{" "}
@@ -272,7 +279,7 @@ export default function ConnectPage() {
                   hero and the steps already offer them, and this goes to the
                   steps, where the app is chosen. */}
               <a href="#connect" className="btn btn-primary btn-pill connect-band__btn">
-                Connect your AI
+                <WhenConnected connected="Connect another app">Connect your AI</WhenConnected>
               </a>
             </section>
           </div>

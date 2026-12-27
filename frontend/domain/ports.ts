@@ -439,6 +439,10 @@ export interface AuthSession {
   connectionRequest(id: string): Promise<ConnectionRequest>;
   /** Records the person's answer and resolves to where to send them back. */
   answerConnection(id: string, allow: boolean): Promise<string>;
+  /** The apps this person has allowed to use their account and not taken it
+   *  back from, newest first. An approval, not activity: the provider cannot
+   *  say whether the app still uses it. Rejects with `AuthFlowError`. */
+  allowedApps(): Promise<AllowedApp[]>;
   /** Called whenever the session changes (sign-in, sign-out, a token
    *  refresh, another tab). Returns unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -447,6 +451,9 @@ export interface AuthSession {
 /** `returnTo` is the app's address the answer goes to; `appName` is what the
  *  app calls itself, which nobody has checked. */
 export type ConnectionRequest = { agreed: boolean; returnTo: string; appName: string | null };
+
+/** `name` is what the app calls itself; `allowedAt` is an ISO instant. */
+export type AllowedApp = { name: string; allowedAt: string };
 
 /** How a provider redirect (Google sign-in) came back. `id` tells one answer
  *  from the next, so a screen acts on each once. */

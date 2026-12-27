@@ -914,10 +914,13 @@ class SavedRunPage:
 
 @dataclass(frozen=True)
 class SavedHistoryStatus:
-    """Whether new runs are being saved (`saving`: the account is on the
-    paid plan now) and, once the paid plan ended, when the saved runs are
-    removed for good (`expires_at`). Both off for a free account that never
-    paid, and on a deployment with no database or billing."""
+    """Whether new runs are being saved (`saving`). `limit` is how many a
+    free account keeps, newest first, and `used` how many it has; both None
+    on the paid plan, which has no limit. Once a paid plan ended,
+    `expires_at` is when the runs past `limit` are removed for good. All off
+    on a deployment with no database or billing."""
 
     saving: bool = False
     expires_at: Optional[datetime] = None
+    limit: Optional[int] = None
+    used: Optional[int] = None

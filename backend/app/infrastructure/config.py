@@ -258,9 +258,12 @@ class Settings(BaseSettings):
     # Safety net on extra runs per account per UTC month: past it a paid run
     # is refused (402 extra_runs_cap) instead of growing the bill. <= 0 = no cap.
     paid_extra_runs_monthly_cap: int = 200
-    # Saved history (docs/backend/saved-history.md). A paid account's run
-    # results are saved on the server; once its paid plan ends they stay
-    # readable and deletable this many days, then are removed for good.
+    # Saved history (docs/backend/saved-history.md). A signed-in account's
+    # run results are saved on the server: every one on the paid plan, the
+    # newest FREE_SAVED_RUNS on the free plan. <= 0 = free runs are not saved.
+    free_saved_runs: int = 50
+    # Once a paid plan ends everything it saved stays readable and deletable
+    # this many days, then all but the newest FREE_SAVED_RUNS are removed.
     paid_saved_runs_grace_days: int = 30
     # Largest result one saved run may store, in bytes of JSON. Over it the
     # segment lists are dropped first; a result still over it is not saved

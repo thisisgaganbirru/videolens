@@ -1,13 +1,17 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Plug } from "lucide-react";
 import { AppIcon } from "@/components/ConnectIcons";
+import { useAuthUser } from "@/application/useAuthSession";
+import { useConnectedApps, type ConnectedApp } from "@/application/useConnectedApps";
+import { formatLongDay } from "@/components/format";
 
 /* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
  * theme: custom (app/tokens.css)
  * states: code: default · copied · copy blocked (text selected instead);
- *         tabs: default · hover · focus-visible · selected
+ *         tabs: default · hover · focus-visible · selected;
+ *         connected apps: none, unknown or slow (the ordinary page) · one · several
  *
  * The interactive half of the connect page. The visitor never types a key
  * here: the snippets carry a placeholder, and the key goes straight into the AI
@@ -71,9 +75,51 @@ const ClientContext = createContext<{ active: Client; choose: (client: Client) =
   choose: () => {},
 });
 
+const ConnectedContext = createContext<ConnectedApp[]>([]);
+
 export function ConnectProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Client>("claude-code");
-  return <ClientContext value={{ active, choose: setActive }}>{children}</ClientContext>;
+  const connected = useConnectedApps(useAuthUser().user?.id ?? null);
+  return (
+    <ConnectedContext value={connected}>
+      <ClientContext value={{ active, choose: setActive }}>{children}</ClientContext>
+    </ConnectedContext>
+  );
+}
+
+/** `connected` in place of the children once an allowed app is confirmed. */
+export function WhenConnected({ connected, children }: { connected: ReactNode; children: ReactNode }) {
+  return useContext(ConnectedContext).length > 0 ? connected : children;
+}
+
+/** The apps the signed-in account has allowed, in the hero. */
+export function ConnectedApps() {
+  const apps = useContext(ConnectedContext);
+  return (
+    <div className="connect-on">
+      <ul className="connect-on__apps" aria-label="Connected to your account">
+        {apps.map((app) => (
+          <li key={app.name}>
+            <span className="connect-on__icon">
+              {app.name === "Claude" ? (
+                <AppIcon app="claude-desktop" />
+              ) : app.name === "Claude Code" ? (
+                <AppIcon app="claude-code" />
+              ) : (
+                <Plug aria-hidden="true" />
+              )}
+            </span>
+            <span className="connect-on__text">
+              <strong>{app.name} is connected</strong>
+              <span>You allowed it on {formatLongDay(app.allowedAt)}</span>
+            </span>
+            <Check className="connect-on__check" aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+      <p className="connect-on__next">Paste a video link there and ask about it.</p>
+    </div>
+  );
 }
 
 /** One link per app: picks its tab and jumps to the steps. */

@@ -3,7 +3,7 @@ import { ApiError } from "@/domain/errors";
 import type { SavedHistoryGateway } from "@/domain/ports";
 import { UNREADABLE, type ApiClient } from "./apiClient";
 
-/* Paid saved history (2026-11-14), `/api/history*`; contract in
+/* Saved history (2026-11-14), `/api/history*`; contract in
    docs/backend/saved-history.md. Through `ApiClient`, so the bearer rides
    along. Tolerant on the way in: a malformed row is dropped rather than
    trusted, and every optional field may be absent (an older backend). The
@@ -43,6 +43,8 @@ export class FetchSavedHistoryGateway implements SavedHistoryGateway {
     return {
       saving: body.saving === true,
       expires_at: typeof body.expires_at === "string" ? body.expires_at : null,
+      limit: typeof body.limit === "number" ? body.limit : null,
+      used: typeof body.used === "number" ? body.used : null,
       items: body.items.map(summaryOf).filter((item): item is SavedRunSummary => item !== null),
       next_cursor: typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null,
     };
