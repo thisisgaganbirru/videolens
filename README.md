@@ -132,7 +132,9 @@ never a deployment manifest. See `docs/container-workflows.md`.
 
 - `POST /api/runs` — multipart with exactly one of `file` (MP3/MP4/MOV) or
   `url`, plus `accept_terms=true` (and optionally `include_media=true`, see
-  `/media` below). Returns `202 { run_id, status }`. Needs
+  `/media` below, and `idempotency_key`, a random value per analysis: sending
+  the same start again with it returns the first run and counts once, see
+  `docs/backend/run-intake.md`). Returns `202 { run_id, status }`. Needs
   `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
   before any download or FFmpeg work, in this order:
   - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
