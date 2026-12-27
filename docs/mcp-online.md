@@ -2,7 +2,7 @@
 
 `mcp/` also runs as a web service, so a person adds VideoLens to Claude as a custom connector: paste the address, sign in, press Connect. No install, no key. The tools and the rules for runs are the ones in `mcp.md`; this doc covers what is different online.
 
-**Status**: code only. Nothing has been set up on Railway or in Supabase yet, and no part of it has been tried live. The order under "Setting it up" matters.
+**Status**: live on dev since 2026-12-27, not in production. The order under "Setting it up" matters.
 
 ## How a call travels
 
@@ -48,6 +48,10 @@ The list protects people who use our page. A Supabase access token also works on
 - Asked again when the person returns to the tab, which is how they come back from Claude. A failed re-check keeps the last confirmed answer.
 - One line per app name, newest approval: an app registers again each time it is added. The name is the app's own, and the grant list carries no return address to check it against (approvals only happen on our page, which does check).
 
+### Disconnecting
+
+"Disconnect" on `/mcp` asks first, then revokes every approval under that app's name (`auth.oauth.revokeGrant`, behind `AuthSession.disallowApp`). Supabase marks the approval revoked and deletes the app's sessions and refresh tokens, so the app cannot renew. The access token it already holds keeps working until it expires, because `tokens.ts` checks tokens by signature and never asks Supabase: up to an hour at Supabase's default token lifetime, which is what the page says. If a project's "Access token expiry" is raised, change that wording. VideoLens stays in Claude's own connector list until removed there. Connecting again makes a new approval.
+
 ## Long videos
 
 Claude gives up on a tool call after 240 seconds. Online, `analyze_video` waits 180 (`VIDEOLENS_POLL_TIMEOUT_SECONDS`), then answers that the video is still being analyzed and to call again. The second call picks up the same run and does not take another one.
@@ -62,7 +66,8 @@ One environment at a time, in this order.
 4. In Supabase, run `backend/supabase/mcp_token_audience.sql` with the MCP address filled in, then switch it on under Authentication, Hooks, Customize Access Token (JWT) Claims. Sign in on the website once to see that it still works: every sign-in runs through the hook.
 5. Check that the project signs tokens with ES256 (JWT Keys) and that the Site URL is the website's address.
 6. Under Authentication, OAuth Server: switch it on, set the authorization path to `/oauth/consent`, allow dynamic registration.
-7. In Claude: Settings, Connectors, Add custom connector, and the address ending in `/mcp`.
+7. In Claude: Customize, Connectors, Add, Add custom connector, and the address ending in `/mcp`.
+8. Set `NEXT_PUBLIC_MCP_URL` on the frontend service to that same address and rebuild it. Only now does the website's `/mcp` page say that claude.ai works; blank, it says it doesn't.
 
 | Setting on the MCP service | Value |
 |---|---|
@@ -77,11 +82,10 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 ## Known limits
 
 - **Not checked live**: that Supabase keeps `client_id` in the hook when a token is refreshed. Checked on dev on 2026-12-27 from Claude: connecting, listing reels, one 9-second reel with its six frames, recent runs, and that it counted one daily run and no paid extra.
-- **No disconnect button.** Connected apps are shown, but VideoLens has no way to take the access back. Supabase has the call (`auth.oauth.revokeGrant`).
 - Retry memory is per process. After a redeploy, "call again" for a video still being analyzed starts a new run.
 - Supabase's OAuth server is in beta.
 - The image is not in the Grype scan; `npm audit` in the `mcp` CI job covers its packages, and the Alpine floors are copied from the frontend's.
-- Before production: the privacy page should say what a connected app gets, and `/mcp` still describes only the local install (`frontend/connect-page.md`).
+- Before production: the privacy page should say what a connected app gets. The three steps on `/mcp` are still the local install; the online version is in its questions (`frontend/connect-page.md`).
 
 ## Tests
 
@@ -95,3 +99,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (MCP online thread) · owner compared it with Figma's connect page: marks joined by a dotted arrow, the sign-in form without its own title (`SignInCard plain`), full-width buttons on a phone with Connect first; content centred top to bottom on phones too
 - 2026-12-27 · Claude (UX audit thread) · merged into the UX audit branch: this page's own card and sheet replace the short-lived `.consent-page` column, whose styles are removed from globals.css
 - 2026-12-27 · Claude (connected apps thread) · `/mcp` and Account show the apps an account has already allowed (`useConnectedApps`, `AuthSession.allowedApps`)
+- 2026-12-27 · Claude (connected apps thread) · Disconnect on `/mcp`, and `NEXT_PUBLIC_MCP_URL` as the last setup step

@@ -18,7 +18,7 @@ page (2026-12-27); the look and words are ours.
 **Reached from** the menu ("MCP", since 2026-12-27; before that the footer) and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
 
 **Decisions**
-- Describes only what works today: clone, build, run locally. No one-click button is shown because none works. If the server is hosted, the steps become "add the link and sign in" and the ChatGPT answer changes.
+- The three steps are the local install: clone, build, run. No one-click button is shown because none works. With `NEXT_PUBLIC_MCP_URL` set (`infrastructure/mcpAddress.ts`, inlined at build), the questions also say how to add the online version in Claude, with that address; blank, they say it does not work there. So a deployment without the online server never promises it.
 - The API address in the snippets is the build's own, so dev shows dev's and production shows production's. A VideoLens key belongs to one deployment, so the two must match. It is the only key: no Gemini key since 2026-12-27.
 - Visitors never type a key into the page.
 - `PATH_FROM_STEP_1` has no quotes because step 1 prints the path quoted and escaped, which is valid in JSON, TOML and a shell, Windows backslashes included.
@@ -32,7 +32,9 @@ and the labels over the app buttons, the steps and the closing band say
 "Connect another app". `ConnectProvider` reads it once; `WhenConnected` and
 `ConnectedApps` in `ConnectSetup.tsx` draw it. Everyone else, and any failed or
 slow check, gets the ordinary page. Rules: `../mcp-online.md`, "Showing what
-is connected".
+is connected". Each app has a Disconnect button
+that asks first (`ConfirmDialog`); afterwards a line in the hero says
+it is disconnected and can take up to an hour to lose access.
 
 **Widths (2026-12-27).** `.connect` runs the nav's content edges
 (`--frame-content`: 128 to 1312 at 1440, was 169 to 1257) and the hero no
@@ -70,3 +72,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · frontend agent · the questions list's rules moved to the shared `.faq-list` in globals.css (the homepage uses it too); `.connect-faq` deleted, page measured unchanged (1440 list 352 to 1088, 390 16 to 374.4)
 - 2026-12-27 · Claude (project thread) · linked from the menu for everyone instead of the footer (app-shell-layout.md)
 - 2026-12-27 · Claude (connected apps thread) · signed-in people with an allowed app see it in the hero and "Connect another app" in place of "Connect your AI"
+- 2026-12-27 · Claude (connected apps thread) · Disconnect button with a confirmation; questions corrected for the online version where `NEXT_PUBLIC_MCP_URL` is set

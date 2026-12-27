@@ -2,16 +2,18 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Copy, Plug } from "lucide-react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { AppIcon } from "@/components/ConnectIcons";
 import { useAuthUser } from "@/application/useAuthSession";
 import { useConnectedApps, type ConnectedApp } from "@/application/useConnectedApps";
-import { formatLongDay } from "@/components/format";
+import { formatDay } from "@/components/format";
 
 /* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
  * theme: custom (app/tokens.css)
  * states: code: default · copied · copy blocked (text selected instead);
  *         tabs: default · hover · focus-visible · selected;
- *         connected apps: none, unknown or slow (the ordinary page) · one · several
+ *         connected apps: none, unknown or slow (the ordinary page) · one · several;
+ *         disconnect: asking · working · failed · done (note)
  *
  * The interactive half of the connect page. The visitor never types a key
  * here: the snippets carry a placeholder, and the key goes straight into the AI
@@ -75,11 +77,30 @@ const ClientContext = createContext<{ active: Client; choose: (client: Client) =
   choose: () => {},
 });
 
-const ConnectedContext = createContext<ConnectedApp[]>([]);
+type Connected = {
+  apps: ConnectedApp[];
+  disconnect: (app: ConnectedApp) => Promise<boolean>;
+  /** Said once an app was disconnected here. */
+  gone: string | null;
+};
+
+const ConnectedContext = createContext<Connected>({ apps: [], disconnect: async () => false, gone: null });
 
 export function ConnectProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Client>("claude-code");
-  const connected = useConnectedApps(useAuthUser().user?.id ?? null);
+  const userId = useAuthUser().user?.id ?? null;
+  const { apps, disconnect } = useConnectedApps(userId);
+  const [ended, setEnded] = useState<{ userId: string | null; name: string } | null>(null);
+  const connected = {
+    apps,
+    disconnect: async (app: ConnectedApp) => {
+      const done = await disconnect(app);
+      if (done) setEnded({ userId, name: app.name });
+      return done;
+    },
+    /* Not for the next person, nor once the app is connected again. */
+    gone: ended && ended.userId === userId && !apps.some(({ name }) => name === ended.name) ? ended.name : null,
+  };
   return (
     <ConnectedContext value={connected}>
       <ClientContext value={{ active, choose: setActive }}>{children}</ClientContext>
@@ -89,12 +110,25 @@ export function ConnectProvider({ children }: { children: ReactNode }) {
 
 /** `connected` in place of the children once an allowed app is confirmed. */
 export function WhenConnected({ connected, children }: { connected: ReactNode; children: ReactNode }) {
-  return useContext(ConnectedContext).length > 0 ? connected : children;
+  return useContext(ConnectedContext).apps.length > 0 ? connected : children;
 }
 
 /** The apps the signed-in account has allowed, in the hero. */
 export function ConnectedApps() {
-  const apps = useContext(ConnectedContext);
+  const { apps, disconnect } = useContext(ConnectedContext);
+  const [asked, setAsked] = useState<ConnectedApp | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async (app: ConnectedApp) => {
+    setBusy(true);
+    setError(null);
+    const done = await disconnect(app);
+    setBusy(false);
+    if (done) setAsked(null);
+    else setError(`${app.name} couldn’t be disconnected. Check your connection and try again.`);
+  };
+
   return (
     <div className="connect-on">
       <ul className="connect-on__apps" aria-label="Connected to your account">
@@ -111,14 +145,50 @@ export function ConnectedApps() {
             </span>
             <span className="connect-on__text">
               <strong>{app.name} is connected</strong>
-              <span>You allowed it on {formatLongDay(app.allowedAt)}</span>
+              <span>Allowed on {formatDay(app.allowedAt)}</span>
             </span>
-            <Check className="connect-on__check" aria-hidden="true" />
+            <button
+              type="button"
+              className="connect-on__end"
+              aria-label={`Disconnect ${app.name}`}
+              onClick={() => {
+                setError(null);
+                setAsked(app);
+              }}
+            >
+              Disconnect
+            </button>
           </li>
         ))}
       </ul>
       <p className="connect-on__next">Paste a video link there and ask about it.</p>
+      <ConfirmDialog
+        open={asked !== null}
+        title={`Disconnect ${asked?.name}?`}
+        confirmLabel="Disconnect"
+        busyLabel="Disconnecting…"
+        busy={busy}
+        error={error}
+        onConfirm={() => asked && void confirm(asked)}
+        onCancel={() => setAsked(null)}
+      >
+        <p>
+          It loses access to your VideoLens account. This can take up to an hour, and until then it may still use your
+          daily runs.
+        </p>
+        <p>VideoLens stays listed in {asked?.name} until you remove it there. You can connect it again at any time.</p>
+      </ConfirmDialog>
     </div>
+  );
+}
+
+/** What was just disconnected. Always there, so it is read out. */
+export function DisconnectedNote() {
+  const { gone } = useContext(ConnectedContext);
+  return (
+    <p role="status" className={gone ? "connect-gone" : "sr-only"}>
+      {gone && `${gone} is disconnected. It can take up to an hour to lose access.`}
+    </p>
   );
 }
 
