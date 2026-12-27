@@ -44,7 +44,7 @@ import {
    are client-side over the <=20 runs this browser keeps (IndexedDB, Phase
    5a) — there is no paging to coordinate with.
 
-   Paid saved history (2026-11-14, docs/frontend/saved-history.md): while the
+   Saved history (2026-11-14, docs/frontend/saved-history.md): while the
    signed-in account saves runs (or its plan ended and they are kept until a
    date), the page lists the account's runs, newest first, a page at a time
    with "Load more", and puts what only this browser has in a second, quieter
@@ -55,7 +55,7 @@ import {
 
    Layout (owner, 2026-12-27): the newest finished run is a large card on top
    (LatestRun), the rest, runs still going included, follow as one unbroken grid or, with the switch in
-   the bar, as a list under day headings (Runs). Every other case (anonymous, free, an older backend, sign-in off) is exactly the
+   the bar, as a list under day headings (Runs). Every other case (anonymous, an older backend, sign-in off) is exactly the
    browser-only page above. */
 
 interface HistoryPanelProps {
@@ -65,9 +65,11 @@ interface HistoryPanelProps {
   /** The signed-in account's saved runs (useSavedHistory). Absent or `off`:
    *  the browser-only page. */
   saved?: SavedHistoryState;
-  /** The plan or the run count says paid; decides how a slow first read
-   *  looks (loading posters, or today's page until it answers). */
+  /** The plan or the run count says paid; decides what the header says
+   *  before the first read has answered. */
   paid?: boolean;
+  /** This server sells Plus and this account is not on it. */
+  canUpgrade?: boolean;
   onOpenSaved?: (summary: SavedRunSummary) => Promise<SavedOpenOutcome>;
   onOpenAccount?: () => void;
 }
@@ -79,12 +81,12 @@ function longDay(iso: string | null | undefined): string | null {
 }
 
 export default function HistoryPanel(props: HistoryPanelProps) {
-  const { onOpenRun, onAnalyze, saved, paid = false } = props;
+  const { onOpenRun, onAnalyze, saved } = props;
   const local = useRunHistory();
   useFollowUnfinished((local.runs ?? []).filter(isUnfinished).map((run) => run.run_id).join(","));
   const mode = saved?.mode ?? "off";
   const savedView =
-    saved && (mode === "saving" || mode === "window" || mode === "failed" || (mode === "pending" && paid));
+    saved && (mode === "saving" || mode === "window" || mode === "failed" || mode === "pending");
 
   /* Keyed by person: one account's search never outlives its sign-in. */
   if (savedView && saved) return <SavedHistory key={saved.owner} {...props} saved={saved} local={local} />;
@@ -498,7 +500,7 @@ function useDeviceRemoval() {
 const REMOVE_COPIES_FALLBACK =
   "Some copies could not be removed from this browser. The ones still here are unchanged; try again.";
 
-/** "Remove this browser's copies" (2026-11-20): on Plus, a run saved to the
+/** "Remove this browser's copies" (2026-11-20): signed in, a run saved to the
  *  account is drawn as its saved card, so this browser's own copy of it has
  *  no card (and no cross) of its own. This removes those copies, never the
  *  saved runs. */
@@ -530,7 +532,7 @@ function RemoveFromDeviceDialog({
   savedElsewhere = false,
 }: {
   removal: ReturnType<typeof useDeviceRemoval>;
-  /** The account saves runs (paid): say its copies are not touched. */
+  /** The account saves runs: say its copies are not touched. */
   savedElsewhere?: boolean;
 }) {
   return (
@@ -590,6 +592,8 @@ function SavedHistory({
   onAnalyze,
   onOpenSaved,
   onOpenAccount,
+  paid = false,
+  canUpgrade = false,
   saved,
   local,
 }: HistoryPanelProps & { saved: SavedHistoryState; local: ReturnType<typeof useRunHistory> }) {
@@ -603,6 +607,12 @@ function SavedHistory({
   const keptUntil = longDay(saved.status?.expires_at);
   const loading = saved.mode === "pending" || (!saved.settled && saved.items.length === 0);
   const failed = saved.mode === "failed";
+  /* A free account's room (2026-12-27): `limit` runs, the oldest making way.
+     Not counted while a plan's window is running, when more are kept, nor
+     over the limit for any other reason (a payment still settling). */
+  const limit = saved.status?.limit ?? null;
+  const used = saved.status?.used ?? null;
+  const counted = saved.mode === "saving" && limit !== null && used !== null && used <= limit;
 
   /* Runs found gone (404) since the list was read, fixed at mount so the
      list never drops a card while it is still on screen. */
@@ -644,10 +654,10 @@ function SavedHistory({
   if (started.length > 0) setFollowed(new Set([...followed, ...started.map((run) => run.run_id)]));
   const going = useMemo(
     () =>
-      saved.mode === "saving"
+      saved.saves
         ? (local.runs ?? []).filter((run) => followed.has(run.run_id) && !byId.has(run.run_id))
         : [],
-    [saved.mode, local.runs, followed, byId]
+    [saved.saves, local.runs, followed, byId]
   );
   const toSave = going
     .filter((run) => run.status === "complete")
@@ -766,21 +776,29 @@ function SavedHistory({
   return (
     <div className="history" data-saved={saved.mode}>
       <header className="history-head">
-        <h1 className="history-title">History</h1>
-        <p className="history-lede">
-          {saved.mode === "window"
-            ? "Runs saved to your account, on any device where you sign in."
-            : "Every run is saved to your account, so it is here on any device where you sign in."}
-        </p>
+        {counted ? (
+          <div className="history-head__row">
+            <h1 className="history-title">History</h1>
+            <SavedMeter used={used} limit={limit} onUpgrade={canUpgrade ? onOpenAccount : undefined} />
+          </div>
+        ) : (
+          <h1 className="history-title">History</h1>
+        )}
+        {saved.mode === "window" || (saved.mode === "saving" && limit !== null && !counted) ? (
+          <p className="history-lede">Runs saved to your account, on any device where you sign in.</p>
+        ) : !counted && (limit === null && (saved.status !== null || paid)) ? (
+          <p className="history-lede">
+            Every run is saved to your account, so it is here on any device where you sign in.
+          </p>
+        ) : null}
       </header>
 
       {saved.mode === "window" ? (
         <div className="history-notice" role="status">
           <p>
-            Your Plus plan has ended, so new runs are no longer saved.{" "}
-            {keptUntil
-              ? `These are kept until ${keptUntil}, then deleted. Resubscribe before then and they stay.`
-              : "These are kept for 30 days after Plus ended, then deleted. Resubscribe before then and they stay."}
+            {limit !== null
+              ? `Your Plus plan has ended. Every saved run stays until ${keptUntil ?? "30 days after that"}. From then on your account keeps your last ${limit}, and older ones are deleted. Resubscribe before then and they all stay.`
+              : `Your Plus plan has ended, so new runs are no longer saved. These are kept ${keptUntil ? `until ${keptUntil}` : "for 30 days after Plus ended"}, then deleted. Resubscribe before then and they stay.`}
           </p>
           {onOpenAccount ? (
             <button type="button" className="acct-link" onClick={onOpenAccount}>
@@ -825,11 +843,11 @@ function SavedHistory({
         <div className="history-empty">
           <p className="history-empty-title">No saved runs yet.</p>
           <p className="history-empty-body">
-            {saved.mode === "window"
+            {!saved.saves
               ? "Nothing was saved to your account while Plus was active."
               : "The notes and transcript of every run you finish will appear here, on any device where you sign in."}
           </p>
-          {saved.mode === "saving" ? (
+          {saved.saves ? (
             <button type="button" className="btn btn-primary" onClick={onAnalyze}>
               Analyze a video
             </button>
@@ -924,7 +942,7 @@ function SavedHistory({
           <p className="history-local-note">
             {failed
               ? "What this browser keeps on its own. Not synced."
-              : "Not saved to your account: runs from before your plan, and runs that did not finish. Not synced."}
+              : "Not saved to your account: older runs, and runs that did not finish."}
           </p>
           <Runs
             groups={localGroups}
@@ -978,6 +996,35 @@ function SavedHistory({
           </p>
         ) : null}
       </ConfirmDialog>
+    </div>
+  );
+}
+
+/** A free account's room, small and beside the title (owner, 2026-12-27, in
+ *  place of the "last 20 runs" line): how many runs are saved, how many are
+ *  left, and the way to more. */
+function SavedMeter({ used, limit, onUpgrade }: { used: number; limit: number; onUpgrade?: () => void }) {
+  const left = limit - used;
+  return (
+    <div className="saved-meter" data-full={left === 0 || undefined}>
+      <span className="saved-meter__room">
+        <span className="saved-meter__text">
+          {left > 0 ? `${used} saved, ${left} left` : `${used} saved. New runs replace the oldest.`}
+        </span>
+        <span className="saved-meter__track" aria-hidden="true">
+          <span className="saved-meter__fill" style={{ width: `${(used / limit) * 100}%` }} />
+        </span>
+      </span>
+      {onUpgrade ? (
+        <button
+          type="button"
+          className="acct-link saved-meter__upgrade"
+          aria-label="Upgrade to Plus to keep every run"
+          onClick={onUpgrade}
+        >
+          Upgrade
+        </button>
+      ) : null}
     </div>
   );
 }

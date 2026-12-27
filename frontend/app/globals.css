@@ -1947,6 +1947,46 @@ h3 {
     line-height: 1.5;
     color: var(--color-ink-2);
   }
+  /* A free account's room beside the title (owner, 2026-12-27: "make it
+     small"). Drops under the title when the line does not fit (full, on a
+     phone, or large text). */
+  .history-head__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.25rem;
+  }
+  .saved-meter {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    color: var(--color-ink-2);
+  }
+  .saved-meter__room {
+    display: grid;
+    gap: 0.3125rem;
+  }
+  .saved-meter__text {
+    font-variant-numeric: tabular-nums;
+  }
+  .saved-meter__track {
+    height: 0.25rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--color-rule);
+  }
+  /* Level with the words, not with the words and the bar together. */
+  .saved-meter .saved-meter__upgrade {
+    padding-bottom: 0.5rem;
+  }
+  .saved-meter__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-accent);
+  }
   .history-state {
     margin-top: var(--space-lg);
   }

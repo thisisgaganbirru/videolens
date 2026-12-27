@@ -141,6 +141,10 @@ Complete these items before making the application publicly available.
       `PAID_RUNS_PER_MONTH` set, delete it and set `PAID_RUNS_PER_DAY`
       instead (or leave it unset for 30), on the backend **and** worker.
       No migration: 0005 already widened `period`.
+- [ ] Free accounts save their newest 50 runs (2026-12-27,
+      `docs/backend/saved-history.md`). No migration and no new variable to
+      set (`FREE_SAVED_RUNS` defaults to 50). Deploy backend, worker and
+      frontend together, so the Privacy page matches what is saved.
 - [ ] Paid saved history and the 30-day deletion hold (added 2026-11-14,
       `docs/backend/saved-history.md`). Apply Alembic `0006_saved_history`
       to the environment's database **before** deploying the code: the
@@ -451,9 +455,11 @@ PAID_RATE_LIMIT_PER_HOUR=60
 PAID_EXTRA_RUNS_MONTHLY_CAP=200
 PAID_MAX_DURATION_SECONDS=0
 PAID_MAX_FILE_SIZE_MB=0
-# Saved history (paid) and the deletion hold, docs/backend/saved-history.md.
+# Saved history and the deletion hold, docs/backend/saved-history.md.
 # Needs migration 0006_saved_history applied first. Same values on both.
-# Days a paid account's saved runs stay after the plan ends.
+# Runs a free account keeps, newest first; 0 = free runs are not saved.
+FREE_SAVED_RUNS=50
+# Days everything stays after a paid plan ends, before only those are kept.
 PAID_SAVED_RUNS_GRACE_DAYS=30
 # Largest result saved (JSON bytes); segments are dropped first, then skipped.
 PAID_SAVED_RUN_MAX_BYTES=2097152
@@ -1012,9 +1018,9 @@ The release is complete when:
 - Uploaded and downloaded media is deleted according to the published
   policy; BYOK keys are never persisted beyond their single use.
 - Run history is scoped correctly per caller, expires per
-  `RUN_TTL_SECONDS` on the server, and persists in the browser; a paid
-  account's results are also saved on the server until 30 days after the
-  plan ends.
+  `RUN_TTL_SECONDS` on the server, and persists in the browser; a
+  signed-in account's results are also saved on the server (the newest 50 on
+  the free plan, all on Plus and for 30 days after it ends).
 - The PWA is installable and usable across supported mobile and desktop
   browsers.
 - The Android application passes physical-device testing and Play

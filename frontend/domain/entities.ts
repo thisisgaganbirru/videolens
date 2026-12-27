@@ -496,7 +496,7 @@ export interface AccountResponse {
   /** False when the server has nowhere to keep accounts: sign-in works, but
    *  there is no workspace and `/api/keys` answers 503. */
   accounts_enabled: boolean;
-  /** Paid saved history (2026-11-14). Absent on older backends. */
+  /** Saved history (2026-11-14). Absent on older backends. */
   saved_history?: SavedHistoryStatus | null;
 }
 
@@ -522,16 +522,20 @@ export interface ApiKeyListResponse {
   keys: ApiKeySummary[];
 }
 
-/* ---- saved history (paid, 2026-11-14; contract in docs/backend/saved-history.md) ----
+/* ---- saved history (2026-11-14, free accounts since 2026-12-27; contract in docs/backend/saved-history.md) ----
    A paid account's successful runs are saved on the server. Every field is
    optional-tolerant: an older backend has no `/api/history` (404) and no
    `saved_history` on `/api/me`, and the gateways cast rather than validate. */
 
-/** Whether the account is saving runs now, and when its saved runs are
- *  removed after a plan ended (ISO, or null while paid / never paid). */
+/** Whether the account is saving runs now. A free account keeps its newest
+ *  `limit` runs and has `used` of them; both null on Plus, which has no
+ *  limit, and on an older backend. After a plan ended, `expires_at` (ISO) is
+ *  when the runs past `limit` are removed; null otherwise. */
 export interface SavedHistoryStatus {
   saving: boolean;
   expires_at: string | null;
+  limit?: number | null;
+  used?: number | null;
 }
 
 /** What the server kept about where a saved run came from. Any field may be

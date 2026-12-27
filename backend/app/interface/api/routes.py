@@ -351,7 +351,9 @@ async def me(request: Request, principal: Principal = Depends(get_signed_in_prin
 
 
 def _saved_history(status: SavedHistoryStatus) -> SavedHistoryResponse:
-    return SavedHistoryResponse(saving=status.saving, expires_at=status.expires_at)
+    return SavedHistoryResponse(
+        saving=status.saving, expires_at=status.expires_at, limit=status.limit, used=status.used
+    )
 
 
 @router.delete("/api/me", response_model=AccountDeletionResponse)
@@ -382,7 +384,7 @@ async def restore_me(
 
 
 # ----------------------------------------------------------- saved history
-# docs/backend/saved-history.md. A paid account's results, saved by the
+# docs/backend/saved-history.md. A signed-in account's results, saved by the
 # worker; a signed-in session only (`require_person`), always the caller's
 # own account. Readable and deletable in the post-cancel window too.
 
@@ -406,8 +408,8 @@ async def list_history(
     """The caller's saved runs, newest first unless `sort` says otherwise,
     light fields only. `source` and `q` narrow the whole list, not one page
     of it; send them again with each `cursor`. A free
-    account that never paid gets `items: []` and `saving: false`; in the
-    post-cancel window `expires_at` says when they go."""
+    account keeps its newest `limit` runs and `used` says how many it has; in
+    the post-cancel window `expires_at` says when the ones past that go."""
     queries = container.saved_history_queries
     status = await queries.status(principal)
     page = await queries.list(
@@ -416,6 +418,8 @@ async def list_history(
     return SavedRunListResponse(
         saving=status.saving,
         expires_at=status.expires_at,
+        limit=status.limit,
+        used=status.used,
         items=[
             SavedRunSummaryResponse(
                 run_id=item.run_id,

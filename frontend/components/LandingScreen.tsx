@@ -76,14 +76,14 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     // app/privacy (media deleted, about one hour on the server, History in
-    // this browser, Plus saved runs), CLAUDE.md (RUN_TTL_SECONDS),
+    // this browser, runs saved to the account), CLAUDE.md (RUN_TTL_SECONDS),
     // infrastructure/historyStore.ts (HISTORY_LIMIT recent runs).
     q: "How long are my results kept?",
     a: (
       <>
-        Your video is deleted when the run finishes. Our server keeps the result for about an hour, or longer if your
-        plan saves it to your account. Your History saves your recent runs in this browser, so you can come back to
-        your notes anytime. The details are in{" "}
+        Your video is deleted when the run finishes. Our server keeps the result for about an hour. Sign in and
+        your last 50 runs are saved to your account, or every run on Plus. Signed out, your History keeps your recent
+        runs in this browser. The details are in{" "}
         <Link href="/privacy" className="text-link">
           Privacy
         </Link>

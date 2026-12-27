@@ -635,8 +635,8 @@ class AccountDeleter(Protocol):
 
 
 class SavedRunRepository(Protocol):
-    """Paid accounts' saved runs (`saved_runs`) and each account's
-    post-cancel expiry (`accounts.saved_runs_expire_at`). Every read and
+    """Accounts' saved runs (`saved_runs`) and each account's post-cancel
+    expiry (`accounts.saved_runs_expire_at`). Every read and
     write is scoped by `account_id`: one account can never see or touch
     another's rows. `enabled` is False without a database (and in
     distributed mode without one): nothing is saved, lists are empty."""
@@ -644,9 +644,15 @@ class SavedRunRepository(Protocol):
     @property
     def enabled(self) -> bool: ...
 
-    async def save(self, run: SavedRun) -> bool:
+    async def save(self, run: SavedRun, *, keep: Optional[int] = None, expire_at: Optional[datetime] = None) -> bool:
         """Insert once per (account, run id). False when it was already saved
-        (a retry or a duplicate completion): never a second row."""
+        (a retry or a duplicate completion): never a second row.
+
+        `keep` is a free account's limit: in the same transaction, only its
+        newest `keep` runs stay. Two cases remove nothing: a post-cancel
+        expiry is set (everything is kept until then), or the account held
+        more than `keep` before this run. Only a paid plan can have saved
+        those, so the expiry is set to `expire_at` instead."""
         ...
 
     async def list_page(
@@ -667,6 +673,8 @@ class SavedRunRepository(Protocol):
 
     async def delete_all(self, account_id: str) -> int: ...
 
+    async def count(self, account_id: str) -> int: ...
+
     async def expiry(self, account_id: str) -> Optional[datetime]: ...
 
     async def arm_expiry(self, account_id: str, expire_at: datetime, *, replace: bool = False) -> Optional[datetime]:
@@ -676,8 +684,8 @@ class SavedRunRepository(Protocol):
 
     async def clear_expiry(self, account_id: str) -> None: ...
 
-    async def accounts_to_arm(self, now: datetime, *, limit: int) -> list[str]:
-        """Accounts with saved runs, no expiry, not in the deletion hold, and
+    async def accounts_to_arm(self, now: datetime, *, limit: int, keep: int = 0) -> list[str]:
+        """Accounts with more than `keep` saved runs, no expiry, not in the deletion hold, and
         no billing row granting the paid plan now (candidates; the caller
         applies `subscription_has_ended`)."""
         ...
@@ -687,8 +695,8 @@ class SavedRunRepository(Protocol):
         hold (a held account's saved runs wait for the restore or the purge)."""
         ...
 
-    async def purge_expired(self, account_id: str, now: datetime) -> int:
-        """Remove the account's saved runs and its expiry, only if the expiry
+    async def purge_expired(self, account_id: str, now: datetime, *, keep: int = 0) -> int:
+        """Remove all but the account's newest `keep` saved runs, and its expiry, only if the expiry
         is still set and has passed (a resubscribe that cleared it wins).
         Returns how many runs were removed."""
         ...

@@ -197,6 +197,53 @@ class _Behaviour:
         self.assertIsNone(await self.repo.expiry(self.account_id))
         self.assertEqual(await self.repo.count(self.other_id), 1)
 
+    async def _keep(self, run_id: str, minutes_ago: int, keep: int = 3) -> bool:
+        return await self.repo.save(
+            _saved(self.account_id, run_id, minutes_ago=minutes_ago), keep=keep, expire_at=NOW + timedelta(days=30)
+        )
+
+    async def test_a_limit_keeps_the_newest_of_this_account_only(self) -> None:
+        for index in range(5):
+            await self.repo.save(_saved(self.other_id, f"theirs-{index}", minutes_ago=500 + index))
+        for minutes_ago in (50, 40, 30, 20, 10):
+            self.assertTrue(await self._keep(f"at-{minutes_ago}", minutes_ago))
+        self.assertEqual(await self._ids(SavedRunView()), ["at-10", "at-20", "at-30"])
+        self.assertFalse(await self._keep("at-10", 10))  # a retry removes nothing
+        self.assertEqual(await self.repo.count(self.account_id), 3)
+        self.assertEqual(await self.repo.count(self.other_id), 5)
+        self.assertIsNone(await self.repo.expiry(self.account_id))
+
+    async def test_a_limit_removes_nothing_past_it_but_sets_the_expiry(self) -> None:
+        for index in range(5):
+            await self.repo.save(_saved(self.account_id, f"plus-{index}", minutes_ago=100 + index))
+        self.assertTrue(await self._keep("free-1", 10))
+        self.assertTrue(await self._keep("free-2", 9))
+        self.assertEqual(await self.repo.count(self.account_id), 7)
+        self.assertEqual(await self.repo.expiry(self.account_id), NOW + timedelta(days=30))
+
+    async def test_a_limit_removes_nothing_while_the_expiry_is_set(self) -> None:
+        await self.repo.arm_expiry(self.account_id, NOW + timedelta(days=5))
+        for index in range(5):
+            self.assertTrue(await self._keep(f"run-{index}", index))
+        self.assertEqual(await self.repo.count(self.account_id), 5)
+        self.assertEqual(await self.repo.expiry(self.account_id), NOW + timedelta(days=5))
+
+    async def test_the_purge_can_keep_the_newest(self) -> None:
+        for index in range(5):
+            await self.repo.save(_saved(self.account_id, f"run-{index}", minutes_ago=index))
+        await self.repo.arm_expiry(self.account_id, NOW)
+        self.assertEqual(await self.repo.purge_expired(self.account_id, NOW, keep=2), 3)
+        self.assertEqual(await self._ids(SavedRunView()), ["run-0", "run-1"])
+        self.assertIsNone(await self.repo.expiry(self.account_id))
+
+    async def test_only_accounts_past_the_limit_are_candidates_for_a_window(self) -> None:
+        for index in range(3):
+            await self.repo.save(_saved(self.account_id, f"run-{index}"))
+            await self.repo.save(_saved(self.other_id, f"run-{index}"))
+        await self.repo.save(_saved(self.other_id, "run-3"))
+        self.assertEqual(await self.repo.accounts_to_arm(NOW, limit=10, keep=3), [self.other_id])
+        self.assertEqual(await self.repo.accounts_to_arm(NOW, limit=10, keep=4), [])
+
 
 class SqlSavedRunsTests(_Behaviour, unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:

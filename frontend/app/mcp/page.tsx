@@ -160,7 +160,8 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
       <>
         Your key stays in your AI app’s settings file and is sent only to VideoLens, so keep that file out of Git
         and shared folders. If it gets out, revoke it under Account. The video is deleted when the run finishes, and the
-        result is kept for about an hour. On Plus, results are also saved to your account. More in {link("/privacy", "Privacy")}.
+        result is kept for about an hour. It is also saved to your account, which keeps your last 50 runs, or all of them on
+        Plus. More in {link("/privacy", "Privacy")}.
       </>
     ),
   },

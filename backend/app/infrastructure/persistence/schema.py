@@ -1,8 +1,8 @@
 """The identity schema, as SQLAlchemy Core metadata: the four identity tables
 plus the two that count signed-in free runs (`0003_account_free_runs`), the
-three of the paid plan (`0004_billing`) and the paid plan's saved runs
+three of the paid plan (`0004_billing`) and the saved runs
 (`0006_saved_history`). Runs stay in Redis for delivery; history is the
-browser's, except a paid account's results, which are saved here too
+browser's, except a signed-in account's results, which are saved here too
 (docs/backend/saved-history.md). These are the only rows the backend keeps.
 
 Core rather than ORM: the adapters build domain entities from rows and back,
@@ -222,7 +222,7 @@ billing_extra_runs = Table(
     _postgres_check(_MONTH, "ck_billing_extra_runs_period"),
 )
 
-# A paid account's saved run results (0006, docs/backend/saved-history.md).
+# A signed-in account's saved run results (0006, docs/backend/saved-history.md).
 # Result text, a source descriptor and the run's small poster thumbnail
 # (the same <=20 KB JPEG data URL the live run exposes as `thumbnail`): never
 # other media, never a key. (account_id, run_id) is unique, so saving is

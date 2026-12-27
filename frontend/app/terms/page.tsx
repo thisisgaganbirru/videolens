@@ -38,7 +38,7 @@ export default function TermsPage() {
           <>The plan includes a set number of runs each day (UTC). Runs beyond that daily allowance are billed per run, at the price shown at checkout, on your next invoice, up to a fixed number of extra runs each calendar month; past that limit, extra runs stop until the next month, and the included runs still come back each day. Runs made in the app with your own Gemini key do not count toward the allowance. Runs made with a VideoLens API key, such as from an AI app, always count toward it and are never billed as extra runs.</>,
           <>Except where the law requires otherwise, we do not refund partial periods. If we change the price, we will tell you before your next renewal, and the new price applies from that renewal on.</>,
           <>Deleting your account cancels your subscription immediately; restoring the account within 30 days brings it back on the free plan, not on Plus.</>,
-          <>On Plus your runs are saved to your account until you delete them, until 30 days after the plan ends, or until the deletion of your account completes. Payments are handled by Stripe.</>,
+          <>On Plus every run is saved to your account until you delete it or the deletion of your account completes. A free account keeps its 50 most recent runs. When Plus ends, all your saved runs stay for 30 days; after that only the 50 most recent are kept. Payments are handled by Stripe.</>,
         ]}
       />
       <LegalSection heading="Generated results">

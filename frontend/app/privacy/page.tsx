@@ -5,7 +5,7 @@ import LegalShell, { LegalSection } from "@/components/LegalShell";
 import { CONTACT_EMAIL } from "@/components/contactAddress";
 
 const DESCRIPTION =
-  "How VideoLens AI handles your media, what the server keeps for an hour, what it saves for you on Plus, and what stays only in your browser.";
+  "How VideoLens AI handles your media, what the server keeps for an hour, what it saves to your account, and what stays only in your browser.";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <LegalSection
         heading="Information retained"
         paragraphs={[
-          <>Our server keeps a run, its status and its analysis result for about one hour after the run starts, long enough to deliver the result to you, and then deletes it. On Plus the result is also saved to your account, as described under Saved runs on Plus.</>,
+          <>Our server keeps a run, its status and its analysis result for about one hour after the run starts, long enough to deliver the result to you, and then deletes it. If you are signed in, the result is also saved to your account, as described under Runs saved to your account.</>,
           <>When an app or AI assistant that uses our API asks for pictures of the media (a few video frames, or the slides of a post), those are kept for the same hour.</>,
           <>We also process a random client identifier, created in your browser, that scopes which runs your browser can see, plus limited operational logs needed for security and reliability. To count free runs, this browser also keeps a random device token that our server issues; it is not linked to you, and the server uses it only to count that device’s free runs each day.</>,
         ]}
@@ -39,14 +39,20 @@ export default function PrivacyPage() {
         paragraphs={[
           <>This browser’s History (the titles, summaries, thumbnails and full results of your recent runs) is stored only in this browser, using its on-device storage (IndexedDB), and is never sent back to us. It keeps your 20 most recent runs and drops the oldest first.</>,
           <>Runs you make while signed in belong to that account. When you sign out they stay stored in this browser, hidden from History, and they come back when the same account signs in here again. On a shared computer, remove them under History while you are signed in.</>,
-          <>Without Plus, signed in or not, this is the only place your results are kept. You can remove runs from it yourself under History: one at a time, or, on Plus, this browser’s copies of the saved runs listed there, all at once.</>,
+          <>If you are not signed in, this is the only place your results are kept. You can remove runs from it yourself under History: one at a time, or, when you are signed in, this browser’s copies of the saved runs listed there, all at once.</>,
           <>Clearing this site’s data in your browser removes it. Your browser may also clear it on its own: Safari, for example, can remove it after seven days without a visit unless VideoLens is added to your Home Screen.</>,
         ]}
       />
       {/* Draft for the owner's legal review (docs/frontend/saved-history.md). */}
-      <LegalSection heading="Saved runs on Plus">
-        On Plus, every run that finishes is also saved to your account on our server: its title, a short summary, the full result and a small thumbnail image. The media itself is never saved; it is still deleted when the run finishes. Saved runs are kept until you delete them (one at a time, or all at once, under History), until 30 days after your Plus plan ends, or until the deletion of your account completes, whichever comes first. If you subscribe again within those 30 days, they stay. Runs made without Plus are not saved to your account.
-      </LegalSection>
+      <LegalSection
+        heading="Runs saved to your account"
+        paragraphs={[
+          <>When you are signed in, every run that finishes is also saved to your account on our server: its title, a short summary, the full result, a small thumbnail image and, for a link, its address and what its page says about it (such as its title and who posted it). The media itself is never saved; it is still deleted when the run finishes.</>,
+          <>A free account keeps your 50 most recent saved runs; when a newer one is saved, the oldest is deleted. Plus keeps all of them. When a Plus plan ends, everything stays for 30 days, and after that only the 50 most recent are kept. If you subscribe again within those 30 days, they all stay.</>,
+          <>You can delete saved runs yourself at any time under History, one at a time or all at once. They are also deleted when the deletion of your account completes.</>,
+          <>Runs made while signed out are not saved to an account, and neither are runs a free account made before we started saving them. Those stay only in the browser that made them.</>,
+        ]}
+      />
       <LegalSection heading="Your own Gemini key">
         Your key is stored in this browser or app only. When you start a run, it is sent with that request, held in memory only until the run calls Gemini, and then discarded. It is never written to our database or logs.
       </LegalSection>

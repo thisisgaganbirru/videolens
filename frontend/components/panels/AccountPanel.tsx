@@ -1310,7 +1310,7 @@ function PlusOffer({
       <p className="acct-plan-pitch">
         Plus: {limits.paidRunsPerDay} runs a day,{" "}
         {limits.paidMinutes !== null && <>videos up to {limits.paidMinutes} minutes with no Gemini key, </>}
-        history on every device
+        and every run saved, not just your last 50
       </p>
       {(month || year) && (
         <div className="acct-plan-actions">

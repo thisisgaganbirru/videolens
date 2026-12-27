@@ -212,11 +212,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      plan is not read there), and the Account panel adds `/api/me`. */
   const complimentary = billing?.complimentary === true || freeRuns.banner?.complimentary === true;
   const extraRunPrice = billing?.prices.extraRun ? formatPrice(billing.prices.extraRun) : null;
-  /* Paid saved history (2026-11-14): whether this account saves its runs,
-     read once someone is signed in where sign-in works. Off for everyone
+  /* Saved history (2026-11-14): whether this account saves its runs, read
+     once someone is signed in where sign-in works. Off for everyone
      else, and on a backend without the routes, so nothing changes there. */
-  const savedHistory = useSavedHistory(authUser.ready ? (authUser.user?.id ?? null) : null, showAccount, paid);
-  const savingRuns = savedHistory.mode === "saving";
+  const savedHistory = useSavedHistory(authUser.ready ? (authUser.user?.id ?? null) : null, showAccount);
+  const savingRuns = savedHistory.saves;
+  /* A free account keeps this many (2026-12-27); null on Plus. */
+  const savedLimit = savedHistory.status?.limit ?? null;
   /* Upload limits (2026-11-13): the paid plan, or signed in on their own key,
      gets the larger tier. Read once per app load here, recomputed on
      sign-in/out, on a plan change, and when the key is saved or removed. The
@@ -625,11 +627,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   paidRunsPerDay={mediaLimits.paidRunsPerDay}
                   signInForMinutes={signInForMinutes}
                 />
-                {/* Paid saved history (2026-11-14): for an account that saves
+                {/* Saved history (2026-11-14): for an account that saves
                     its runs the result is kept on the account, not for an hour. */}
                 <p className="intake-retention">
                   {savingRuns
-                    ? "Your video is deleted from our servers when the run finishes. The result is saved to your account until you delete it."
+                    ? savedLimit !== null
+                      ? `Your video is deleted from our servers when the run finishes. Your account keeps the results of your last ${savedLimit} runs.`
+                      : "Your video is deleted from our servers when the run finishes. The result is saved to your account until you delete it."
                     : "Your video is deleted from our servers when the run finishes. The result is kept for up to an hour, then deleted."}
                 </p>
                 {/* The Gemini key page is not in the menu (2026-12-27), so this
@@ -822,6 +826,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             onAnalyze={() => goToMainTab("analyze")}
             saved={savedHistory}
             paid={paid}
+            canUpgrade={Boolean(billing) && !paid}
             onOpenSaved={handleOpenSaved}
             onOpenAccount={() => goToMainTab("account")}
           />
