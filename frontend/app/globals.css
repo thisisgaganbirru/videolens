@@ -3830,7 +3830,8 @@ h3 {
      the two account-ending controls as plain text under it. */
   .acct-page--index {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.25rem, 0.75rem + 2.4vw, 1.75rem);
+    /* The same room under the nav as History (owner, 2026-12-27). */
+    padding-top: clamp(1.5rem, 0.9rem + 2.6vw, 3rem);
     padding-bottom: 1.5rem;
   }
   .acct-page--index > .key-card,
@@ -4223,6 +4224,10 @@ h3 {
   }
   /* From 60rem: the card and the index side by side, tops and bottoms level. */
   @media (min-width: 60rem) {
+    /* Set tight at the end, so the page still fits a 726px-high window. */
+    .acct-page--index {
+      padding-bottom: 0.875rem;
+    }
     .acct-page .acct-columns {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       gap: 1.25rem;
@@ -4231,8 +4236,8 @@ h3 {
        not stretch it down the page. */
     .acct-page .acct-plan {
       align-self: start;
-      min-height: 27.625rem;
-      padding: 1.875rem 2rem;
+      min-height: 27rem;
+      padding: 1.5625rem 2rem;
     }
     .acct-page .acct-plan-count {
       min-height: 5.25rem;
@@ -4263,7 +4268,7 @@ h3 {
     /* With the Plus offer in it the card is set tighter, so a free account's
        page still fits a 726px-high window. */
     .acct-page .acct-plan[data-offer] {
-      padding-block: 1.375rem;
+      padding-block: 1.0625rem;
     }
     .acct-page .acct-plan[data-offer] .acct-plan-usage {
       padding-top: 1rem;

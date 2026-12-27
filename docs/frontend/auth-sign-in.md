@@ -523,7 +523,8 @@ holds unless this section says otherwise.
 - **Width.** The nav's full content width (`.acct-page--index`,
   `--frame-measure: var(--frame-content)`). From 60rem two columns, 5 to 7;
   one column under that. The free, Plus and complimentary pages all fit
-  1529x726 without scrolling.
+  1529x726 without scrolling. The space under the nav is History's
+  (48px there, 25px on a 390px phone).
 - **Head.** "Account", the email, and Sign out as an outlined pill at the
   right (`IdentityRow`). Not drawn over a deleted or held account.
 - **Plan card** (`PlanCard`, `.acct-plan`): the button green in both themes.
@@ -1113,3 +1114,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · Claude (project thread) · signed-in Account rebuilt to the owner's pick: green plan card (plan, runs, upgrade or billing) beside large names (Gemini key, API keys, Connect your AI app), Sign out everywhere and Delete account as plain text; History and Information lists removed
 - 2026-12-27 · Claude (project thread) · Account's plan card shows tokens in and out, last 7 days, while a Gemini key is saved; the small tokens line under Gemini key removed
 - 2026-12-27 · Claude (project thread) · plan card on an own key: "Tokens" once above the counts, arrows with "in" and "out", more space between them (owner)
+- 2026-12-27 · Claude (project thread) · Account's title sits as far under the nav as History's (28 to 48px on desktop); the plan card and the page's end give up the 20px (owner)
