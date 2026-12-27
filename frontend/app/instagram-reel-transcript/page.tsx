@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     path: "/instagram-reel-transcript",
     image: "/og/instagram-reel-transcript.png",
-    alt: "VideoLens AI. Turn an Instagram Reel into a transcript and notes. Reels, and carousels read slide by slide.",
+    alt: "VideoLens AI. Instagram Reels, as text and notes. Reels, and carousels read slide by slide.",
   }),
 };
 
@@ -34,13 +34,25 @@ export default function InstagramPage() {
       lede="Paste a link to a public Reel or carousel. You get the speech, the words on screen, a short summary and notes you can search later."
       field={{ label: "Paste an Instagram link", placeholder: "https://www.instagram.com/reel/…" }}
       example={{
-        title: "Three desk stretches for a stiff neck",
-        moments: [
-          { time: "0:02", said: "If your neck hurts by lunch, try these.", screen: ["3 DESK STRETCHES"] },
-          { time: "0:08", said: "Drop your ear to your shoulder and breathe.", screen: ["1. Side bend", "30 sec each side"] },
-          { time: "0:24", said: "This one is my favorite.", screen: ["2. Chin tuck", "10 reps"] },
+        title: "Two desk stretches for a stiff neck",
+        takeaway: "Two short stretches at your desk can ease a stiff neck.",
+        summary:
+          "Start with a side bend, 30 seconds on each side. Then do 10 chin tucks, the speaker’s favorite of the two.",
+        notes: [
+          "Side bend: ear to shoulder, 30 seconds each side, keep breathing",
+          "Chin tuck: 10 reps, the speaker’s favorite",
         ],
-        note: "Written for this page. “This one is my favorite” only makes sense with the text beside it.",
+        transcript: [
+          { time: "0:02", text: "If your neck hurts by lunch, try these." },
+          { time: "0:08", text: "Drop your ear to your shoulder and breathe." },
+          { time: "0:24", text: "This one is my favorite." },
+        ],
+        onScreen: [
+          { time: "0:03", text: "2 DESK STRETCHES" },
+          { time: "0:09", text: "1. Side bend · 30 sec each side" },
+          { time: "0:25", text: "2. Chin tuck · 10 reps" },
+        ],
+        note: "Written for this page. “This one is my favorite” only makes sense with the text on screen.",
       }}
       links={{
         title: "Which Instagram links work",

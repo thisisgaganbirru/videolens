@@ -71,14 +71,14 @@ const BOARDS = [
   {
     out: "og/tiktok-transcript.png",
     eyebrow: "TikTok to text",
-    title: "A TikTok transcript that also reads the screen.",
+    title: "TikTok transcripts with on-screen text.",
     lede: "Paste a public TikTok link. You get what was said, the text shown on the video, a short summary and notes.",
     chips: DEFAULT_CHIPS,
   },
   {
     out: "og/instagram-reel-transcript.png",
     eyebrow: "Instagram to text",
-    title: "Turn an Instagram Reel into a transcript and notes.",
+    title: "Instagram Reels, as text and notes.",
     lede: "Public Reels, and carousels read slide by slide. No Instagram login needed.",
     chips: DEFAULT_CHIPS,
   },

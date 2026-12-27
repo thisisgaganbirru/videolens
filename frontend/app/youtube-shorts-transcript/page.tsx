@@ -35,12 +35,24 @@ export default function YouTubePage() {
       field={{ label: "Paste a YouTube link", placeholder: "https://youtube.com/shorts/…" }}
       example={{
         title: "Undo your last Git commit",
-        moments: [
-          { time: "0:03", said: "Committed too early? You can take it back.", screen: ["git log --oneline"] },
-          { time: "0:11", said: "Run this, and your changes stay where they are.", screen: ["git reset --soft HEAD~1"] },
-          { time: "0:22", said: "Only do it before you push.", screen: ["NOT PUSHED YET? SAFE"] },
+        takeaway: "You can take back your last Git commit without losing your changes.",
+        summary:
+          "Run git reset --soft HEAD~1 and your work stays as it was, ready to commit again. Only do it before you push.",
+        notes: [
+          "Check the last commit with git log --oneline",
+          "Undo it with git reset --soft HEAD~1; your changes stay",
+          "Only before pushing",
         ],
-        note: "Written for this page. The speaker says “run this”, and the command is only on screen.",
+        transcript: [
+          { time: "0:03", text: "Committed too early? You can take it back." },
+          { time: "0:11", text: "Run this, and your changes stay where they are." },
+          { time: "0:22", text: "Only do it before you push." },
+        ],
+        onScreen: [
+          { time: "0:04", text: "git log --oneline" },
+          { time: "0:12", text: "git reset --soft HEAD~1" },
+        ],
+        note: "Written for this page. The speaker only says “run this”. The command comes from the screen.",
       }}
       links={{
         title: "Which YouTube links work",

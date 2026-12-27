@@ -7,6 +7,7 @@ import SiteFooter from "@/components/SiteFooter";
 import LandingAllowance from "@/components/LandingAllowance";
 import LandingStartDock from "@/components/LandingStartDock";
 import LinkStart from "@/components/LinkStart";
+import ExampleResult, { type Example } from "@/components/ExampleResult";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 
 /* Hallmark · macrostructure: one shared frame, each page's own middle · genre: editorial
@@ -25,20 +26,13 @@ import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 
 export type Platform = "tiktok" | "instagram" | "youtube";
 
-export type Moment = {
-  time: string;
-  said?: string;
-  /** The text on screen, one entry per line. */
-  screen?: string[];
-};
-
 type PlatformPageProps = {
   platform: Platform;
   eyebrow: string;
   title: string;
   lede: string;
   field: { label: string; placeholder: string };
-  example: { title: string; moments: Moment[]; note: string };
+  example: Example;
   children: ReactNode;
   links: { title: string; items: { ok: boolean; what: string; detail: ReactNode }[] };
   questions: { q: string; a: ReactNode }[];
@@ -102,36 +96,7 @@ export default function PlatformPage({
               <LandingAllowance />
             </div>
 
-            <article className="sample-card" aria-labelledby="pp-example-title">
-              <p className="sample-label">Example</p>
-              <h2 id="pp-example-title" className="sample-title">
-                {example.title}
-              </h2>
-              <ol className="pp-moments">
-                {example.moments.map((moment) => (
-                  <li key={moment.time}>
-                    <span className="pp-moment__time">{moment.time}</span>
-                    <dl>
-                      {moment.said && (
-                        <div>
-                          <dt>Said</dt>
-                          <dd>{moment.said}</dd>
-                        </div>
-                      )}
-                      {moment.screen && (
-                        <div data-screen>
-                          <dt>On screen</dt>
-                          {moment.screen.map((line) => (
-                            <dd key={line}>{line}</dd>
-                          ))}
-                        </div>
-                      )}
-                    </dl>
-                  </li>
-                ))}
-              </ol>
-              <p className="pp-example-note">{example.note}</p>
-            </article>
+            <ExampleResult example={example} />
           </div>
 
           {children}

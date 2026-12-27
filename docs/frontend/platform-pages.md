@@ -12,6 +12,7 @@ screen is read as well as the speech.
 |---|---|
 | `frontend/app/{tiktok-transcript,instagram-reel-transcript,youtube-shorts-transcript}/page.tsx` | All the words of one page: metadata, example, its own sections, links, questions |
 | `frontend/components/PlatformPage.tsx` | The frame they share: hero with paste box and example, link list, questions, "Also works with", closing band, "not affiliated" line. Also `Steps`, the green band |
+| `frontend/components/ExampleResult.tsx` | Client: the example, in the real result's four tabs (TL;DR first). Same card and classes as the landing's `SampleResult`, with the content passed in |
 | `frontend/components/LinkStart.tsx` | Client: the paste box |
 | `frontend/app/platform.css` | `.pp-*` styles only. The pages load `landing.css` first for the frame, hero, example card, tint panel, questions, band and phone button |
 | `frontend/public/og/*-transcript.png` | Link previews, from `scripts/render-og.mjs` |
@@ -67,3 +68,5 @@ links without `https://`. Without JavaScript the form still works.
 ## Changelog
 
 - 2026-12-27 · claude (project thread) · created: three pages, paste box, link previews, sitemap entries
+- 2026-12-27 · claude (project thread) · owner: the example uses the real result's tabs instead of one list mixing speech and highlighted screen text
+- 2026-12-27 · claude (project thread) · the first section takes its own height on desktop, not a full screen; shorter TikTok and Instagram link-preview titles so the labels keep the YouTube card's bottom margin

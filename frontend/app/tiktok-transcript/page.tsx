@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     path: "/tiktok-transcript",
     image: "/og/tiktok-transcript.png",
-    alt: "VideoLens AI. A TikTok transcript that also reads the screen. Transcript, on-screen text, summary and notes.",
+    alt: "VideoLens AI. TikTok transcripts with on-screen text. Transcript, on-screen text, summary and notes.",
   }),
 };
 
@@ -34,12 +34,24 @@ export default function TikTokPage() {
       field={{ label: "Paste a TikTok link", placeholder: "https://vm.tiktok.com/…" }}
       example={{
         title: "Flatbread from three things",
-        moments: [
-          { time: "0:01", said: "You only need three things for this.", screen: ["250 g yogurt", "250 g flour", "2 tsp baking powder"] },
-          { time: "0:09", said: "Mix until it stops sticking to your hands." },
-          { time: "0:21", said: "Then into a dry pan.", screen: ["2 MIN EACH SIDE"] },
+        takeaway: "Yogurt, flour and baking powder make a flatbread in one dry pan.",
+        summary:
+          "Mix 250 g yogurt, 250 g flour and 2 tsp baking powder until the dough stops sticking. Cook it for 2 minutes on each side.",
+        notes: [
+          "Ingredients: 250 g yogurt, 250 g flour, 2 tsp baking powder",
+          "Mix until the dough no longer sticks to your hands",
+          "Cook in a dry pan, 2 minutes each side",
         ],
-        note: "Written for this page. The amounts and the time are never said out loud, so a speech-only transcript would miss them.",
+        transcript: [
+          { time: "0:01", text: "You only need three things for this." },
+          { time: "0:09", text: "Mix until it stops sticking to your hands." },
+          { time: "0:21", text: "Then into a dry pan." },
+        ],
+        onScreen: [
+          { time: "0:02", text: "250 g yogurt · 250 g flour · 2 tsp baking powder" },
+          { time: "0:22", text: "2 MIN EACH SIDE" },
+        ],
+        note: "Written for this page. The amounts are only shown on screen, never said, and they still reach the notes.",
       }}
       links={{
         title: "Which TikTok links work",

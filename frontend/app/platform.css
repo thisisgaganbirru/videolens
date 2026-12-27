@@ -18,7 +18,17 @@
   --pp-band-card: #1a4025;
 }
 
-/* ---- hero ---- */
+/* ---- hero ----
+   Its own height, not the landing's full first screen: these pages are read
+   from a search result, and the next section should be in reach. */
+.pp .landing-hero {
+  min-height: 0;
+}
+@media (min-width: 60rem) and (min-height: 40rem) {
+  .landing.pp {
+    padding-top: 4rem;
+  }
+}
 /* A step under the landing headline: these run a few words longer and share
    the first screen with the paste box. */
 .landing-title.pp-title {
@@ -65,69 +75,23 @@
   }
 }
 
-/* ---- example: speech and screen, moment by moment ---- */
-.pp-moments {
-  margin: var(--space-sm) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.pp-moments > li {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  gap: var(--space-xs);
-  padding-block: var(--space-sm);
-  border-top: var(--rule-w) solid var(--color-rule);
-}
-.pp-moment__time {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.5rem;
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-.pp-moments dl {
+/* ---- example result: the landing's card, plus a notes list and one line ---- */
+.pp-notes {
   margin: 0;
-  display: grid;
-  gap: var(--space-2xs);
-}
-.pp-moments dl > div {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  column-gap: var(--space-xs);
-}
-.pp-moments dt {
-  grid-row: 1 / span 4;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.5rem;
-  color: var(--color-muted);
-}
-.pp-moments dd {
-  grid-column: 2;
-  margin: 0;
-  font-family: var(--font-serif);
+  padding-inline-start: 1.125rem;
+  list-style: disc;
   font-size: 1.0625rem;
-  line-height: 1.5rem;
+  line-height: 1.5;
   color: var(--color-ink);
-  overflow-wrap: anywhere;
 }
-.pp-moments [data-screen] {
-  margin-inline: -0.5rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 8px;
-  background: var(--color-accent-soft);
+.pp-notes li + li {
+  margin-top: var(--space-2xs);
 }
-.pp-moments [data-screen] dt,
-.pp-moments [data-screen] dd {
-  color: var(--color-accent-strong);
-}
-.pp-moments [data-screen] dd {
-  font-family: var(--font-ui);
-  font-size: 0.9375rem;
-  font-weight: 600;
+.pp-notes li::marker {
+  color: var(--color-muted);
 }
 .pp-example-note {
-  margin: 0;
+  margin: 1.25rem 0 0;
   padding-top: var(--space-sm);
   border-top: var(--rule-w) solid var(--color-rule);
   font-size: 0.875rem;
