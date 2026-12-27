@@ -1141,6 +1141,21 @@ The highlight is the accent green, which would vanish on the solid green bands
 to white with green text there. A new solid green surface needs adding to that
 rule.
 
+## Analyze pressed while on Analyze (2026-12-27)
+
+Pressing the tab you are on goes back to its start (owner). `selectTab` in
+`HomeScreen.tsx` wraps `goToMainTab` for the top bar, the phone menu and the
+dock: with Analyze showing and a finished run up (a result, the sample, a
+failed or expired run), it calls `startOver()`, the same as "Analyze another".
+Nothing is pushed to the browser history, and the result stays in History.
+
+- A run still going is left on screen; only its own controls stop it.
+- On the form itself nothing happens, so a typed link is not lost.
+- From another tab the press only switches back, so a result left for History
+  or Account is still there; pressing Analyze once more opens New analysis.
+- The brand, for a visitor with a stored session, is the Analyze tab's own
+  link and does the same.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1197,3 +1212,4 @@ rule.
 - 2026-12-27 · Claude (project thread) · Gemini key taken out of the top bar and phone menu (owner); still in the installed app's More sheet
 - 2026-12-27 · Claude (project thread) · text is selectable on the website (Max); off only on controls, menus and in the installed app; highlight inverts on the green bands
 - 2026-12-27 · Claude (project thread) · fixed the tab freezing on the way from another page into `/app`: `useDocumentTitle` takes the site name from `SITE_NAME` and compares with the title as read back
+- 2026-12-27 · Claude (project thread) · pressing Analyze while a result, the sample or a failed run shows opens New analysis (`selectTab` in `HomeScreen.tsx`)

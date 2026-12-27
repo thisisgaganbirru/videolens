@@ -160,8 +160,8 @@ export default function AppNav({
               stamped pre-paint, so neither flashes.
               With a session stored here (2026-12-27, owner) the link is the
               Analyze tab's own: same href, same in-place switch on `/app`
-              (which leaves a run or a typed link alone, and does nothing on
-              Analyze itself). A full load of `/` already redirects such a
+              (which leaves a running run or a typed link alone; on Analyze
+              itself it only clears a finished run, like the tab). A full load of `/` already redirects such a
               visitor; this covers client-side navigation, which never runs
               that script. Prerendered as `/`; only the href changes after
               hydration, so nothing moves, and a click before then is a full

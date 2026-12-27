@@ -35,7 +35,7 @@ import { useBilling } from "@/application/useBilling";
 import { formatPrice, formatTokenCounts } from "@/components/format";
 import { useOwnKeyTokens } from "@/application/useOwnKeyTokens";
 import { useSharedUrl, type SharedUrl } from "@/application/useSharedUrl";
-import { canonicalizeAppPath, goToMainTab, mainTabHref, useMainTab, type MainTab } from "@/application/useMainTab";
+import { canonicalizeAppPath, goToMainTab, mainTabHref, useMainTab, type MainTab, type SelectTab } from "@/application/useMainTab";
 import type { RunSourceKind, SavedRunSummary } from "@/domain/entities";
 import { platformName } from "@/domain/platforms";
 import { useRememberPlan, useRememberRunsSpent } from "@/application/useLayoutHints";
@@ -466,6 +466,19 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     return submit(...args);
   };
 
+  /* Clicking Analyze while already on it, with a finished run up (a result,
+     the sample, or a failed or expired run), goes back to New analysis, as
+     "Analyze another" does (owner, 2026-12-27). A run still going, or a link
+     typed into the form, is left alone, and from another tab the click only
+     switches back, so the result is still there. */
+  const selectTab: SelectTab = (tab, options) => {
+    if (tab === "analyze" && activeTab === "analyze" && (runPhase === "result" || runPhase === "failed")) {
+      startOver();
+      return;
+    }
+    goToMainTab(tab, options);
+  };
+
   /* UX fix spec 4.6: the tab title names the view and the run state. */
   const titleLabel =
     activeTab === "analyze"
@@ -500,7 +513,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     <div className="shell" data-view={activeTab}>
       <AppNav
         activeTab={activeTab}
-        onSelectTab={goToMainTab}
+        onSelectTab={selectTab}
         showAccount={showAccount}
         accountState={accountState}
         accountInitial={accountInitial}
@@ -855,7 +868,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
           which shows (footer in a browser tab and a wide installed window,
           dock in a phone-width installed app). */}
       <SiteFooter />
-      <BottomTabBar activeTab={activeTab} onSelectTab={goToMainTab} showAccount={showAccount} />
+      <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and
           the accessibility tree: the visible control is the button. */}
