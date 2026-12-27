@@ -10,13 +10,14 @@ import io
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 from sqlalchemy import inspect
 
-from app.domain.entities import SavedRun, SavedRunSource, SubscriptionSnapshot
+from app.domain.entities import SavedRun, SavedRunFilter, SavedRunSource, SavedRunView, SubscriptionSnapshot
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.account_deleter import SqlAccountDeleter
 from app.infrastructure.persistence.account_directory import InMemoryAccountDirectory, SqlAccountDirectory
@@ -80,23 +81,90 @@ class _Behaviour:
         for index in range(5):
             await self.repo.save(_saved(self.account_id, f"run-{index}", minutes_ago=index))
         await self.repo.save(_saved(self.other_id, "theirs"))
-        seen, before = [], None
+        seen, after = [], None
         while True:
-            page = await self.repo.list_page(self.account_id, limit=2, before=before)
+            page = await self.repo.list_page(self.account_id, limit=2, after=after)
             seen.extend(item.run_id for item in page.items)
             if page.next_cursor is None:
                 break
-            before = page.next_cursor
+            after = page.next_cursor
         self.assertEqual(seen, [f"run-{i}" for i in range(5)])
 
     async def test_ties_on_created_at_still_page_exactly_once(self) -> None:
         for index in range(4):
             await self.repo.save(_saved(self.account_id, f"run-{index}"))
         first = await self.repo.list_page(self.account_id, limit=2)
-        second = await self.repo.list_page(self.account_id, limit=2, before=first.next_cursor)
+        second = await self.repo.list_page(self.account_id, limit=2, after=first.next_cursor)
         ids = [i.run_id for i in first.items + second.items]
         self.assertEqual(sorted(ids), [f"run-{i}" for i in range(4)])
         self.assertIsNone(second.next_cursor)
+
+    async def _ids(self, view: SavedRunView, *, limit: int = 2) -> list[str]:
+        """Every page of `view`, a couple of rows at a time."""
+        seen, after = [], None
+        while True:
+            page = await self.repo.list_page(self.account_id, limit=limit, after=after, view=view)
+            seen.extend(item.run_id for item in page.items)
+            if page.next_cursor is None:
+                return seen
+            after = page.next_cursor
+
+    async def _save_from(self, run_id: str, minutes_ago: int, *, account_id: str | None = None, **source) -> None:
+        run = _saved(account_id or self.account_id, run_id, minutes_ago=minutes_ago)
+        await self.repo.save(replace(run, source=SavedRunSource(**source)))
+
+    async def test_a_source_filter_covers_every_page_and_only_this_account(self) -> None:
+        await self._save_from("ig-new", 1, source_kind="link", platform="instagram")
+        for index in range(5):
+            await self._save_from(f"yt-{index}", 10 + index, source_kind="link", platform="youtube")
+        await self._save_from("ig-old", 90, source_kind="link", platform="instagram")
+        await self._save_from("tt", 91, source_kind="link", platform="tiktok")
+        await self._save_from("other", 92, source_kind="link", platform="other")
+        await self._save_from("no-source", 93)
+        await self._save_from("theirs", 2, account_id=self.other_id, source_kind="link", platform="instagram")
+        self.assertEqual(await self._ids(SavedRunView(source=SavedRunFilter.INSTAGRAM)), ["ig-new", "ig-old"])
+        self.assertEqual(await self._ids(SavedRunView(source=SavedRunFilter.TIKTOK)), ["tt"])
+        self.assertEqual(len(await self._ids(SavedRunView(source=SavedRunFilter.YOUTUBE))), 5)
+        self.assertEqual(await self._ids(SavedRunView(source=SavedRunFilter.FILES)), [])
+
+    async def test_files_are_uploads_of_any_kind(self) -> None:
+        await self._save_from("kind", 1, source_kind="file")
+        await self._save_from("audio", 2, platform="audio_file")
+        await self._save_from("video", 3, source_kind="file", platform="video_file")
+        await self._save_from("link", 4, source_kind="link", platform="youtube")
+        self.assertEqual(await self._ids(SavedRunView(source=SavedRunFilter.FILES)), ["kind", "audio", "video"])
+
+    async def test_search_needs_every_word_in_the_title_or_the_summary(self) -> None:
+        rows = {
+            "both": ("Japan on a budget", "Trains and noodles."),
+            "title-only": ("Japan in spring", "Cherry trees."),
+            "no-summary": ("Budget kitchen", None),
+            "percent": ("Save 50% today", "Under_score"),
+        }
+        for index, (run_id, (title, snippet)) in enumerate(rows.items()):
+            run = _saved(self.account_id, run_id, minutes_ago=index)
+            await self.repo.save(replace(run, title=title, summary_snippet=snippet))
+        await self.repo.save(replace(_saved(self.other_id, "theirs"), title="Japan on a budget"))
+        for terms, expected in (
+            (("japan",), ["both", "title-only"]),
+            (("noodles", "japan"), ["both"]),
+            (("budget",), ["both", "no-summary"]),
+            (("50%",), ["percent"]),
+            (("%",), ["percent"]),
+            (("r_s",), ["percent"]),
+            (("n_d",), []),
+            (("zebra",), []),
+        ):
+            with self.subTest(terms=terms):
+                self.assertEqual(await self._ids(SavedRunView(terms=terms)), expected)
+
+    async def test_oldest_first_pages_the_other_way_ties_included(self) -> None:
+        for index in range(3):
+            await self.repo.save(_saved(self.account_id, f"run-{index}", minutes_ago=index))
+        await self.repo.save(_saved(self.account_id, "tie", minutes_ago=1))
+        newest = await self._ids(SavedRunView())
+        self.assertEqual(await self._ids(SavedRunView(oldest_first=True)), newest[::-1])
+        self.assertEqual((newest[0], newest[-1]), ("run-0", "run-2"))
 
     async def test_delete_is_scoped_to_the_account(self) -> None:
         await self.repo.save(_saved(self.account_id, "run-1"))

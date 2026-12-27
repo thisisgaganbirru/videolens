@@ -678,3 +678,4 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-11-27 · frontend agent · `HistoryRecord.byok` (filed at submit from `CreatedRun.byok`) and `HistoryRecord.usage` (from the complete poll); store keeps usage only on `byok === true` records; no schema bump, old records read as not own-key
 - 2026-12-05 · frontend agent · slide pictures: "Never sent anywhere" reworded to "Never uploaded to the server"; a reopened run's pictures go out only in the user's own Share and Download (owner decision 2026-12-05). Doc only
 - 2026-12-27 · Claude (project thread) · toolbar card with tinted pills and green selection, smaller posters (up to 6 across), summary under the title, no play disc, quieter remove and delete, centered empty states (owner)
+- 2026-12-27 · Claude (project thread) · the filter bar is shared (`HistoryControls`, `useHistoryView`) with the saved page, see `saved-history.md` (owner)

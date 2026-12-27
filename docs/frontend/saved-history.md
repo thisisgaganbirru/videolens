@@ -29,7 +29,7 @@ account even on a server with Stripe off.
 | Call | Used for |
 |---|---|
 | `GET /api/me` → `saved_history: {saving, expires_at}` | typed on `AccountResponse`; the History page reads the same two fields from the list instead |
-| `GET /api/history?limit=20&cursor=` | `{saving, expires_at, items[], next_cursor}`, newest first |
+| `GET /api/history?limit=20&cursor=&source=&q=&sort=` | `{saving, expires_at, items[], next_cursor}`, newest first |
 | `GET /api/history/{run_id}` | the summary plus `result` |
 | `DELETE /api/history/{run_id}` | 204; a 404 counts as already gone |
 | `DELETE /api/history` | `{deleted: n}` |
@@ -53,6 +53,7 @@ starts with `data:image/`; the CSP already allows `img-src data:`.
 | infrastructure | `infrastructure/apiClient.ts` | every response passes `noticeHold`: a 410 `account_pending_deletion` is told to `AccountHoldSource` listeners with the identity it went out as |
 | infrastructure | `infrastructure/accountGateway.ts` | 200 or legacy 204 on delete; restore |
 | application | `application/useSavedHistory.ts` | one module store (like `useBilling`): first page, load more, forget, delete one, delete all; `mode` |
+| application | `application/useSavedSearch.ts` | the filter bar's answer from the server, apart from the one list above: 300 ms pause while typing, its own Load more, Try again |
 | application | `application/accountHold.ts` | holds heard per `user:<id>`; `useAccountHold`, `useAccountRestore`, `useRestoredEpoch` |
 | application | `application/useAccount.ts` | `held` problem kind; deletion hands on `purgeAt`; re-reads after a restore |
 | application | `application/useAnalysisRun.ts` | `openSavedRun(summary)` and `expiredReason` |
@@ -86,8 +87,21 @@ finishes while saving, and after a restore.
   first. "Load more runs" (secondary pill) appends the next page by
   `next_cursor`; no infinite scroll. A failed page keeps the list and turns
   the control into "Try again" with a line under it.
-- **No filters, search or sort** on this page (product call): over a partly
-  loaded list they would answer for some runs and silently not for the rest.
+- **The same filter bar as the browser-only page** (owner, 2026-12-27; until
+  then it was left out). It covers every saved run, loaded or not:
+  - Everything loaded (no `next_cursor`): the page answers by itself.
+  - More on the server: `useSavedSearch` asks for the filtered list. Until it
+    answers, the loaded matches show (newest first they are how the answer
+    begins); with none, or oldest first, blank posters. Never an early "No
+    runs match".
+  - The search failed: the loaded matches, a line saying the rest could not
+    be searched, and Try again.
+  - An older backend ignores the parameters and sends everything. The page
+    filters what arrives, so no wrong card shows; Load more reaches the rest.
+  - "Delete all saved runs" and "Remove this browser's copies" are hidden
+    under a filter or search, where "all" could be read as "all of these".
+  - "Only in this browser" takes the same filter. A local run missing from
+    the server's filtered answer is browser-only by the same rule as below.
 - "Only in this browser": local runs whose id is not among the loaded server
   runs and, while more pages remain, no older than the oldest loaded one (so
   a run on a later page is not mislabelled). After a top rule, a muted label
@@ -180,7 +194,7 @@ finishes while saving, and after a restore.
 
 - The list is re-read on tab entry, not pushed: a run deleted on another
   device stays until then (and opening it gives the honest 404 view).
-- Search over saved runs needs a server query; not built.
+- Search reads titles and the summary shown on the card, not transcripts.
 - The Terms acceptance key and the effective dates were not bumped for the
   draft text (owner's call, as in earlier draft edits).
 
@@ -224,3 +238,4 @@ finishes while saving, and after a restore.
 - 2026-11-21 · Claude (frontend agent) · "Remove this browser's copies" covers copies of the saved runs listed (loaded pages); a copy of a run on an unloaded page cannot be told from a pre-Plus run locally, so Privacy now says "the saved runs listed there" (see run-history.md)
 - 2026-11-21 · Claude (frontend agent) · sign-out keeps this browser's copies of account runs, hidden until that account signs in here again (run-history.md)
 - 2026-12-27 · Claude (project thread) · saved cards show the summary line and a quieter bin; "No saved runs yet." is centered and reworded (run-history.md, "Smaller posters")
+- 2026-12-27 · Claude (project thread) · filters, search and sort on the saved page, answered by the server while pages are not loaded (`useSavedSearch`) (owner)

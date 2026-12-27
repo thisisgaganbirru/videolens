@@ -12,6 +12,7 @@ import {
   SAVED_PAGE_SIZE,
   type SavedHistoryState,
 } from "@/application/useSavedHistory";
+import { useSavedSearch } from "@/application/useSavedSearch";
 import type { SavedOpenOutcome } from "@/application/useAnalysisRun";
 import { classifyGatewayError } from "@/application/gatewayError";
 import type { RunSourceKind, SavedRunSummary } from "@/domain/entities";
@@ -43,9 +44,10 @@ import {
    signed-in account saves runs (or its plan ended and they are kept until a
    date), the page lists the account's runs, newest first, a page at a time
    with "Load more", and puts what only this browser has in a second, quieter
-   group. Search, filters and sort are left out there: over a partly loaded
-   list they would answer for some runs and silently not for the rest. Every
-   other case (anonymous, free, an older backend, sign-in off) is exactly the
+   group. It has the same filter bar (2026-12-27): while pages are still on
+   the server the server answers it (useSavedSearch), because what is loaded
+   cannot speak for what is not; once everything is loaded the page answers
+   by itself, like the browser-only one. Every other case (anonymous, free, an older backend, sign-in off) is exactly the
    browser-only page above. */
 
 interface HistoryPanelProps {
@@ -75,7 +77,8 @@ export default function HistoryPanel(props: HistoryPanelProps) {
   const savedView =
     saved && (mode === "saving" || mode === "window" || mode === "failed" || (mode === "pending" && paid));
 
-  if (savedView && saved) return <SavedHistory {...props} saved={saved} local={local} />;
+  /* Keyed by person: one account's search never outlives its sign-in. */
+  if (savedView && saved) return <SavedHistory key={saved.owner} {...props} saved={saved} local={local} />;
 
   return (
     <div className="history">
@@ -169,6 +172,97 @@ function HistoryBody({
   return <HistoryGrid runs={runs} onOpenRun={onOpenRun} />;
 }
 
+/** `GET /api/history?q=` takes no more than this. */
+const SEARCH_MAX = 200;
+
+/** What the filter bar is set to. Both Histories (this browser's runs, the
+ *  account's) hold one. */
+function useHistoryView() {
+  const [filter, setFilter] = useState<HistoryFilter>("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<HistorySort>("newest");
+  const allFilter = useRef<HTMLButtonElement>(null);
+
+  const clear = () => {
+    setFilter("all");
+    setQuery("");
+    /* The button that was pressed goes away with the message, so focus moves
+       to the filter now in force. Not the search field: on a phone that would
+       open the keyboard over the runs just asked for. */
+    allFilter.current?.focus();
+  };
+
+  return {
+    filter,
+    setFilter,
+    query,
+    setQuery,
+    sort,
+    setSort,
+    allFilter,
+    clear,
+    narrowed: filter !== "all" || query.trim() !== "",
+  };
+}
+
+/* Sort is on every width since refinement 4 (HIS-03): the phone boards drew
+   none, so portrait had no way to see the oldest runs first while landscape
+   did. On a phone it shares the search row (globals.css, HISTORY block). */
+function HistoryControls({ view }: { view: ReturnType<typeof useHistoryView> }) {
+  const searchId = useId();
+  const sortId = useId();
+  return (
+    <div className="history-controls">
+      <div className="history-filters" role="group" aria-label="Show runs from">
+        {HISTORY_FILTERS.map((option) => (
+          <button
+            key={option.id}
+            ref={option.id === "all" ? view.allFilter : undefined}
+            type="button"
+            className="filter-pill"
+            aria-pressed={view.filter === option.id}
+            onClick={() => view.setFilter(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <div className="history-search">
+        <label htmlFor={searchId} className="sr-only">
+          Search your runs
+        </label>
+        <Search className="search-icon" aria-hidden="true" />
+        <input
+          id={searchId}
+          type="search"
+          className="field field-pill"
+          placeholder="Search runs"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={SEARCH_MAX}
+          value={view.query}
+          onChange={(event) => view.setQuery(event.target.value)}
+        />
+      </div>
+      <div className="history-sort">
+        <label htmlFor={sortId} className="sr-only">
+          Sort
+        </label>
+        <select
+          id={sortId}
+          className="sort-select"
+          value={view.sort}
+          onChange={(event) => view.setSort(event.target.value as HistorySort)}
+        >
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+        </select>
+        <ChevronDown className="sort-chevron" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
 function HistoryGrid({
   runs,
   onOpenRun,
@@ -176,16 +270,8 @@ function HistoryGrid({
   runs: HistoryEntry[];
   onOpenRun: HistoryPanelProps["onOpenRun"];
 }) {
-  const [filter, setFilter] = useState<HistoryFilter>("all");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<HistorySort>("newest");
-  const allFilter = useRef<HTMLButtonElement>(null);
-  const searchId = useId();
-  const sortId = useId();
-
-  /* Sort is on every width since refinement 4 (HIS-03): the phone boards drew
-     none, so portrait had no way to see the oldest runs first while landscape
-     did. On a phone it shares the search row (globals.css, HISTORY block). */
+  const view = useHistoryView();
+  const { filter, query, sort, narrowed } = view;
 
   /* "Today" is fixed for the life of this list rather than read on every
      keystroke, so a run cannot hop groups mid-search at midnight. A fresh
@@ -196,67 +282,11 @@ function HistoryGrid({
     [runs, filter, query, sort, now]
   );
   const shown = groups.reduce((n, group) => n + group.runs.length, 0);
-  const narrowed = filter !== "all" || query.trim() !== "";
-
-  const clear = () => {
-    setFilter("all");
-    setQuery("");
-    /* The button that was pressed goes away with the message, so focus moves
-       to the filter now in force. Not the search field: on a phone that would
-       open the keyboard over the runs just asked for. */
-    allFilter.current?.focus();
-  };
   const removal = useDeviceRemoval();
 
   return (
     <>
-      <div className="history-controls">
-        <div className="history-filters" role="group" aria-label="Show runs from">
-          {HISTORY_FILTERS.map((option) => (
-            <button
-              key={option.id}
-              ref={option.id === "all" ? allFilter : undefined}
-              type="button"
-              className="filter-pill"
-              aria-pressed={filter === option.id}
-              onClick={() => setFilter(option.id)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <div className="history-search">
-          <label htmlFor={searchId} className="sr-only">
-            Search your runs
-          </label>
-          <Search className="search-icon" aria-hidden="true" />
-          <input
-            id={searchId}
-            type="search"
-            className="field field-pill"
-            placeholder="Search runs"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <div className="history-sort">
-          <label htmlFor={sortId} className="sr-only">
-            Sort
-          </label>
-          <select
-            id={sortId}
-            className="sort-select"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as HistorySort)}
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </select>
-          <ChevronDown className="sort-chevron" aria-hidden="true" />
-        </div>
-      </div>
+      <HistoryControls view={view} />
 
       {/* Announces the count only once something has narrowed the list — a
           polite "9 runs" on first paint would be noise. */}
@@ -272,7 +302,7 @@ function HistoryGrid({
               ? "Nothing in your last 20 runs has that in its title or summary. Try a shorter word, or show every source."
               : "None of your last 20 runs came from there."}
           </p>
-          <button type="button" className="btn btn-secondary" onClick={clear}>
+          <button type="button" className="btn btn-secondary" onClick={view.clear}>
             Show all runs
           </button>
         </div>
@@ -452,32 +482,59 @@ function SavedHistory({
     () => (hidden.size > 0 ? saved.items.filter((item) => !hidden.has(item.run_id)) : saved.items),
     [saved.items, hidden]
   );
-  const savedGroups = useMemo(
-    () => buildHistory(items.map(savedEntry), { filter: "all", query: "", sort: "newest", now }),
-    [items, now]
+
+  /* The filter bar. The server is asked only while it holds runs that are
+     not loaded; `search.items` is then the list, and until it answers (or if
+     it cannot) the loaded matches stand in for it, which newest first is
+     simply how that answer begins. */
+  const view = useHistoryView();
+  const { filter, query, sort, narrowed } = view;
+  const search = useSavedSearch(
+    saved.nextCursor && !failed && (narrowed || sort !== "newest")
+      ? { source: filter, query: query.trim(), sort }
+      : null
   );
-  const byId = useMemo(() => new Map(items.map((item) => [item.run_id, item])), [items]);
+  const { state: searchState, items: found, nextCursor: foundCursor } = search;
+  const answered = searchState === "answered";
+  const listed = useMemo(
+    () => (answered ? found.filter((item) => !hidden.has(item.run_id)) : items),
+    [answered, found, hidden, items]
+  );
+  const more = answered ? search : saved;
+  const savedGroups = useMemo(
+    () => buildHistory(listed.map(savedEntry), { filter, query, sort, now }),
+    [listed, filter, query, sort, now]
+  );
+  const savedShown = savedGroups.reduce((n, group) => n + group.runs.length, 0);
+  const byId = useMemo(
+    () => new Map([...items, ...listed].map((item) => [item.run_id, item])),
+    [items, listed]
+  );
 
   /* What only this browser has: not among the account's loaded runs, and
-     (while more pages are still on the server) no older than the oldest one
-     loaded, so a run that is on a later page is not shown as browser-only.
-     After a failed read the server's list is unknown: everything local. */
+     (while more pages are still on the server) not past the last one loaded,
+     so a run that is on a later page is not shown as browser-only. When the
+     server answered a filter, its answer is the list to compare with: the
+     same filter is applied to both. After a failed read the server's list is
+     unknown: everything local. */
   const localOnly = useMemo(() => {
     if (!local.runs) return [];
     if (failed) return local.runs;
-    const oldest = items.length > 0 ? items[items.length - 1].created_at : null;
-    const floor = saved.nextCursor && oldest ? new Date(oldest).getTime() : null;
+    const cursor = answered ? foundCursor : saved.nextCursor;
+    const last = listed.length > 0 ? new Date(listed[listed.length - 1].created_at).getTime() : null;
+    const oldestFirst = answered && sort === "oldest";
     return local.runs.filter((run) => {
       if (byId.has(run.run_id)) return false;
-      if (floor === null) return true;
+      if (!cursor || last === null) return true;
       const t = new Date(run.created_at).getTime();
-      return Number.isNaN(t) || t >= floor;
+      return Number.isNaN(t) || (oldestFirst ? t <= last : t >= last);
     });
-  }, [local.runs, failed, items, saved.nextCursor, byId]);
+  }, [local.runs, failed, answered, foundCursor, saved.nextCursor, listed, sort, byId]);
   const localGroups = useMemo(
-    () => buildHistory(localOnly, { filter: "all", query: "", sort: "newest", now }),
-    [localOnly, now]
+    () => buildHistory(localOnly, { filter, query, sort, now }),
+    [localOnly, filter, query, sort, now]
   );
+  const localShown = localGroups.reduce((n, group) => n + group.runs.length, 0);
   /* 2026-11-20: runs this browser also keeps a copy of, though they are
      saved to the account (their cards are the saved ones, with the bin for
      the account's copy). Their local copies are removed together, by name,
@@ -505,8 +562,10 @@ function SavedHistory({
     setDeleting(true);
     setDeleteError(null);
     try {
-      if (pending.kind === "one") await deleteSavedRun(pending.summary.run_id);
-      else await deleteAllSavedRuns();
+      if (pending.kind === "one") {
+        await deleteSavedRun(pending.summary.run_id);
+        search.forget(pending.summary.run_id);
+      } else await deleteAllSavedRuns();
       setPending(null);
     } catch (err: unknown) {
       setDeleteError(
@@ -522,7 +581,15 @@ function SavedHistory({
     setPending(next);
   };
 
-  const emptySaved = saved.settled && !failed && items.length === 0;
+  const emptySaved = saved.settled && !failed && items.length === 0 && !saved.nextCursor;
+  /* Nothing to filter, no bar. It is there while the first page loads, so the
+     posters land under it instead of being pushed down by it. */
+  const hasBar = loading || items.length > 0 || localOnly.length > 0;
+  /* Still looking with nothing to show for it yet: blank posters, not a "no
+     runs match" the answer may take back. Oldest first the loaded runs are
+     the wrong end of the list, so they never stand in. */
+  const searching = searchState === "searching";
+  const searchBlank = searching && (savedShown === 0 || sort === "oldest");
   const removal = useDeviceRemoval();
 
   return (
@@ -560,7 +627,14 @@ function SavedHistory({
         ) : null}
       </div>
 
-      {loading ? (
+      {hasBar ? <HistoryControls view={view} /> : null}
+      <p className="sr-only" role="status" aria-live="polite">
+        {narrowed && !loading && !searching
+          ? `${savedShown + localShown}${answered && foundCursor ? " or more" : ""} ${savedShown + localShown === 1 ? "run" : "runs"} shown`
+          : ""}
+      </p>
+
+      {loading || searchBlank ? (
         <SavedLoading />
       ) : failed ? (
         <div role="alert" className="error-inline history-state">
@@ -590,8 +664,32 @@ function SavedHistory({
             </button>
           ) : null}
         </div>
+      ) : savedShown === 0 && searchState !== "failed" && !more.nextCursor ? (
+        <div className="history-empty">
+          <p className="history-empty-title">{localShown > 0 ? "No saved runs match." : "No runs match."}</p>
+          <p className="history-empty-body">
+            {query.trim()
+              ? "No run saved to your account has that in its title or summary. Try a shorter word, or show every source."
+              : "None of the runs saved to your account came from there."}
+          </p>
+          <button type="button" className="btn btn-secondary" onClick={view.clear}>
+            Show all runs
+          </button>
+        </div>
       ) : (
         <>
+          {searchState === "failed" ? (
+            <div role="alert" className="error-inline history-state">
+              <p>
+                {savedShown > 0
+                  ? "Only the runs already loaded are shown. The rest could not be searched."
+                  : "Your saved runs could not be searched. Check your connection and try again."}
+              </p>
+              <button type="button" className="btn btn-secondary" onClick={search.retry}>
+                Try again
+              </button>
+            </div>
+          ) : null}
           <div className="history-groups">
             {savedGroups.map((group, index) => (
               <section key={group.bucket} className="history-group">
@@ -617,37 +715,45 @@ function SavedHistory({
                       group (where an older page usually continues), so the
                       control moves with the press and the posters land in
                       place instead of pushing it down when they arrive. */}
-                  {saved.loadingMore && index === savedGroups.length - 1 ? <GhostPosters count={SAVED_PAGE_SIZE} /> : null}
+                  {more.loadingMore && index === savedGroups.length - 1 ? <GhostPosters count={SAVED_PAGE_SIZE} /> : null}
                 </ul>
               </section>
             ))}
           </div>
           <div className="history-saved-foot">
-            {saved.nextCursor ? (
+            {/* A search still on its way, or failed, has no next page of its
+                own to offer. */}
+            {more.nextCursor && !searching && searchState !== "failed" ? (
               <button
                 type="button"
                 className="btn btn-secondary"
-                aria-disabled={saved.loadingMore || undefined}
+                aria-disabled={more.loadingMore || undefined}
                 onClick={() => {
-                  if (!saved.loadingMore) void loadMoreSaved();
+                  if (more.loadingMore) return;
+                  if (answered) search.loadMore();
+                  else void loadMoreSaved();
                 }}
               >
-                {saved.loadingMore ? "Loading…" : saved.loadMoreFailed ? "Try again" : "Load more runs"}
+                {more.loadingMore ? "Loading…" : more.loadMoreFailed ? "Try again" : "Load more runs"}
               </button>
             ) : null}
-            <button type="button" className="acct-link history-delete-all" onClick={() => ask({ kind: "all" })}>
-              Delete all saved runs
-            </button>
-            {localCopies.length > 0 ? (
+            {/* Both act on the whole list, so neither is offered under part
+                of it, where "all" could be read as "all of these". */}
+            {!narrowed ? (
+              <button type="button" className="acct-link history-delete-all" onClick={() => ask({ kind: "all" })}>
+                Delete all saved runs
+              </button>
+            ) : null}
+            {!narrowed && localCopies.length > 0 ? (
               <button type="button" className="acct-link history-remove-copies" onClick={() => copies.ask(localCopies)}>
                 Remove this browser&rsquo;s copies
               </button>
             ) : null}
           </div>
           <p className="sr-only" role="status" aria-live="polite">
-            {saved.loadMoreFailed ? "More runs could not be loaded." : ""}
+            {more.loadMoreFailed ? "More runs could not be loaded." : ""}
           </p>
-          {saved.loadMoreFailed ? (
+          {more.loadMoreFailed ? (
             <p className="history-saved-note">More runs could not be loaded. Check your connection and try again.</p>
           ) : null}
         </>
