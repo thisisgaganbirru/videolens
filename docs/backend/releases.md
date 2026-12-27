@@ -35,6 +35,7 @@ Reading GitHub server-side removes the commit. The token stays on the server, th
 - **Unconfigured is empty, not broken.** With no `GITHUB_TOKEN`, `fetch()` returns an empty index rather than raising — the same outcome the static file produced before CI had ever run. The Releases tab renders nothing and the update check no-ops.
 - **Cached 300s.** GitHub rate limits per token, not per caller, so an uncached endpoint would let one busy page exhaust the budget for every user.
 - **A failed refresh serves the last good answer.** A stale release list beats a broken tab, and an update check that briefly misses a new build simply retries.
+- **Every page is read** (100 releases a page, 10 pages at most). The Releases page dates a version by its first build; reading only the newest 30 would drop old builds as new ones are published, and the dates would move.
 - **Drafts are skipped.**
 
 ## Configuration
@@ -54,3 +55,4 @@ Reading GitHub server-side removes the commit. The token stays on the server, th
 ## Changelog
 - 2026-08-29 · main session · created; replaces the CI-committed release manifest that was gating Railway deploys
 - 2026-08-29 · frontend agent · switched both frontend consumers onto this endpoint (`FetchVersionLogGateway`, `ApiUpdateChecker`); see `../frontend/release-notes.md` and `../frontend/android-update-check.md`
+- 2026-12-27 · Claude (project thread) · reads the whole release history instead of the newest 30

@@ -47,18 +47,26 @@ export function orderReleases(entries: VersionLogEntry[]): VersionLogEntry[] {
 }
 
 /** The page's rows, newest first: one per version. A version is published
- *  several times (one GitHub release per build), and its newest build stands
- *  for it. Builds published from the dev branch (`dev-` tags, up to 2.1.0) are
- *  not releases and are left out. A release with no version keeps its own row. */
+ *  several times (one GitHub release per build): the row links to its newest
+ *  build and carries the date of its first, the day the version came out, so
+ *  a rebuild never moves it. Builds published from the dev branch (`dev-`
+ *  tags, up to 2.1.0) are not releases and are left out. A release with no
+ *  version keeps its own row. */
 export function listVersions(entries: VersionLogEntry[]): VersionLogEntry[] {
-  const seen = new Set<string>();
-  return orderReleases(entries.filter((entry) => !entry.tag?.startsWith("dev-"))).filter((entry) => {
+  const rows: VersionLogEntry[] = [];
+  const rowOf = new Map<string, number>();
+  for (const entry of orderReleases(entries.filter((each) => !each.tag?.startsWith("dev-")))) {
     const version = releaseVersion(entry);
-    if (!version) return true;
-    if (seen.has(version)) return false;
-    seen.add(version);
-    return true;
-  });
+    const row = version ? rowOf.get(version) : undefined;
+    if (row === undefined) {
+      if (version) rowOf.set(version, rows.length);
+      rows.push(entry);
+    } else if (Number.isFinite(time(entry))) {
+      /* newest first, so the last dated build seen is the first one made */
+      rows[row] = { ...rows[row], publishedAt: entry.publishedAt };
+    }
+  }
+  return orderReleases(rows);
 }
 
 /** Below zero when `a` is the older version, zero when they are the same. */

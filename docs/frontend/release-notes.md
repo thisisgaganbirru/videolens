@@ -73,7 +73,9 @@ width, and seven rows fit a 1529 x 726 window without scrolling.
   what changed on GitHub.", which is also what an installed app shows for a
   release newer than itself.
 - **One row per version** (`listVersions`). Each build publishes a release, so
-  2.5.0 has four; the newest build gives the row its date and link. `dev-`
+  2.5.0 has four; the newest build gives the row its link, the first build its
+  date (the day the version came out, so a rebuild never moves it; Max,
+  2026-12-27). `dev-`
   tags (builds from the dev branch, up to 2.1.0) are left out.
 - **The sentence under the title** says "You're on the latest version, X." only
   when that is true. Behind the newest release it is "You're on version X. The
@@ -248,3 +250,4 @@ knows its version.
 - 2026-12-27 · cloud session · one line per version instead of a card per build (owner's pick, option D): `releaseNotes.ts`, `listVersions`, whole-row links, full content width; the version sentence only says "latest" when it is
 - 2026-12-27 · Claude (project thread) · reached from the footer, no longer in the menu (Max)
 - 2026-12-27 · Claude (project thread) · Back link above the title in every shell (Max)
+- 2026-12-27 · Claude (project thread) · each version shows the day it first came out, not its latest rebuild (Max)
