@@ -130,8 +130,9 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "What does it cost?",
     a: (
       <>
-        Connecting is free. Videos run on your own Gemini key, so Google&apos;s limits and prices for that key apply.
-        You can get a key from {link("https://aistudio.google.com/apikey", "Google AI Studio")}.
+        Connecting is free. Each video counts as one of your account&apos;s daily runs, the same ones you use in the app,
+        whether you are on the free plan or Plus. When they are used up, your AI is told so, and you can go on the next
+        day. It never starts a paid extra run.
       </>
     ),
   },
@@ -139,19 +140,19 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "Do I need a VideoLens account?",
     a: (
       <>
-        Only to list an Instagram account&apos;s reels. For that, sign in and create a VideoLens API key under{" "}
-        {link("/app?view=account", "Account")}. Everything else works without one.
+        Yes, a free one is enough. Sign in and create a VideoLens API key under{" "}
+        {link("/app?view=account", "Account")}. The key tells VideoLens which account your AI is working for. You do not
+        need a Gemini key.
       </>
     ),
   },
   {
-    q: "Where do my keys and videos go?",
+    q: "Where do my key and videos go?",
     a: (
       <>
-        Your keys stay in your AI app&apos;s settings file, so keep that file out of Git and shared folders. The Gemini
-        key is sent to VideoLens with each video, used for that run and discarded. The video is deleted when the run
-        finishes, and the result is kept for about an hour. If you add an API key from a Plus account, results are also
-        saved to that account. More in {link("/privacy", "Privacy")}.
+        Your key stays in your AI app&apos;s settings file and is sent only to VideoLens, so keep that file out of Git
+        and shared folders. If it gets out, revoke it under Account. The video is deleted when the run finishes, and the
+        result is kept for about an hour. On Plus, results are also saved to your account. More in {link("/privacy", "Privacy")}.
       </>
     ),
   },
@@ -161,8 +162,8 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
       <>
         Run <code className="acct-inline-code">node --version</code>: it has to say 22 or higher. Check that the path is
         the one the install step printed and that the videolens folder is still there. If the app cannot find{" "}
-        <code className="acct-inline-code">node</code>, use the full path to it. If you added a VideoLens key, it starts
-        with vl_live_. The {link("https://github.com/thisisgaganbirru/videolens/tree/dev/mcp", "full reference")} is on
+        <code className="acct-inline-code">node</code>, use the full path to it. Your VideoLens key starts with
+        vl_live_. The {link("https://github.com/thisisgaganbirru/videolens/tree/dev/mcp", "full reference")} is on
         GitHub.
       </>
     ),
@@ -196,7 +197,7 @@ export default function ConnectPage() {
               <div className="connect-choose">
                 <p className="connect-choose__label">Connect your AI</p>
                 <AppButtons label="Choose your AI app" />
-                <p className="connect-fine">Free to connect. Runs on your computer with your own Gemini key.</p>
+                <p className="connect-fine">Free to connect with your VideoLens account. Runs on your computer.</p>
               </div>
             </div>
 
@@ -206,8 +207,8 @@ export default function ConnectPage() {
               </h2>
               <p className="connect-sub">
                 You need a computer with {link("https://nodejs.org", "Node.js")} 22 or newer and{" "}
-                {link("https://git-scm.com", "Git")}, and a Gemini key from{" "}
-                {link("https://aistudio.google.com/apikey", "Google AI Studio")}.
+                {link("https://git-scm.com", "Git")}, and a VideoLens API key: sign in and
+                create one under {link("/app?view=account", "Account")}.
               </p>
               <ClientSetup apiBaseUrl={API_BASE_URL} />
             </section>

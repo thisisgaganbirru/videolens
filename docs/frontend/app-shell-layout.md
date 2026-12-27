@@ -101,7 +101,7 @@ renders **both** chromes; CSS shows one.
 | Top bar | brand · tab links (≥ 48rem) · theme · Account button (≥ 48rem, when sign-in is offered) · hamburger (< 48rem) | ≤ 37.5rem: brand · theme only. Wider: same as web (links ≥ 48rem, hamburger between) |
 | Phone menu | `.menu-panel`, sibling of `.nav-wrap`, full-width 60px cards; hides the content section while open | none at ≤ 37.5rem |
 | Bottom | `SiteFooter` | ≤ 37.5rem: `BottomTabBar` (fixed dock, inset by `--page-gutter`/safe areas), no footer. Wider: `SiteFooter`, same as web |
-| Privacy / Terms | footer | ≤ 37.5rem: More sheet rows. Wider: the footer (owner decision 2026-11-01; not added to the top-bar menu) |
+| Privacy / Terms / Contact | footer | ≤ 37.5rem: More sheet rows. Wider: the footer (owner decision 2026-11-01; not added to the top-bar menu) |
 
 **Phone-only dock (Phase 2).** The bottom tab bar, the More sheet and the
 content's dock clearance all live inside `@media (max-width: 37.5rem)`, and
@@ -1074,3 +1074,4 @@ the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
 - 2026-11-20 · Claude (frontend agent) · `useDocumentTitle` re-asserts the view's title when something overwrites it (MutationObserver on head); removed the deleted `components/useMediaQuery.ts` from the file list
 - 2026-11-26 · frontend agent · Android QA run 25: More sheet rows (Gemini key, Releases) push on the native shell (`SelectTab` / `TabSwitchOptions` in `useMainTab.ts`), so hardware Back and the Back link return to the view the sheet was opened over instead of Analyze; sheet-to-sheet replaces. See "More sheet rows push"
 - 2026-12-27 · frontend agent · `--frame-content` (nav content width) for the landing and `/mcp`; `--column-width` 46rem for Analyze's intake, Privacy, Terms and the question lists, centred on the nav; Analyze moved 7px right at 1440 to sit on that centre
+- 2026-12-27 · claude (project thread) · Contact added to the footer and the More sheet; one row at 390px, and at 320px the links sit on a second row (footer 65px, no overflow)

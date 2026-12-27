@@ -50,6 +50,14 @@ class IdentifyCallerTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(client_id=client_id), self.assertRaises(ClientIdInvalidError):
                 await self._use_case().resolve(client_id=client_id)
 
+    async def test_an_mcp_server_without_an_api_key_is_told_to_add_one(self) -> None:
+        mcp = "mcp:0b0e6a3e-1111-4222-8333-444455556666"
+        with self.assertRaises(AuthenticationError) as caught:
+            await self._use_case().resolve(client_id=mcp)
+        self.assertIn("VIDEOLENS_API_KEY", str(caught.exception))
+        secret, _, _ = await self._issue_key()
+        self.assertTrue((await self._use_case().resolve(api_key=secret, client_id=mcp)).authenticated)
+
     async def test_anonymous_refused_when_the_deployment_disallows_it(self) -> None:
         with self.assertRaises(AuthenticationError):
             await self._use_case(allow_anonymous=False).resolve(client_id=CLIENT_ID)

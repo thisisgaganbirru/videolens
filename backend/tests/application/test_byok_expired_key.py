@@ -9,6 +9,7 @@ the run and the worker fails such a run when it has no key.
 
 import asyncio
 import unittest
+from dataclasses import replace
 
 from app.application.create_run import CreateRunUseCase
 from app.application.entitlements import EntitlementResolver
@@ -175,6 +176,14 @@ class ExpiredKeyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(run.error, BYOK_KEY_EXPIRED_MESSAGE)
         self._assert_never_reached_gemini()
         self._assert_nothing_was_counted()
+
+    async def test_an_api_keys_counted_run_is_handed_back_when_its_gemini_key_expired(self) -> None:
+        agent = replace(SIGNED_IN, subject="key:key-1", method=AuthMethod.API_KEY)
+        run, _ = await self._admit_and_work(agent, url="https://x.test/v")
+        self.assertEqual(run.error, BYOK_KEY_EXPIRED_MESSAGE)
+        self._assert_never_reached_gemini()
+        self.assertEqual(self.account_free_runs.consume_calls, 1)
+        self.assertEqual(self.account_free_runs.used("acct-1"), 0)
 
     async def test_signed_in_byok_without_entitlements_wiring_fails(self) -> None:
         # Older wiring (no resolver): limits None, the flag alone decides.

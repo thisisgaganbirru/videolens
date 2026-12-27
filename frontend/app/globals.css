@@ -3783,6 +3783,10 @@ h3 {
     line-height: 1.65;
     color: var(--color-ink-2);
   }
+  /* A long address must wrap on a narrow phone rather than widen the page. */
+  .contact-address {
+    overflow-wrap: anywhere;
+  }
 
   /* ---- Offline (Offline*.png) ----
      A tint disc with the wifi-off glyph, a serif title, two short lines,

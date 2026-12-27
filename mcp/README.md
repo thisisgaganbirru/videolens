@@ -27,19 +27,16 @@ npm run build
   public Instagram business or creator account, with captions and view, like
   and comment counts but not their lengths. `posts` (1 to 50, default 5) is how many of the latest
   posts to look through; photos are skipped. Pass a reel's `url` to
-  `analyze_video` to analyse it. Needs `VIDEOLENS_API_KEY`.
-- **`list_recent_runs()`**: runs from the last hour, newest first. With
-  `VIDEOLENS_API_KEY` set, the runs made with that key; without it, the runs
-  made from this machine (`~/.videolens/client_id`).
+  `analyze_video` to analyse it.
+- **`list_recent_runs()`**: the runs made with this API key in the last hour,
+  newest first.
 
 ## Configuration
 
-Every tool call requires your own Gemini API key — this server does not use
-VideoLens's shared quota. Get one from
-[Google AI Studio](https://aistudio.google.com/apikey), then add this server
-to your agent's MCP config with the key in its `env` block (never as a tool
-argument — it's read once from the process environment, same as any other
-MCP server's credential):
+You need a VideoLens account; a free one is enough. In the web app, sign in,
+open Account, then API keys, and create one. Add this server to your agent's
+MCP config with the key in its `env` block (never as a tool argument: it is
+read once from the process environment):
 
 ```json
 {
@@ -48,7 +45,6 @@ MCP server's credential):
       "command": "node",
       "args": ["/absolute/path/to/videolens/mcp/dist/index.js"],
       "env": {
-        "GEMINI_API_KEY": "your-gemini-api-key",
         "VIDEOLENS_API_KEY": "your-videolens-api-key",
         "VIDEOLENS_API_BASE_URL": "https://your-videolens-backend.example.com"
       }
@@ -57,31 +53,29 @@ MCP server's credential):
 }
 ```
 
-`VIDEOLENS_API_KEY` is optional and only `list_instagram_reels` requires it.
-Create one in the VideoLens web app: sign in, open Account, then API keys. A
-key belongs to one deployment, so a key from production does not work against
-dev. Never put either key in a file that git tracks.
+Each `analyze_video` call takes one of your account's daily runs, the same ones
+the app uses. When they are used up the tool says so until the next day (UTC);
+it never starts a paid extra run. No Gemini key is needed.
+
+A key belongs to one deployment, so a key from production does not work against
+dev. Never put it in a file that git tracks. If it leaks, revoke it under
+Account.
 
 `VIDEOLENS_API_BASE_URL` must be https unless it is on localhost, because the
-keys travel in request headers. It defaults to `http://localhost:8000` (a local
+key travels in a request header. It defaults to `http://localhost:8000` (a local
 `backend/` dev server) if omitted — point it at a deployed backend
 (see `DEPLOYMENT.md`) to use a hosted instance instead.
 
 This repo's own root `.mcp.json` auto-registers the local build (`node
 mcp/dist/index.js`) for anyone working in this repo — you still need to
-set `GEMINI_API_KEY` (and `VIDEOLENS_API_KEY`, if you use it) in your own
-environment, since neither value is ever committed here.
+set `VIDEOLENS_API_KEY` in your own environment, since its value is never
+committed here. A local backend issues keys only with sign-in set up
+(`docs/backend/auth.md`).
 
 ## Design notes
 
-- No `.env` file anywhere in this server — the Gemini key lives only in
+- No `.env` file anywhere in this server — the key lives only in
   `process.env`, injected by the calling MCP client. See the credential
   handling note in `CONTRIBUTING.md`/`CLAUDE.md` if you're touching this.
-- Without `VIDEOLENS_API_KEY`, the local client ID is all it takes to read this
-  machine's runs from the last hour, so `~/.videolens` is readable by your own
-  account only.
 - `file_path` takes real MP3, MP4 and MOV files up to 500 MB. Anything else is
   refused before it leaves your computer.
-- BYOK is mandatory (not optional) specifically for agent traffic — see
-  `mem/20260813-mcp-server-design.md` for why the shared-quota fallback
-  used by the web app's BYOK panel was deliberately not carried over here.

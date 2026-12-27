@@ -302,6 +302,7 @@ The deployed `DATABASE_URL` then uses `videolens_api`, not `postgres`. The Docke
 `rate_limiter.quota_key` keys on `request.state.principal`. slowapi's decorator checks the limit inside the endpoint wrapper, after FastAPI has resolved the dependencies. This contradicts the plan's assumption, and was verified in the slowapi source.
 
 - A person gets `account:<account_id>`, so one bucket survives hourly token refreshes. Without an account store it falls back to the stable `user:<sub>`.
+- An MCP server older than 2026-12-27 without an API key (client id `mcp:...`) gets a 401 that says to add one (`docs/mcp.md`).
 - An API key spends from its workspace owner's `account:<id>`, so ten keys share one quota.
 - An anonymous caller gets `ip:<ip>`.
 - A request with no resolved principal falls back to the old header key: the token hash, else the IP.
@@ -379,3 +380,4 @@ The application code has not yet run against a real Supabase project: the SQL ad
 - 2026-11-20 · Claude (backend agent) · tests: `nbf` rules, the real verifier at route level (future `nbf`, HS256/none/no `kid` before key lookup), the held-account gate across every authenticated route family
 - 2026-11-20 · Claude (backend agent) · re-review: single-flight JWKS fetch (others serve the last good set or wait for the one fetch, then 503); `DATABASE_URL` parameters asyncpg cannot take refuse startup and `sslrootcert` with `verify-full`/`verify-ca` becomes an SSL context
 - 2026-11-26 · prod-db agent · `videolens-prod` (ref `lslepkhscayqxmsnckns`, `us-west-1`, PG 17.12): `videolens_api` role, 0001..0010 via offline render through the connector, `alembic_version` RLS + grant + read policy; schema matches dev; pooler host recorded; no `ensure_rls` trigger on prod
+- 2026-12-27 · claude (project thread) · keyless MCP servers get a 401 that says to add an API key

@@ -7,11 +7,10 @@ import { AppIcon } from "@/components/ConnectIcons";
 /* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
  * theme: custom (app/tokens.css)
  * states: code: default · copied · copy blocked (text selected instead);
- *         tabs: default · hover · focus-visible · selected;
- *         VideoLens key: left out · included
+ *         tabs: default · hover · focus-visible · selected
  *
  * The interactive half of the connect page. The visitor never types a key
- * here: the snippets carry placeholders, and the keys go straight into the AI
+ * here: the snippets carry a placeholder, and the key goes straight into the AI
  * app's own config. `apiBaseUrl` is this build's own API address, so the dev site hands
  * out dev's address and production its own. */
 
@@ -101,12 +100,9 @@ export function AppButtons({ label }: { label: string }) {
    as it stands in JSON, TOML and a shell. So the placeholder has no quotes. */
 const PATH = "PATH_FROM_STEP_1";
 
-type Options = { withKey: boolean; apiBaseUrl: string };
-
-function settings({ withKey, apiBaseUrl }: Options): [string, string][] {
+function settings(apiBaseUrl: string): [string, string][] {
   return [
-    ["GEMINI_API_KEY", "YOUR_GEMINI_KEY"],
-    ...(withKey ? ([["VIDEOLENS_API_KEY", "YOUR_VIDEOLENS_KEY"]] as [string, string][]) : []),
+    ["VIDEOLENS_API_KEY", "YOUR_VIDEOLENS_KEY"],
     ["VIDEOLENS_API_BASE_URL", apiBaseUrl],
   ];
 }
@@ -114,13 +110,13 @@ function settings({ withKey, apiBaseUrl }: Options): [string, string][] {
 /* No `--` before `node`: PowerShell drops it when `claude` is npm's .ps1
    wrapper. `--scope` sits between the last --env and the name because --env
    takes every value that follows it. */
-function claudeCodeCommand(options: Options) {
-  const env = settings(options).map(([name, value]) => `--env ${name}=${value}`);
+function claudeCodeCommand(apiBaseUrl: string) {
+  const env = settings(apiBaseUrl).map(([name, value]) => `--env ${name}=${value}`);
   return `claude mcp add ${env.join(" ")} --scope user videolens node ${PATH}`;
 }
 
-function jsonConfig(options: Options, withType: boolean) {
-  const env = settings(options).map(([name, value]) => `        "${name}": "${value}"`);
+function jsonConfig(apiBaseUrl: string, withType: boolean) {
+  const env = settings(apiBaseUrl).map(([name, value]) => `        "${name}": "${value}"`);
   return `{
   "mcpServers": {
     "videolens": {
@@ -136,8 +132,8 @@ ${env.join(",\n")}
 
 /* Codex stops a tool after 60 seconds by default and a run can take longer;
    660 is just over the server's own 600-second wait (mcp/src/poll.ts). */
-function codexConfig(options: Options) {
-  const env = settings(options).map(([name, value]) => `${name} = "${value}"`);
+function codexConfig(apiBaseUrl: string) {
+  const env = settings(apiBaseUrl).map(([name, value]) => `${name} = "${value}"`);
   return `[mcp_servers.videolens]
 command = "node"
 args = [${PATH}]
@@ -154,10 +150,10 @@ const MERGE_NOTE = (
   </>
 );
 
-const FILL_IN = "Swap in the path from step 1 and your key.";
+const FILL_IN = "Swap in the path from step 1 and your VideoLens key.";
 
 /** Step 2, the only one that differs between apps. */
-function addStep(client: Client, options: Options): ReactNode {
+function addStep(client: Client, apiBaseUrl: string): ReactNode {
   switch (client) {
     case "claude-code":
       return (
@@ -166,16 +162,10 @@ function addStep(client: Client, options: Options): ReactNode {
             Swap in the path from step 1 and run this. Leave the key placeholder as it is, so your key does not end up
             in the terminal&apos;s history.
           </p>
-          <CodeBlock label="Terminal" code={claudeCodeCommand(options)} />
+          <CodeBlock label="Terminal" code={claudeCodeCommand(apiBaseUrl)} />
           <p className="connect-text">
             With Claude Code closed, open <code className="acct-inline-code">.claude.json</code> in your home folder and
-            put your key in place of <code className="acct-inline-code">YOUR_GEMINI_KEY</code>
-            {options.withKey && (
-              <>
-                , and your VideoLens key in place of <code className="acct-inline-code">YOUR_VIDEOLENS_KEY</code>
-              </>
-            )}
-            .
+            put your VideoLens key in place of <code className="acct-inline-code">YOUR_VIDEOLENS_KEY</code>.
           </p>
         </>
       );
@@ -185,7 +175,7 @@ function addStep(client: Client, options: Options): ReactNode {
           <p className="connect-text">
             Open Settings, then Developer, then Edit Config, and put this in the file. {FILL_IN} {MERGE_NOTE}
           </p>
-          <CodeBlock label="claude_desktop_config.json" code={jsonConfig(options, false)} />
+          <CodeBlock label="claude_desktop_config.json" code={jsonConfig(apiBaseUrl, false)} />
         </>
       );
     case "cursor":
@@ -195,7 +185,7 @@ function addStep(client: Client, options: Options): ReactNode {
             Put this in <code className="acct-inline-code">.cursor/mcp.json</code> in your home folder. {FILL_IN}{" "}
             {MERGE_NOTE}
           </p>
-          <CodeBlock label="~/.cursor/mcp.json" code={jsonConfig(options, true)} />
+          <CodeBlock label="~/.cursor/mcp.json" code={jsonConfig(apiBaseUrl, true)} />
         </>
       );
     case "codex":
@@ -205,7 +195,7 @@ function addStep(client: Client, options: Options): ReactNode {
             Add this to <code className="acct-inline-code">.codex/config.toml</code> in your home folder. {FILL_IN} Keep
             the timeout line: without it Codex gives up after a minute, and a video can take longer.
           </p>
-          <CodeBlock label="~/.codex/config.toml" code={codexConfig(options)} />
+          <CodeBlock label="~/.codex/config.toml" code={codexConfig(apiBaseUrl)} />
         </>
       );
     case "other":
@@ -215,7 +205,7 @@ function addStep(client: Client, options: Options): ReactNode {
             Most apps that run local MCP servers take these settings in a JSON file. Your app&apos;s help will say which
             one. {FILL_IN}
           </p>
-          <CodeBlock label="MCP settings" code={jsonConfig(options, true)} />
+          <CodeBlock label="MCP settings" code={jsonConfig(apiBaseUrl, true)} />
         </>
       );
   }
@@ -312,7 +302,6 @@ node -p "JSON.stringify(require('path').resolve('dist/index.js'))"`;
 
 export function ClientSetup({ apiBaseUrl }: { apiBaseUrl: string }) {
   const { active, choose } = useContext(ClientContext);
-  const [withKey, setWithKey] = useState(false);
 
   return (
     <PillTabs
@@ -336,11 +325,7 @@ export function ClientSetup({ apiBaseUrl }: { apiBaseUrl: string }) {
               {client === "other" ? "Add it to your app" : `Add it to ${CLIENTS.find((c) => c.id === client)?.label}`}
             </h3>
             <div className="connect-step__body">
-              {addStep(client, { withKey, apiBaseUrl })}
-              <label className="connect-option">
-                <input type="checkbox" checked={withKey} onChange={(event) => setWithKey(event.target.checked)} />
-                <span>Add a VideoLens API key, to list an Instagram account&apos;s reels</span>
-              </label>
+              {addStep(client, apiBaseUrl)}
             </div>
           </li>
           <li className="connect-step">
