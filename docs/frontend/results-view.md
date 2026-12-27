@@ -511,7 +511,10 @@ that is gone (404) shows the expired view with `expiredReason="saved"`. See
 
 ## Selectable result text (review fix, 2026-11-20)
 
-The body is `select-none` (app chrome). The four panels (notes, summary,
+Since 2026-12-27 this only matters in the installed app: on the website all
+text is selectable (`app-shell-layout.md`, "Text selection").
+
+In the installed app the body is unselectable. The four panels (notes, summary,
 transcript, on-screen text) now carry `select-text`, so their text can be
 selected and copied by hand, as the legal pages' article can. The
 transcript's toolbar (search, timestamps switch) stays `select-none`; tabs,
@@ -739,3 +742,4 @@ landing's sample card.
 - 2026-12-27 · claude (project thread) · the built-in sample closes when a link is shared into the app (`sample.openedWith` in `HomeScreen.tsx`) or a run is opened from History; before, it stayed up over the intake and hid the link
 - 2026-12-27 · frontend agent · tab row edge fade is a mask on the list (only the side with more, bottom 6px kept solid); scroll-edge tracking moved to `application/useScrollEdges.ts`, shared with the landing's sample card
 - 2026-12-27 · frontend agent · `.result-title` (the video title) uses `text-wrap: balance`
+- 2026-12-27 · Claude (project thread) · the panels' `select-text` now matters only in the installed app; website text is selectable everywhere

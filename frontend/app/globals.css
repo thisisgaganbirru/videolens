@@ -84,6 +84,24 @@ h3 {
   color: var(--color-on-accent);
 }
 
+/* On the solid green bands the accent highlight would vanish, so it inverts. */
+:is(.landing-how, .pp-steps, .acct-plan, .acct-wall-note[data-tone="green"]) ::selection {
+  background: var(--color-band-green-ink);
+  color: var(--color-band-green);
+}
+
+/* Text selection (owner decision 2026-12-27). On the website any text can be
+   selected and copied. The installed app (`data-shell="app"`) keeps it off, so
+   a long press feels native; results and the legal pages opt back in there
+   with `select-text`. Controls and menus are off in both, so a double-click or
+   a drag across the page never highlights a label. `:root` is there to beat
+   the `all: unset` most buttons start from. */
+:root[data-shell="app"] body,
+:root :is(button, .btn, [role="tab"], .segmented__option, .acct-index-row, .nav-wrap, .menu-panel, .tabbar, .foot-legal) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* themed scrollbars — WebKit/Blink. Mouse-and-trackpad devices only. Styling
    `::-webkit-scrollbar` at all turns an overlay scrollbar into a classic one
    that takes 10px of layout width, and on a touch device (the Android WebView,

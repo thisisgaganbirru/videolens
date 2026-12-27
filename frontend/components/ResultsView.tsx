@@ -1055,9 +1055,10 @@ export default function ResultsView({
         </div>
       </div>
 
-      {/* The body is `select-none` (app chrome); the four panels are the
-          content, so they opt back in to selection (2026-11-20), as the
-          legal pages' article does. Their own controls stay unselectable.
+      {/* In the installed app the body is unselectable (globals.css, "Text
+          selection"); the four panels are the content, so they opt back in
+          (2026-11-20), as the legal pages' article does. Their own controls
+          stay unselectable.
           All four panels stay mounted; `.panel` hides the inactive ones with
           `display: none`, which also keeps them out of the a11y tree, and
           `[data-active="true"]` drives the fade-in. Mounted, not remounted, is

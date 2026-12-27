@@ -457,8 +457,10 @@ without a size jump, which in a single-face type system is otherwise expensive.
 
 ## Things that are deliberate
 
-- **`select-text` on the legal `<main>`.** `layout.tsx` sets `select-none` on
-  `<body>` (it's a PWA), but unselectable policy text is a real problem. These
+- **`select-text` on the legal `<main>`.** Since 2026-12-27 the
+  website's text is selectable everywhere, and only the installed app
+  (`data-shell="app"`) turns it off on `<body>` (`app-shell-layout.md`, "Text
+  selection"). Unselectable policy text is a real problem there too, so these
   routes opt back in. `/offline` has no policy text and does not.
 - **No `shrink-0` on the route roots any more, and none is needed.** `.viewport`
   is a column flex container with `overflow-y: auto`, so a direct child that can
@@ -1008,3 +1010,4 @@ share the one column, and nothing (no rule or divider) runs past it.
 - 2026-12-27 · frontend agent · `/oauth/consent` no longer shares `.legal-page` (it has its own `.consent-page` column); Privacy, Terms and Contact unchanged
 - 2026-12-27 · frontend agent · plain-anchor rule narrowed to /offline: `SiteFooter plainLinks` and `BottomTabBar plainLinks` there, client-side `RouteLink` everywhere else; offline fallback re-measured (dev): with the network cut, a footer click on /privacy fails its data request and Next starts a document load of /terms; footer links have no underline
 - 2026-12-27 · frontend agent · Privacy "Signing in": new paragraph after the account-record one, saying Google shares the name and profile picture link, Supabase keeps them, we do not use or save them; the deletion paragraph now says copies of the name and picture link (Google sign-in) can also stay up to about 7 days in backups and logs. Wording approved by the owner; effective date unchanged
+- 2026-12-27 · Claude (project thread) · the legal pages' `select-text` now matters only in the installed app; website text is selectable everywhere

@@ -1112,6 +1112,26 @@ page, where Next loads a new document for every link, the existing "Open the
 app" and header tabs included (measured on the dev server). Not verified here: the service worker and the
 Capacitor export (both need a production build).
 
+## Text selection (2026-12-27)
+
+Max asked why no text on the website could be selected. `<body>` carried
+`select-none` in both shells, to feel like an app. People expect to copy a
+heading or an error message from a website, so it is now split by shell, in one
+rule near the top of `globals.css`:
+
+- **Website** (`data-shell="web"`, or no attribute): all text is selectable.
+- **Installed app** (`data-shell="app"`): off on `<body>`, as before. The result
+  panels and the legal pages opt back in with `select-text`.
+- **Both**: off on buttons, `.btn` links, tabs, the segmented control, the
+  Account page's index rows, the top bar, the phone menu, the dock and the
+  footer links. The homepage questions stay selectable although they toggle,
+  because they read as content.
+
+The highlight is the accent green, which would vanish on the solid green bands
+(`.landing-how`, `.pp-steps`, `.acct-plan`, the green wall note), so it inverts
+to white with green text there. A new solid green surface needs adding to that
+rule.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1166,3 +1186,4 @@ Capacitor export (both need a production build).
 - 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)
 - 2026-12-27 · frontend agent · footer, More sheet page rows and text links to other pages navigate client-side through `RouteLink` (no reload); plain `<a>` only on /offline via `plainLinks`; sheet rows close the sheet; Back marker for client-side links; footer links lose their underline
 - 2026-12-27 · Claude (project thread) · Gemini key taken out of the top bar and phone menu (owner); still in the installed app's More sheet
+- 2026-12-27 · Claude (project thread) · text is selectable on the website (Max); off only on controls, menus and in the installed app; highlight inverts on the green bands
