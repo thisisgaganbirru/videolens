@@ -1,26 +1,29 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { VideoLensApiError, VideoLensClient, type RunStatusResponse } from "./client.js";
 
 const POLL_INTERVAL_MS = 5_000;
-// Matches the backend's WORKER_JOB_TIMEOUT_SECONDS default (600s) — no point
-// waiting longer than the worker itself would before giving up on a job.
-const TIMEOUT_MS = Number(process.env.VIDEOLENS_POLL_TIMEOUT_SECONDS ?? 600) * 1_000;
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+/** The run goes on; only the waiting stopped. */
+export class StillRunningError extends VideoLensApiError {}
 
-export async function pollUntilFinished(client: VideoLensClient, runId: string): Promise<RunStatusResponse> {
-  const deadline = Date.now() + TIMEOUT_MS;
+export async function pollUntilFinished(
+  client: VideoLensClient,
+  runId: string,
+  waitSeconds: number,
+  signal: AbortSignal,
+): Promise<RunStatusResponse> {
+  const deadline = Date.now() + waitSeconds * 1_000;
 
-  while (Date.now() < deadline) {
+  // Aborted: nobody is waiting for this answer any more.
+  while (Date.now() < deadline && !signal.aborted) {
     const run = await client.getRun(runId);
     if (run.status === "complete" || run.status === "failed") {
       return run;
     }
-    await sleep(POLL_INTERVAL_MS);
+    await sleep(POLL_INTERVAL_MS, undefined, { signal }).catch(() => {});
   }
 
-  throw new VideoLensApiError(
-    `Run ${runId} did not finish within ${TIMEOUT_MS / 1000}s. It may still complete — check with list_recent_runs.`,
+  throw new StillRunningError(
+    `Run ${runId} did not finish within ${waitSeconds}s. It may still complete — check with list_recent_runs.`,
   );
 }

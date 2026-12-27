@@ -123,10 +123,22 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: mcp/package-lock.json
+      - name: Check Node version pins agree
+        # Same check as the frontend job's, for mcp/Dockerfile.
+        working-directory: ${{ github.workspace }}
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc | sed 's/^v//')"
+          got="$(sed -n 's/^FROM node:\([0-9]*\)-alpine@.*/\1/p' mcp/Dockerfile)"
+          if [ "$want" != "$got" ]; then
+            echo "::error::.nvmrc is '${want}' but mcp/Dockerfile has FROM node:'${got}'"
+            exit 1
+          fi
+          echo "Node pin agrees: ${want}"
       - run: npm ci
       # Builds first (tsc), so this is the typecheck too.
       - run: npm test
-      # mcp/ ships as no image, so the Grype scan never sees its packages.
+      # The Grype scan does not cover mcp/Dockerfile's image, so this is the
+      # only check its packages get.
       # Same policy as that scan: advisory into dev, enforced into main.
       - name: Check packages for high and critical vulnerabilities
         env:

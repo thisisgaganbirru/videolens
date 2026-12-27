@@ -57,7 +57,7 @@ class DeleteAccountUseCaseTests(unittest.IsolatedAsyncioTestCase):
 
         purge_at = await self.use_case.execute(self.person)
 
-        self.assertEqual(self.log, ["runs:user:sub-1", f"runs:key:{key.key.key_id}", "hold:sub-1"])
+        self.assertEqual(self.log, ["runs:user:sub-1", f"runs:mcp:{self.person.account_id}", f"runs:key:{key.key.key_id}", "hold:sub-1"])
         self.assertEqual(purge_at, NOW + timedelta(days=30))
         # The Supabase user and the rows stay until the hold ends.
         self.assertNotIn("identity:sub-1", self.log)
@@ -159,6 +159,7 @@ class DeleteAccountInMemoryTests(unittest.IsolatedAsyncioTestCase):
         my_key = await keys.issue(mine.default_workspace_id, "mine", [], max_active=10)
         their_key = await keys.issue(theirs.default_workspace_id, "theirs", [], max_active=10)
         await runs.create("by-key", f"key:{my_key.key.key_id}")
+        await runs.create("by-claude", f"mcp:{mine.account_id}")
         await runs.create("their-run", "user:sub-2")
         person = _person(mine)
 

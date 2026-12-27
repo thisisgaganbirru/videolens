@@ -352,7 +352,8 @@ function SignedOut({ runInProgress, limits }: { runInProgress: boolean; limits: 
   );
 }
 
-function SignInCard({ runInProgress }: { runInProgress: boolean }) {
+/** Also on `/oauth/consent`, for a person who is not signed in there yet. */
+export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
   const flow = useEmailCodeSignIn();
   const emailId = useId();
   const emailHelpId = useId();

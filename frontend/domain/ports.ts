@@ -404,10 +404,21 @@ export interface AuthSession {
    *  access token until it expires (the API verifies tokens by JWKS only),
    *  and VideoLens API keys are not touched. */
   signOutEverywhere(): Promise<void>;
+  /** What an app (Claude) asks for when it sends the signed-in person here to
+   *  connect their account, by the id in the address. Once they have agreed
+   *  to the same app before, it is only where to send them back. Rejects with
+   *  `AuthFlowError`; `unknown` covers an id that is used up or expired. */
+  connectionRequest(id: string): Promise<ConnectionRequest>;
+  /** Records the person's answer and resolves to where to send them back. */
+  answerConnection(id: string, allow: boolean): Promise<string>;
   /** Called whenever the session changes (sign-in, sign-out, a token
    *  refresh, another tab). Returns unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
+
+/** `returnTo` is the app's address the answer goes to; `appName` is what the
+ *  app calls itself, which nobody has checked. */
+export type ConnectionRequest = { agreed: boolean; returnTo: string; appName: string | null };
 
 /** How a provider redirect (Google sign-in) came back. `id` tells one answer
  *  from the next, so a screen acts on each once. */

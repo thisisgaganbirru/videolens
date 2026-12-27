@@ -178,6 +178,8 @@ class DeleteAccountUseCase:
 
     async def _delete_runs(self, principal: Principal) -> None:
         owners = [principal.owner_id]
+        if principal.account_id:
+            owners.append(f"mcp:{principal.account_id}")
         if principal.workspace_id:
             try:
                 keys = await self._api_keys.list_for_workspace(principal.workspace_id)
