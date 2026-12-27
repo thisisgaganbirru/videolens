@@ -16,7 +16,8 @@ npm run build
 
 - **`analyze_video(file_path?, url?, include_media?)`** — upload a local file or submit a
   public media URL, blocks until the analysis finishes, returns
-  `{ title, summary, transcript, screen_text, markdown }`. Exactly one of
+  `{ title, summary, transcript, screen_text, markdown }`, plus
+  `duration_seconds` when the length is known. Exactly one of
   `file_path` or `url` is required. With `include_media` true it also keeps
   the video's frames or the carousel's slides for an hour and adds `run_id`.
 - **`get_run_media(run_id)`**: those pictures, as images the agent can look
@@ -24,7 +25,7 @@ npm run build
   run made with `include_media`.
 - **`list_instagram_reels(username, posts?, cursor?)`**: recent reels of a
   public Instagram business or creator account, with captions and view, like
-  and comment counts. `posts` (1 to 50, default 5) is how many of the latest
+  and comment counts but not their lengths. `posts` (1 to 50, default 5) is how many of the latest
   posts to look through; photos are skipped. Pass a reel's `url` to
   `analyze_video` to analyse it. Needs `VIDEOLENS_API_KEY`.
 - **`list_recent_runs()`**: runs from the last hour, newest first. With
