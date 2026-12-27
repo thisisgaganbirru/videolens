@@ -250,8 +250,8 @@ and worker capacity are spent either way. See `docs/backend/byok.md`.
 An MCP server (`mcp/`) lets terminal AI agents (Claude Code, Cursor, Codex,
 Antigravity, any MCP client) call VideoLens directly: analyze a video, see its
 frames or slides, list recent runs, and list an Instagram account's reels. It
-requires the caller's own Gemini key via the agent's MCP config, and a VideoLens
-API key for the Instagram lookup. It is not on npm; `mcp/README.md` covers
+requires a VideoLens account: a VideoLens API key in the agent's MCP config. Its
+runs count toward the account's daily runs. It is not on npm; `mcp/README.md` covers
 building it.
 
 ## Configuration

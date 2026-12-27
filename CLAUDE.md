@@ -76,7 +76,8 @@ Full stack: `cp backend/.env.example backend/.env && docker compose up --build`
 - Four spend limits gate Gemini: per-IP rate limit (429), per-device free
   runs (402, needs `DEVICE_TOKEN_SECRET` in distributed mode or the API
   refuses to start), `DAILY_RUN_CAP` (503), and the BYOK exemption from the
-  last two. The client IP behind them is the `X-Forwarded-For` entry the
+  last two (runs made with a VideoLens API key, the MCP server's, always count
+  toward the account's daily runs and never become extra runs). The client IP behind them is the `X-Forwarded-For` entry the
   deployment's own proxy wrote (`TRUSTED_PROXY_HOPS`, counted from the
   right; 2 on Railway, whose edge writes `<client>, <edge hop>` with a
   varying hop), never the client-supplied first entry. The API refuses to start

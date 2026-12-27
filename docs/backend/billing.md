@@ -471,7 +471,7 @@ With the flag (and no paying subscription), Stripe on or off:
 - Past the included runs: 402 `free_runs_used` (scope `account`, period
   `day`, limit = `PAID_RUNS_PER_DAY`), "You have used today's Plus runs...".
   Never an extra run: no `billing_extra_runs` row, no meter event, no
-  Stripe customer (`CreateRunUseCase._admit_complimentary`). BYOK stays
+  Stripe customer (`CreateRunUseCase._admit_included`). BYOK stays
   exempt, as for everyone.
 - `plan: "paid"` and `complimentary: true` on `GET /api/billing`,
   `GET /api/me` (`entitlement`, with `metered: false`) and
@@ -487,6 +487,12 @@ With a real paying subscription as well, billing follows the subscription
 exactly as before (extras admitted and billed, portal, `already_subscribed`),
 and `complimentary` reads false. If that subscription ends, the account
 falls back to complimentary Plus.
+
+### API keys never bill
+
+Since 2026-12-27 a run made with a VideoLens API key (the MCP server, scripts)
+is refused past the included runs, on a subscription too: no extra run, no
+ledger row (`free-runs.md`, "API keys").
 
 ## Settings
 
@@ -654,3 +660,4 @@ Billing:
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
+- 2026-12-27 · claude (project thread) · API key runs stop at the included runs and are never billed
