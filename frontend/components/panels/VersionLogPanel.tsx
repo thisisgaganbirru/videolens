@@ -41,7 +41,7 @@ export default function VersionLogPanel() {
 
   return (
     <div className="releases">
-      <AppBackLink />
+      <AppBackLink everywhere />
       <header className="view-head">
         <h1 className="view-title">Releases</h1>
         {sentence ? <p className="view-lede">{sentence}</p> : null}
