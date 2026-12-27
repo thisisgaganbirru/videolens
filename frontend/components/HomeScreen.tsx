@@ -827,6 +827,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             saved={savedHistory}
             paid={paid}
             canUpgrade={Boolean(billing) && !paid}
+            sessionPending={!authUser.ready && storedSessionHint}
             onOpenSaved={handleOpenSaved}
             onOpenAccount={() => goToMainTab("account")}
           />

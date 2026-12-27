@@ -70,6 +70,9 @@ interface HistoryPanelProps {
   paid?: boolean;
   /** This server sells Plus and this account is not on it. */
   canUpgrade?: boolean;
+  /** Someone is signed in here but not read yet, so the page does not say
+   *  what is only true signed out. */
+  sessionPending?: boolean;
   onOpenSaved?: (summary: SavedRunSummary) => Promise<SavedOpenOutcome>;
   onOpenAccount?: () => void;
 }
@@ -81,7 +84,7 @@ function longDay(iso: string | null | undefined): string | null {
 }
 
 export default function HistoryPanel(props: HistoryPanelProps) {
-  const { onOpenRun, onAnalyze, saved } = props;
+  const { onOpenRun, onAnalyze, saved, sessionPending = false } = props;
   const local = useRunHistory();
   useFollowUnfinished((local.runs ?? []).filter(isUnfinished).map((run) => run.run_id).join(","));
   const mode = saved?.mode ?? "off";
@@ -98,11 +101,13 @@ export default function HistoryPanel(props: HistoryPanelProps) {
         {/* Signed in without saved history: still only on this device, said
             without "not synced", which reads as a fault there (owner,
             2026-12-27). */}
-        <p className="history-lede">
-          {saved?.owner
-            ? `Your last ${HISTORY_LIMIT} runs on this device.`
-            : `Your last ${HISTORY_LIMIT} runs, saved in this browser. Not synced.`}
-        </p>
+        {sessionPending ? null : (
+          <p className="history-lede">
+            {saved?.owner
+              ? `Your last ${HISTORY_LIMIT} runs on this device.`
+              : `Your last ${HISTORY_LIMIT} runs, saved in this browser. Not synced.`}
+          </p>
+        )}
       </header>
       <HistoryBody {...local} onOpenRun={onOpenRun} onAnalyze={onAnalyze} />
       {/* After the list, not above it: the hold is learned from a read that

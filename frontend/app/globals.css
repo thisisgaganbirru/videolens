@@ -1957,6 +1957,9 @@ h3 {
     gap: 0 1.25rem;
   }
   .saved-meter {
+    /* Upgrade's 44px target is taller than the title on a phone; this keeps
+       the header the height it had while loading. */
+    margin-block: -0.25rem;
     display: flex;
     align-items: center;
     gap: 0.875rem;
