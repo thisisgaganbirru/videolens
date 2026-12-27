@@ -31,8 +31,9 @@ import { goToMainTab, isAppPath, mainTabHref } from "@/application/useMainTab";
 type AppBackLinkProps = {
   /** Refinement 10 (owner): Privacy and Terms show it in every shell, the web
    *  included — a reader who opened a legal page from the footer wants a way
-   *  back to the tool that does not depend on the browser. API key and
-   *  Releases keep it app-only: on the web they are tabs in the nav. */
+   *  back to the tool that does not depend on the browser. Gemini
+   *  key and Releases keep it app-only: on the web they are views of `/app`,
+   *  under the full nav. */
   everywhere?: boolean;
 };
 

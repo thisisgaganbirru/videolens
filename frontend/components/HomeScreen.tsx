@@ -837,6 +837,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             signInForMinutes={showAccount && authUser.ready && !authUser.user ? mediaLimits.upgradeMinutes : null}
             signInPending={keySignInPending}
             signInStandInMinutes={mediaLimits.byokMinutes ?? 10}
+            ownKeyTokens={ownKeyTokens}
           />
         </main>
       )}
@@ -869,7 +870,16 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
       {/* Both shells' chrome is always rendered; `<html data-shell>` decides
           which shows (footer in a browser tab and a wide installed window,
           dock in a phone-width installed app). */}
-      <SiteFooter />
+      <SiteFooter
+        current={activeTab === "releases" ? "releases" : undefined}
+        onSelectReleases={() => {
+          selectTab("releases");
+          /* On a phone the footer ends the page, so the page is scrolled
+             down when it is used; Releases opens at its top. */
+          const viewport = document.querySelector(".viewport");
+          if (viewport) viewport.scrollTop = 0;
+        }}
+      />
       <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and

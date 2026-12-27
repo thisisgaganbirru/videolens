@@ -1,5 +1,10 @@
+"use client";
+
+import type { MouseEvent } from "react";
 import type { LegalRoute } from "@/components/MoreSheet";
 import RouteLink from "@/components/RouteLink";
+import { isPlainLeftClick } from "@/components/navClick";
+import { mainTabHref } from "@/application/useMainTab";
 
 /* The web shell's footer, one copy for every route (it was three identical
  * blocks in HomeScreen, LegalShell and /offline). Hidden only in the
@@ -10,9 +15,15 @@ import RouteLink from "@/components/RouteLink";
  * not reload the site. `plainLinks` makes them plain `<a>`: only /offline sets
  * it, because that page is served from the service-worker cache with the
  * network down, where it must not depend on the client router.
+ *
+ * Releases is a view of `/app` with no place in the menu (owner, 2026-12-27).
+ * `/app` passes `onSelectReleases` to switch to it in place, as the nav does.
  */
-const FOOTER_LINKS: { href: string; label: string; id: LegalRoute | "mcp" }[] = [
+type FooterLink = LegalRoute | "mcp" | "releases";
+
+const FOOTER_LINKS: { href: string; label: string; id: FooterLink }[] = [
   { href: "/mcp", label: "MCP", id: "mcp" },
+  { href: mainTabHref("releases"), label: "Releases", id: "releases" },
   { href: "/privacy", label: "Privacy", id: "privacy" },
   { href: "/terms", label: "Terms", id: "terms" },
   { href: "/contact", label: "Contact", id: "contact" },
@@ -21,11 +32,20 @@ const FOOTER_LINKS: { href: string; label: string; id: LegalRoute | "mcp" }[] = 
 export default function SiteFooter({
   current,
   plainLinks = false,
+  onSelectReleases,
 }: {
-  current?: LegalRoute | "mcp";
+  current?: FooterLink;
   /** Plain `<a>` (document loads) instead of client-side links. /offline only. */
   plainLinks?: boolean;
+  /** Set only by `/app`: shows Releases without leaving the page. */
+  onSelectReleases?: () => void;
 }) {
+  const selectReleases = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onSelectReleases || !isPlainLeftClick(event)) return;
+    event.preventDefault();
+    onSelectReleases();
+  };
+
   return (
     <div className="page-end">
       <footer className="foot">
@@ -37,6 +57,7 @@ export default function SiteFooter({
               href={link.href}
               plain={plainLinks}
               aria-current={current === link.id ? "page" : undefined}
+              onClick={link.id === "releases" && onSelectReleases ? selectReleases : undefined}
             >
               {link.label}
             </RouteLink>

@@ -23,6 +23,9 @@ export const MAIN_TABS = ["analyze", "history", "api-key", "releases", "account"
 
 export type MainTab = (typeof MAIN_TABS)[number];
 
+/** Views with an address but no place in the menu; see `navTabs`. */
+const OFF_MENU: readonly MainTab[] = ["api-key", "releases"];
+
 /**
  * The tabs a nav should draw. The Account tab is left out unless the caller
  * says sign-in is available (the deployment has a provider and its `auth`
@@ -31,11 +34,12 @@ export type MainTab = (typeof MAIN_TABS)[number];
  * works everywhere: `/app?view=account` renders the panel, which explains
  * itself when sign-in is off.
  *
- * The Gemini key view is never drawn in the menu (owner, 2026-12-27): Account
- * and Analyze link to it, and the installed app's More sheet lists it.
+ * Two views are never drawn in the menu (owner, 2026-12-27). Gemini key:
+ * Account and Analyze link to it. Releases: the footer links to it. The
+ * installed app's More sheet lists both.
  */
 export function navTabs(showAccount = false): readonly MainTab[] {
-  return MAIN_TABS.filter((tab) => tab !== "api-key" && (showAccount || tab !== "account"));
+  return MAIN_TABS.filter((tab) => !OFF_MENU.includes(tab) && (showAccount || tab !== "account"));
 }
 
 /** The tab a bare `/app` shows, and the one that needs no param to address it. */

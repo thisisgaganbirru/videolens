@@ -21,6 +21,7 @@ import { useStoredSessionHint } from "@/application/useAuthSession";
  *
  * The Gemini key page is a tab but not a menu entry (owner, 2026-12-27): it
  * is reached from Account, and signed out from the link under the Analyze card.
+ * Releases is the same (owner, 2026-12-27): it is reached from the footer.
  *
  * Account (auth phase 2) is one more destination, drawn only when `showAccount`.
  * From 48rem it is not a text tab but a control at the far right of the bar
@@ -109,15 +110,16 @@ export default function AppNav({
   const tabs = navTabs(showAccount);
   /* Inline text tabs leave Account out: it is the round button instead. */
   const inlineTabs = tabs.filter((tab) => tab !== "account");
-  /* UX fix spec 6.1 (2026-11-14): the phone menu reads as two groups, the
-     places you work (Analyze, History, Account) and then Releases. Picked
-     from `tabs` in that order, so a tab that is not offered (Account without
-     sign-in) simply is not there. */
-  const MENU_ORDER: MainTab[] = ["analyze", "history", "account", "releases"];
-  const menuTabs = MENU_ORDER.filter((tab) => tabs.includes(tab));
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  /* The footer shows under the open menu, and on `/app` its Releases link
+     changes the tab without going through the menu: close it then too. */
+  const [menuTab, setMenuTab] = useState(activeTab);
+  if (menuTab !== activeTab) {
+    setMenuTab(activeTab);
+    setMenuOpen(false);
+  }
 
   /* Escape closes the phone menu and hands focus back to the button that
      opened it — the menu replaced the content band, so there is nowhere else
@@ -259,10 +261,10 @@ export default function AppNav({
           Labelled "Main" like the inline links: below 48rem it is the main
           navigation, and the two are never on screen together. */}
       <nav id="site-menu" className="menu-panel" aria-label="Main">
-        {menuTabs.map((tab) => (
+        {tabs.map((tab) => (
           <Link
             key={tab}
-            className={tab === "releases" ? "menu-item menu-item--minor-first" : "menu-item"}
+            className="menu-item"
             href={mainTabHref(tab)}
             aria-current={activeTab === tab ? "page" : undefined}
             onClick={handleTabClick(tab)}
