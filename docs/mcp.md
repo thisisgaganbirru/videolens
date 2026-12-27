@@ -1,9 +1,10 @@
 # MCP server
 
-Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call VideoLens directly instead of going through the web UI.
+Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call VideoLens directly instead of going through the web UI. This doc covers the tools and the version people install; the one that runs online, for Claude's custom connectors, is in `mcp-online.md`.
 
 **Files**
-- `mcp/src/index.ts` — server entry; registers `analyze_video`, `get_run_media`, `list_instagram_reels` and `list_recent_runs`, serves over stdio with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), which answers both older clients and the 2026-07-28 protocol. Needs Node 22 or newer.
+- `mcp/src/tools.ts`: `createServer`, which registers `analyze_video`, `get_run_media`, `list_instagram_reels` and `list_recent_runs`. The local and the online version share it.
+- `mcp/src/index.ts` — the local version's entry; serves over stdio with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), which answers both older clients and the 2026-07-28 protocol. Needs Node 22 or newer.
 - `mcp/src/config.ts`: reads and checks `VIDEOLENS_API_KEY` and `VIDEOLENS_API_BASE_URL` once at start.
 - `mcp/src/client.ts` — `VideoLensClient`, a thin REST client over `POST /api/runs` / `GET /api/runs` / `GET /api/runs/{run_id}` / `GET /api/runs/{run_id}/media` / `GET /api/instagram/accounts/{username}/reels` — the same endpoints `frontend/infrastructure/runsGateway.ts` calls, different transport.
 - `mcp/src/poll.ts` — `pollUntilFinished`, polls a run every 5s up to `VIDEOLENS_POLL_TIMEOUT_SECONDS` (default 600s, matching the backend's `WORKER_JOB_TIMEOUT_SECONDS` default).
@@ -53,3 +54,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-27 · claude (project thread) · the description says a YouTube length is approximate; Claude had presented one as exact
 - 2026-12-27 · claude (project thread) · a VideoLens key is required for every tool and the Gemini key is gone; runs count toward the account's daily runs; `clientId.ts` and `~/.videolens` removed (an existing folder can be deleted)
 - 2026-12-27 · claude (project thread) · a repeated `analyze_video` whose answer was lost picks up the same run (`idempotency_key`)
+- 2026-12-27 · Claude (MCP online thread) · the tools moved from `index.ts` to `tools.ts` so that the online version can share them; the local version behaves as before
