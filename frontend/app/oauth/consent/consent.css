@@ -226,12 +226,6 @@
     max-width: none;
     padding-top: var(--space-sm);
   }
-  .consent-body {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    margin-block: 0;
-  }
   .consent-card,
   .consent .key-card {
     padding: 0;
@@ -240,16 +234,8 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .consent-card {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-  }
-  /* The answer sits at the foot of the screen, within reach of a thumb. */
   .consent-actions {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: auto;
-    padding-top: var(--space-md);
   }
   .consent-mark {
     width: 4rem;

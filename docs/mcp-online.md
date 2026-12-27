@@ -21,7 +21,7 @@ The person's token never goes past the MCP service. It was issued for that servi
 - `mcp/src/online/assertion.ts` and `backend/app/infrastructure/auth/mcp_assertions.py`: the two ends of the statement, `vl_mcp_<payload>.<HMAC-SHA256>`, good for 60 seconds, signed with `MCP_SERVICE_SECRET`.
 - `mcp/Dockerfile`, `mcp/railway.json`: the Railway service.
 - `backend/supabase/mcp_token_audience.sql`: the Supabase hook, below.
-- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page. One centred card with its own sheet, `frontend/app/oauth/consent/consent.css`; no menu, tab bar or site footer, because it is one decision. At 37.5rem and below it is a full page under a VideoLens bar, with no card. Whether it opens in a pop-up, a sheet or the browser is Claude's choice, not ours. Claude's mark shows only after the return address has been checked, which needs a signed-in person, so the signed-out page shows a plain plug instead.
+- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page. One centred card with its own sheet, `frontend/app/oauth/consent/consent.css`; no menu, tab bar or site footer, because it is one decision. At 37.5rem and below it is a full page under a VideoLens bar, with no card and the content centred in the height left. Whether it opens in a pop-up, a sheet or the browser is Claude's choice, not ours. Claude's mark shows only after the return address has been checked, which needs a signed-in person, so the signed-out page shows a plain plug instead.
 
 ## Rules it enforces
 
@@ -82,4 +82,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (MCP online thread) · first version: the online server, the API's MCP statement, the approval page, the audience hook, the Railway build files
 - 2026-12-27 · Claude (MCP online thread) · approval page redesigned at the owner's request: a centred card in place of the full site frame; first live test on dev recorded
 - 2026-12-27 · Claude (MCP online thread) · owner: on a phone the approval page is an ordinary full page, not a floating card; the expired notice no longer links to the website
-- 2026-12-27 · Claude (MCP online thread) · owner compared it with Figma's connect page: marks joined by a dotted arrow, the sign-in form without its own title (`SignInCard plain`), full-width buttons on a phone with Connect first
+- 2026-12-27 · Claude (MCP online thread) · owner compared it with Figma's connect page: marks joined by a dotted arrow, the sign-in form without its own title (`SignInCard plain`), full-width buttons on a phone with Connect first; content centred top to bottom on phones too
