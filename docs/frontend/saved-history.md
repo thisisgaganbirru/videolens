@@ -157,7 +157,8 @@ finishes while saving, and after a restore.
   keeps your last 20 runs in this browser. Not synced."
 - **Analyze retention line**: while saving, "…The result is saved to your
   account until you delete it." instead of "kept for up to an hour".
-- **Account, On this device**: the row reads "History · Saved to your
+- **Account** (the History row and the comparison table below left the page
+  2026-12-27; the plan-ended date is on History): the row read "History · Saved to your
   account · On every device" (or "until <date>" after the plan ended); the
   note becomes "Your Gemini key is not synced. It stays in this browser when
   you sign out."
@@ -240,3 +241,4 @@ finishes while saving, and after a restore.
 - 2026-12-27 · Claude (project thread) · saved cards show the summary line and a quieter bin; "No saved runs yet." is centered and reworded (run-history.md, "Smaller posters")
 - 2026-12-27 · Claude (project thread) · filters, search and sort on the saved page, answered by the server while pages are not loaded (`useSavedSearch`) (owner)
 - 2026-12-27 · Claude (project thread) · large card for the newest run, grid or list, end line (see run-history.md) (owner)
+- 2026-12-27 · Claude (project thread) · Account no longer has a History row (owner); see auth-sign-in.md

@@ -964,6 +964,13 @@ expired", result the result title (or "Result"); "History", "Gemini key",
 
 ## Phone menu order (UX fix spec 6.1, 2026-11-14)
 
+**2026-12-27 (owner): Gemini key is not in the menu**, top bar or phone.
+`navTabs` leaves `api-key` out, so the bar reads Analyze, History, Releases
+and the phone menu Analyze, History, Account, Releases, with the gap now
+above Releases. The view, its address and the More sheet row in the
+installed app are unchanged. It is reached from Account, and signed out from
+the link under the Analyze card. The list below is the earlier one.
+
 - `.menu-panel` rows are picked from `navTabs(showAccount)` in the order
   Analyze, History, Account (when offered), Gemini key, Releases (`menuTabs` in
   `AppNav`). `MAIN_TABS`, `navTabs`, the desktop inline tabs (Analyze,
@@ -1158,3 +1165,4 @@ Capacitor export (both need a production build).
 - 2026-12-27 · Claude (project thread) · History joins the `--frame-content` width rule (run-history.md)
 - 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)
 - 2026-12-27 · frontend agent · footer, More sheet page rows and text links to other pages navigate client-side through `RouteLink` (no reload); plain `<a>` only on /offline via `plainLinks`; sheet rows close the sheet; Back marker for client-side links; footer links lose their underline
+- 2026-12-27 · Claude (project thread) · Gemini key taken out of the top bar and phone menu (owner); still in the installed app's More sheet

@@ -1133,7 +1133,12 @@ function PlanCard({
           <div className="acct-ghost" aria-hidden="true" inert>
             {!paid && (
               <div className="acct-ghost-plan" data-plan="free">
-                <PlusOffer billing={billing ?? GHOST_FREE_BILLING} limits={limits} actions={actions} />
+                <PlusOffer
+                  billing={billing ?? GHOST_FREE_BILLING}
+                  /* Unseen: any length gives the line its size. */
+                  limits={{ ...limits, paidMinutes: limits.paidMinutes ?? 10 }}
+                  actions={actions}
+                />
               </div>
             )}
             {paid ? (

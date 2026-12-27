@@ -57,9 +57,29 @@ nothing. The Plan and usage card remains independent of billing.
 | infrastructure | `infrastructure/container.ts` | `billingGateway` |
 | application | `application/useBilling.ts` | Module store (like `useFreeRuns`) with an owner epoch. `useBilling(userId, enabled)` (called once, HomeScreen) and `useBillingActions()` (Plan group) |
 | application | `application/useMainTab.ts` | `takeSearchParam(name)`: read a query param and strip it with `replaceState`, keeping Next's history state |
-| components | `components/panels/AccountPanel.tsx` | `UpgradeGroup`, `BillingGroup` (and their reserved stand-in), the checkout-return notice; `PlanUsageGroup` reads the plan name |
+| components | `components/panels/AccountPanel.tsx` | `PlanCard` with `PlusOffer`, `ExtraRunsLine` and the space held for them, the checkout-return notice |
 | components | `components/FreeRunsBanner.tsx` | Paid strip copy; the "or upgrade" link on a spent free account |
 | components | `components/format.ts` | `formatPrice` (Intl, the currency's own exponent, whole amounts without decimals), `formatLongDay` |
+
+## Account: everything in the plan card (2026-12-27)
+
+The Upgrade and Billing groups moved into the green plan card (`PlanCard`,
+layout in `auth-sign-in.md`). The rules in the next section still hold; the
+drawing changed:
+
+- **Free, billing on** (`PlusOffer`): the comparison table is one sentence,
+  "Plus: 60 runs a day, videos up to 10 minutes with no Gemini key, history
+  on every device" (numbers from `GET /api/limits`; the length is left out
+  until the server reports one). Then "Upgrade to Plus", the price beside
+  it, the quiet yearly control, and the extra-run terms with "Billed through
+  Stripe. Cancel anytime."
+- **Paid:** "$12 a month. Renews January 27, 2027." (or "Ends") under the
+  plan name, "Manage billing" at the card's top right (filled when the
+  payment failed), then "4 of 200 extra runs used this month" and the terms.
+- **Pending or failed:** the offer's or the subscription's lines are laid
+  out unseen (`.acct-plan-hold`), picked by the `data-plan-paid` stamp; a
+  complimentary stamp holds the length line only. Failed says "Billing
+  unavailable." in that space.
 
 ## Account: Plan and usage, then Upgrade or Billing (2026-11-14)
 
@@ -251,10 +271,8 @@ nothing is offered to buy or manage.
 - **Layout hold.** The pre-paint stamp `data-plan-paid` is now
   `"complimentary"` (stored `videolens-plan-paid = c`) when the last read
   said complimentary, empty for a subscription (stored `1`, unchanged).
-  With that stamp, CSS hides the unnamed-plan stand-in
-  (`.acct-loading-group[data-plan-unnamed]`) and holds the
-  "Complimentary" line's height while the plan is unknown
-  (`.acct-plan-sub-held`). Measured return-visit layout shift on Account:
+  With that stamp, CSS leaves the extra-run lines out of the space held
+  while the plan is unknown (`.acct-ghost-extra`). Measured return-visit layout shift on Account:
   0 at 412, 0.0009 at 1280 (Stripe on and off). The first visit on a
   device (no stamp) still lays out the Upgrade stand-in and drops it, like
   any first visit.
@@ -299,3 +317,4 @@ back on the free plan. See `saved-history.md`.
 - 2026-11-14 · frontend agent · complimentary Plus: `complimentary` read from billing, free-runs and `/api/me` (a complimentary billing body reads as paid even with `enabled: false`); Account shows Plus with "Complimentary. Nothing to pay." and no Upgrade/Billing group; `data-plan-paid="complimentary"` stamp holds the layout; a 402 past the 30 keeps the plan (no upgrade offer); 409 `complimentary_plan` handled
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
+- 2026-12-27 · Claude (project thread) · Account: upgrade offer and subscription lines moved into the green plan card; comparison table replaced by one sentence
