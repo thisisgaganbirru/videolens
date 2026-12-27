@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { SITE_NAME } from "@/infrastructure/siteOrigin";
 
 /* UX fix spec 4.6 (2026-11-14): the tab title names the view, so a browser
    tab, the task switcher and a screen reader's page announcement say where
-   you are. The suffix is the prerendered title's last " · " part (the app
-   name), read once on the first effect — never during render, and never
-   from localStorage.
+   you are. The suffix is the app name the layout's title template uses. It
+   used to be read off the first title this hook saw, but coming from another
+   page (`/contact` to `/app`) that title can still be empty.
 
    2026-11-20: Next writes the route's metadata title back on its own
    schedule (a query-only navigation such as `?view=history`, a metadata
@@ -14,12 +15,9 @@ import { useEffect } from "react";
    MutationObserver on <head> puts it back whenever something else changes
    it. Plain DOM in an effect, so the web build and the static export behave
    the same, and there is no inline script for the CSP to know about. */
-let suffix: string | null = null;
-
 export function useDocumentTitle(label: string | null): void {
   useEffect(() => {
-    if (suffix === null) suffix = document.title.split(" · ").pop() ?? document.title;
-    const wanted = label ? `${label} · ${suffix}` : suffix;
+    const wanted = label ? `${label} · ${SITE_NAME}` : SITE_NAME;
     /* Only on the route this was set for (2026-11-20). Leaving it, Next may
        write the next route's title before this effect's cleanup runs; a
        change of path, or a cleanup already run, means hands off, so that
@@ -27,9 +25,16 @@ export function useDocumentTitle(label: string | null): void {
        (`?view=history`) keep the path, and stay covered. */
     const path = window.location.pathname;
     let active = true;
+    /* What `document.title` reads back once ours is set. The browser trims it
+       and collapses its spaces, so comparing with `wanted` itself may never
+       match, and the observer below would then rewrite the title forever and
+       freeze the tab (2026-12-27). */
+    let settled: string | null = null;
     const assert = () => {
       if (!active || window.location.pathname !== path) return;
-      if (document.title !== wanted) document.title = wanted;
+      if (document.title === settled) return;
+      document.title = wanted;
+      settled = document.title;
     };
     assert();
     if (typeof MutationObserver === "undefined" || !document.head) {
@@ -38,7 +43,7 @@ export function useDocumentTitle(label: string | null): void {
       };
     }
     /* The title element's text, or the element itself swapped out. Setting
-       it here is a mutation too; the equality check above ends that loop. */
+       it here is a mutation too; the check against `settled` ends that loop. */
     const observer = new MutationObserver(assert);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
