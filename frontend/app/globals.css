@@ -201,9 +201,11 @@ h3 {
      narrow column". The page runs the nav's whole content width, logo edge
      to the nav's right edge, like the landing (128 to 1312 at 1440). The
      end margin is written out so the scroller's scrollbar is never counted
-     as sideways overflow. The two-column sections are under "Privacy,
+     as sideways overflow. History is the same width, so its filter bar ends
+     where the nav does. The two-column sections are under "Privacy,
      Terms" further down. */
-  .legal-page {
+  .legal-page,
+  .history {
     width: var(--frame-content);
     max-width: none;
     margin-inline: 0 calc(100% - var(--frame-content));
@@ -1956,11 +1958,17 @@ h3 {
     margin-top: var(--space-md);
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-xs);
+    gap: 0.625rem 0.5rem;
     align-items: center;
+    /* One card around the whole toolbar, quiet tinted pills inside it and the
+       chosen one in green (owner, 2026-12-27, after Stitch's version). */
+    padding: var(--history-bar-pad);
+    --history-bar-pad: min(0.75rem, 3vw);
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
   }
   .history-filters {
-    grid-area: filters;
     order: 1;
     flex: 1 1 100%;
     display: flex;
@@ -1971,8 +1979,9 @@ h3 {
     /* room for the 2px + 2px focus ring, which a scroll box would clip */
     padding: 0.25rem;
     margin: -0.25rem;
-    margin-right: calc(-1 * var(--page-gutter));
-    padding-right: var(--page-gutter);
+    /* the row slides under the card's own edge */
+    margin-right: calc(-1 * var(--history-bar-pad));
+    padding-right: var(--history-bar-pad);
   }
   .history-filters::-webkit-scrollbar {
     display: none;
@@ -1980,20 +1989,35 @@ h3 {
   /* Refinement 12 (device QA): the field's floor is measured in the
      placeholder's own characters, not rem. "Search runs" is 11 characters;
      12ch (ch tracks the field's actual font size, whatever scales it) plus
-     the pill's 1rem + 1rem padding is always wide enough for it, so the sort
+     the pill's 2.25rem (icon) + 0.75rem padding is always wide enough for it, so the sort
      drops under the field before the placeholder could clip. 8.5rem was not:
      at Android font scale 1.5 the text outgrew it while the sort still fit
      beside it ("Search ru"). Alone on its row the field takes the full
-     width. At 100% text the floor is ~140px, so the phone row is unchanged
-     at 320-430 px; from 48rem the grid below takes over. */
+     width. At 100% text the floor is ~155px, so the phone row is unchanged
+     at 320-430 px. */
   .history-search {
-    grid-area: search;
-    flex: 1 1 calc(12ch + 2rem);
+    flex: 1 1 calc(12ch + 3rem);
     min-width: 0;
+    position: relative;
     font-size: 1rem; /* = .field, so ch here is the field's ch */
   }
   .history-search .field {
     width: 100%;
+    /* vw caps: at 200% text on a 320px phone the icon would otherwise take
+       the room the placeholder needs */
+    padding-inline: min(2.25rem, 11vw) 0.75rem;
+    background: var(--color-paper);
+  }
+  .search-icon {
+    position: absolute;
+    left: min(0.875rem, 4vw);
+    top: 0;
+    bottom: 0;
+    margin-block: auto;
+    width: min(1rem, 5vw);
+    height: min(1rem, 5vw);
+    color: var(--color-muted);
+    pointer-events: none;
   }
   /* Chromium's clear glyph is a fixed off-palette blue; Escape still clears
      the field, and the no-matches state carries "Show all runs". */
@@ -2001,7 +2025,6 @@ h3 {
     appearance: none;
   }
   .history-sort {
-    grid-area: sort;
     flex: 0 0 auto;
     position: relative;
   }
@@ -2010,24 +2033,29 @@ h3 {
     all: unset;
     box-sizing: border-box;
     cursor: pointer;
+    position: relative;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    min-height: 2.75rem;
-    padding: 0 1.125rem;
+    min-height: 2.25rem;
+    padding: 0 0.9375rem;
     border-radius: var(--radius-pill);
-    border: var(--rule-w) solid var(--color-border-strong);
-    background: var(--color-surface);
+    background: var(--color-tint);
     color: var(--color-ink);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 600;
     white-space: nowrap;
     transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   }
+  /* 36px drawn, 44px to press */
+  .filter-pill::after {
+    content: "";
+    position: absolute;
+    inset: -0.25rem 0;
+  }
   .filter-pill[aria-pressed="true"] {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-paper);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
   .filter-pill:focus-visible {
     outline: 2px solid var(--color-focus);
@@ -2038,13 +2066,13 @@ h3 {
     appearance: none;
     box-sizing: border-box;
     height: 2.75rem;
-    padding: 0 2.5rem 0 1.125rem;
+    padding: 0 2.125rem 0 0.9375rem;
     border-radius: var(--radius-pill);
-    border: var(--rule-w) solid var(--color-border-strong);
-    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+    background: var(--color-paper);
     color: var(--color-ink);
     font-family: inherit;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--dur-short) var(--ease-out);
@@ -2081,7 +2109,9 @@ h3 {
   }
 
   /* ---- the grid ----
-     2 columns on a phone, 5 on the desktop board, 3 and 4 between. `dense`
+     2 columns on a phone, 6 on the desktop, 4 and 5 between (one more than
+     the boards from 40rem up, and squarer pictures on a phone, so more runs
+     fit on the first screen: owner, 2026-12-27). `dense`
      back-fills the hole a two-column landscape poster leaves at a row's end;
      `align-items: start` keeps a row from stretching posters to the tallest
      title in it. */
@@ -2121,7 +2151,7 @@ h3 {
   .poster-thumb {
     position: relative;
     display: block;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 1;
     border-radius: var(--radius-poster);
     overflow: hidden;
     background: var(--poster-1);
@@ -2211,33 +2241,14 @@ h3 {
     font-weight: 600;
   }
 
-  .poster-play {
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    left: 50%;
-    width: 2.5rem;
-    height: 2.5rem;
-    margin: -1.25rem 0 0 -1.25rem;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--color-surface);
-    color: var(--color-ink);
-    transition: transform var(--dur-short) var(--ease-out);
-  }
+  /* audio only: a mark on the tint, not a button */
   .poster-glyph {
-    width: 0.875rem;
-    height: 0.875rem;
-  }
-  .poster-glyph[data-glyph="play"] {
-    fill: currentColor;
-    /* a triangle's optical centre sits right of its box centre */
-    transform: translateX(1px);
-  }
-  .poster-glyph[data-glyph="audio"] {
-    width: 1rem;
-    height: 1rem;
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--color-muted);
   }
 
   .poster-title {
@@ -2252,8 +2263,20 @@ h3 {
   .poster-title[data-fallback] {
     color: var(--color-muted);
   }
+  /* Two lines of the run's summary, which search also reads. */
+  .poster-summary {
+    margin-top: 0.1875rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
   .poster-date {
-    margin-top: 0.125rem;
+    margin-top: 0.1875rem;
     font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--color-muted);
@@ -2261,8 +2284,10 @@ h3 {
 
   /* ---- empty / no matches ---- */
   .history-empty {
-    margin-top: var(--space-xl);
+    margin: clamp(3rem, 12vh, 7rem) auto 0;
     max-width: 28rem;
+    text-align: center;
+    text-wrap: balance;
   }
   .history-empty-title {
     margin: 0;
@@ -2281,8 +2306,8 @@ h3 {
      Tokens only. The plan-ended and held notices are the quiet surface card
      the Account page uses for plan notices; the browser-only group is the
      same grid under a muted label and one line; the per-run delete is a
-     small surface disc in the thumb's empty top-right corner, a 44px target
-     around a 2rem disc, so it never covers the chip or the badge. */
+     small dim disc in the thumb's empty top-right corner, a 44px target
+     around a 1.5rem disc, so it never covers the chip or the badge. */
   .history-notice {
     margin-top: var(--space-md);
     max-width: 40rem;
@@ -2375,18 +2400,19 @@ h3 {
   .poster-delete__disc {
     display: grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 1.5rem;
+    height: 1.5rem;
     border-radius: var(--radius-pill);
-    background: var(--color-surface);
-    color: var(--color-ink-2);
-    transition: color var(--dur-short) var(--ease-out);
+    background: var(--color-picture-scrim);
+    color: var(--color-picture-scrim-ink);
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   }
   .poster-delete__icon {
-    width: 0.9375rem;
-    height: 0.9375rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
   }
   .poster-delete:hover .poster-delete__disc {
+    background: var(--color-surface);
     color: var(--color-danger);
   }
   .poster-delete:focus-visible {
@@ -2436,24 +2462,28 @@ h3 {
 
   @media (min-width: 40rem) {
     .poster-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.5rem 1.25rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.5rem 1rem;
     }
-    .poster-play {
-      width: 2.75rem;
-      height: 2.75rem;
-      margin: -1.375rem 0 0 -1.375rem;
+    .poster-item[data-orientation="portrait"] .poster-thumb,
+    .history-ghost-thumb {
+      aspect-ratio: 3 / 4;
     }
   }
   @media (min-width: 48rem) {
     .history-controls {
       margin-top: var(--space-lg);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 16.25rem) auto;
-      grid-template-areas: "filters search sort";
-      gap: var(--space-2xs);
+      --history-bar-pad: 0.875rem;
+    }
+    /* Still the wrapping row: with large text the search and sort drop under
+       the pills instead of squeezing the field. */
+    .history-search {
+      max-width: 16.25rem;
+      margin-left: auto;
     }
     .history-filters {
+      order: 0;
+      flex: 0 1 auto;
       flex-wrap: wrap;
       overflow: visible;
       margin-right: -0.25rem;
@@ -2468,12 +2498,12 @@ h3 {
   }
   @media (min-width: 52rem) {
     .poster-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
   @media (min-width: 64rem) {
     .poster-grid {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
 
@@ -6148,10 +6178,9 @@ h3 {
   :root[data-theme="dark"] .poster:hover .poster-thumb::after {
     opacity: 0.06;
   }
-  .poster:hover .poster-play {
-    transform: scale(1.06);
+  .filter-pill:not([aria-pressed="true"]):hover {
+    background: var(--color-rule);
   }
-  .filter-pill:not([aria-pressed="true"]):hover,
   .sort-select:hover {
     background: var(--color-tint);
   }

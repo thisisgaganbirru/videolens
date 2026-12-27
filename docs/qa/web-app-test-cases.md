@@ -214,7 +214,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 
 | ID | Steps | Expected |
 |---|---|---|
-| HIS-01 ▦ | After two mocked runs (one link, one file) open History. | A poster grid grouped by day ("Today"); each card: portrait/frame poster, platform badge, duration, title, "Today, h:mm". |
+| HIS-01 ▦ | After two mocked runs (one link, one file) open History. | A poster grid grouped by day ("Today"); each card: portrait/frame poster, platform badge, duration, title, up to two lines of summary, "Today, h:mm"; no play button. |
 | HIS-02 | Empty History. | "No runs yet." and an "Analyze a video" button that goes to Analyze. |
 | HIS-03 | Search (type part of a title, a platform, a caption word). | The grid filters live; clearing restores it; a no-match state is clear. |
 | HIS-04 | Platform filter chips All / Instagram / TikTok / YouTube / Files. | Each filters correctly; the active chip is marked (`aria-pressed`); combining with search works. |
@@ -283,7 +283,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | A11-03 | Tabs (landing sample, result tabs): ARIA. | `role=tablist/tab/tabpanel`, `aria-selected`, `aria-controls`, roving `tabindex`. |
 | A11-04 | Form errors. | Each error is tied to its field with `aria-describedby`, the field has `aria-invalid="true"`, and the message is announced (`role="alert"` or a live region) exactly once. |
 | A11-05 | Run progress. | The stage change is announced politely (`aria-live=polite`) and the film-strip has a text alternative; "Connection lost" is announced. |
-| A11-06 | Icon-only buttons (theme toggle, eye, copy, share, hamburger, play on posters). | Each has an accessible name. |
+| A11-06 | Icon-only buttons (theme toggle, eye, copy, share, hamburger, remove on posters). | Each has an accessible name. |
 | A11-07 | Contrast spot checks, light and dark: body text, muted text, placeholder, disabled buttons, link text, the green CTA label, chips (selected and not), banner text, error text, focus ring. | Text ≥ 4.5:1, large text and UI parts ≥ 3:1. Record measured ratios for the ones within 10% of the limit; use `docs/frontend/design-direction-editorial.md`'s dark-value table as the reference. |
 | A11-08 | Reduced motion (`reduce`). | No parallax/auto-animation; transitions are instant or very short; nothing essential is motion-only. |
 | A11-09 | Zoom: 200% and 400% (via `deviceScaleFactor` or CSS zoom) at D1280. | Content reflows; no clipped text; the fixed top bar and footer don't consume the whole screen (record the band height at 400%). |

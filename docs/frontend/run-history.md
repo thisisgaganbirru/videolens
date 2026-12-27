@@ -610,6 +610,43 @@ both to null, so a record written before them loads unchanged and reads as
   (results-view.md) and Account's 7-day total (auth-sign-in.md). The poster
   grid shows nothing about tokens.
 
+## Smaller posters, summary line, one toolbar card (2026-12-27, owner)
+
+Max compared the page with a version made by Google Stitch and kept this
+grid. This section supersedes what the Phase 3 layout above says about the
+controls, the column counts, the play disc and the remove button.
+
+- **Toolbar.** Pills, search and sort sit in one `--color-surface` card
+  (`.history-controls`), the one part taken from Stitch's look. Pills are
+  borderless `--color-tint`, 36px drawn with a 44px press area; the chosen
+  one is `--color-accent`. Search and sort are filled with `--color-paper`;
+  search has a magnifier. The five filters are unchanged. On a phone the pill
+  row slides under the card's edge, not the page's. The card is a wrapping
+  flex row at every width (no grid): with large text the search and sort drop
+  to a second row from 48rem up too. The search floor is `12ch + 3rem` (icon).
+- **Grid.** 2 columns, then 4 (40rem), 5 (52rem), 6 (64rem). Pictures are
+  square below 40rem and 3:4 above; landscape runs still span two at 16:9.
+- **Summary.** `summary_snippet` under the title, clamped to two lines
+  (`.poster-summary`), and the button's `aria-describedby`. Runs without one
+  (failed, unfinished) show nothing there. Search already matched it.
+- **No play disc.** A card opens the notes, not the video. `hasNothingToPlay`
+  and `HistoryEntry.slide_kinds` existed only for the disc and are gone.
+  Audio without a picture keeps a bare waveform.
+- **Remove and delete.** The cross (and Plus's bin) is a 24px dim disc on
+  `--color-picture-scrim`, the same in both themes because it sits on the
+  picture; hover turns it surface and red. The press area is still 44px.
+- **Empty states** are centered, and "No runs yet." says that notes and the
+  transcript will appear there.
+
+- **Width.** `.history` is `--frame-content` wide, like the legal pages, so
+  the toolbar ends where the nav does beside a classic scrollbar.
+- **"Show all runs"** moves focus to the "All" pill, because the button
+  itself disappears. Not to the search field, which would open a phone's
+  keyboard over the runs.
+
+Checked with made-up runs at nine widths, text sizes up to 200%, both themes
+and the Plus page. Not checked: Safari, the installed app, real runs.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported HistoryPanel to day-grouped rows with status dots; fixed duplicate React keys on non-adjacent "Undated" groups
@@ -640,3 +677,4 @@ both to null, so a record written before them loads unchanged and reads as
 - 2026-11-27 · Claude (frontend agent) · poster drops the centre play disc for photo-only posts (`hasNothingToPlay`: all slide kinds image, or `slide_count` 1 when kinds are unknown); `HistoryEntry.slide_kinds` from the record
 - 2026-11-27 · frontend agent · `HistoryRecord.byok` (filed at submit from `CreatedRun.byok`) and `HistoryRecord.usage` (from the complete poll); store keeps usage only on `byok === true` records; no schema bump, old records read as not own-key
 - 2026-12-05 · frontend agent · slide pictures: "Never sent anywhere" reworded to "Never uploaded to the server"; a reopened run's pictures go out only in the user's own Share and Download (owner decision 2026-12-05). Doc only
+- 2026-12-27 · Claude (project thread) · toolbar card with tinted pills and green selection, smaller posters (up to 6 across), summary under the title, no play disc, quieter remove and delete, centered empty states (owner)

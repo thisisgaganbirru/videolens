@@ -87,6 +87,12 @@
   --poster-4: #E7D6D2;
   --poster-5: #E3DFD5;
 
+  /* ---- a quiet control on top of a video picture (History's remove cross).
+     Same in both themes: it sits on the picture, not on the page. White on
+     the scrim is at least 4.7:1 even over a pure white picture. ---- */
+  --color-picture-scrim:     rgba(21, 22, 26, 0.6);
+  --color-picture-scrim-ink: #FFFFFF;
+
   /* ---- type. `--font-hanken` / `--font-newsreader` are the CSS variables
      next/font sets on <html> (app/layout.tsx); the fallbacks only show if the
      self-hosted files fail to load. ---- */

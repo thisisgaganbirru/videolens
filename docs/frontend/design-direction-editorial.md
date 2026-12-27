@@ -190,3 +190,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-12-27 · frontend agent · `--color-band-green` family (deep green "How it works" band) with computed contrast and why there are two bands; `--measure-legal` for the left-aligned legal pages
 - 2026-12-27 · frontend agent · legal pages at full width with two-column sections (owner: "full width, not a narrow column"); `--measure-legal` deleted
 - 2026-12-27 · frontend agent · green band full width with square ends (`.landing-bleed`, landing.css); the TikTok page's steps band moved onto the `--color-band-green*` tokens (its own copies deleted)
+- 2026-12-27 · Claude (project thread) · new tokens `--color-picture-scrim` (ink at 60%) and `--color-picture-scrim-ink` (white), same in both themes, for controls drawn on a video picture (at least 4.7:1 over white)

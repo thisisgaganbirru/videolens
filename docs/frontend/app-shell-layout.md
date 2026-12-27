@@ -1106,3 +1106,4 @@ at 390, the same on both pages). The list's rules are one shared
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact moved to the nav's left edge at `--measure-legal`; the two FAQ lists share `.faq-list` in globals.css, centred like `/mcp`
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact now run `--frame-content` (owner: "full width, not a narrow column"); `--measure-legal` deleted
 - 2026-12-27 · frontend agent · Back link: 16px ink-2 text, 20px chevron with its stroke on the title edge, 8px to the word, 24px under the nav and 27-28px (desktop) / 20-21px (phone) above the title, measured from pixels; Gemini key and Releases in the installed app get the legal pages' 1.25rem top padding
+- 2026-12-27 · Claude (project thread) · History joins the `--frame-content` width rule (run-history.md)
