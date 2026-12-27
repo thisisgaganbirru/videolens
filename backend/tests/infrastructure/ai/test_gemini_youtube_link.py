@@ -58,12 +58,16 @@ class MeasureLinkTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await engine.measure_link(URL, 180))
 
     async def test_a_wrong_own_key_says_so(self) -> None:
-        client = _Client(count_error=_error(400, "API_KEY_INVALID"))
-        engine, _ = _engine(client)
-        with patch("app.infrastructure.ai.gemini_engine.genai.Client", return_value=client):
-            with self.assertRaises(InvalidGeminiKeyError):
-                await engine.measure_link(URL, 180, api_key="bad")
-        self.assertEqual(client.closed, ["async", "sync"])
+        # The second was seen from a key that had stopped working.
+        for error in (_error(400, "API_KEY_INVALID"), _error(401, "ACCESS_TOKEN_TYPE_UNSUPPORTED")):
+            client = _Client([error], count_error=error)
+            engine, _ = _engine(client)
+            with patch("app.infrastructure.ai.gemini_engine.genai.Client", return_value=client):
+                with self.assertRaises(InvalidGeminiKeyError):
+                    await engine.measure_link(URL, 180, api_key="bad")
+                self.assertEqual(client.closed, ["async", "sync"])
+                with self.assertRaises(InvalidGeminiKeyError):
+                    await engine.analyze_link(URL, 180, api_key="bad")
 
 
 class AnalyzeLinkTests(unittest.IsolatedAsyncioTestCase):

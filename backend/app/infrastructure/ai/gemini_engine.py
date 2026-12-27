@@ -233,11 +233,12 @@ def _is_key_refusal(exc: Exception) -> bool:
 
 
 def _is_invalid_key(exc: Exception) -> bool:
-    return (
-        isinstance(exc, genai_errors.ClientError)
-        and exc.code in (400, 401)
-        and "API_KEY_INVALID" in str(exc.details)
-    )
+    """The same without the 403, which a YouTube link also gets for a video
+    Gemini may not open. A key that stopped working was a 401 with another reason, so
+    a 401 needs none."""
+    if not isinstance(exc, genai_errors.ClientError):
+        return False
+    return exc.code == 401 or (exc.code == 400 and "API_KEY_INVALID" in str(exc.details))
 
 
 class GeminiEngine:
@@ -687,8 +688,7 @@ class GeminiEngine:
             )
         except genai_errors.ClientError as exc:
             # A private, deleted or restricted video is a 403 here, the
-            # status a refused key also gets, so only a named key reason
-            # counts as the key.
+            # status a refused key can also get, so a 403 is not the key.
             if exc.code == 429 or (api_key and _is_invalid_key(exc)):
                 raise self._as_domain_error(exc, own_key=bool(api_key)) from exc
             logger.warning("Gemini refused a YouTube link (status %s)", exc.code)
