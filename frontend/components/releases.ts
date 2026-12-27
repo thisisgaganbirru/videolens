@@ -5,7 +5,7 @@ import type { VersionLogEntry } from "@/domain/ports";
  * Tags follow the scheme the backend parses for update checks
  * (`v2.1.1-build412`, optionally `dev-` prefixed); a bare `v2.1.1` or a name
  * like "VideoLens 2.1.1" also yields a version. Anything else has no version
- * and the card falls back to the release name. */
+ * and its row falls back to the release name. */
 
 const VERSION = /(\d+)\.(\d+)\.(\d+)/;
 
@@ -46,16 +46,25 @@ export function orderReleases(entries: VersionLogEntry[]): VersionLogEntry[] {
     .map(({ entry }) => entry);
 }
 
-/** The release name, only when it says more than the version already shown. */
-export function releaseSubtitle(entry: VersionLogEntry): string | null {
-  const name = (entry.name ?? "").trim();
-  const version = releaseVersion(entry);
-  if (!name || !version) return null;
-  const rest = name
-    .replace(/^videolens(\s+ai)?/i, "")
-    .replace(/^\s*(version\s+)?v?\d+\.\d+\.\d+(-build\d+)?/i, "")
-    .replace(/^[\s:—–-]+/, "")
-    .trim();
-  if (!rest) return null;
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+/** The page's rows, newest first: one per version. A version is published
+ *  several times (one GitHub release per build), and its newest build stands
+ *  for it. Builds published from the dev branch (`dev-` tags, up to 2.1.0) are
+ *  not releases and are left out. A release with no version keeps its own row. */
+export function listVersions(entries: VersionLogEntry[]): VersionLogEntry[] {
+  const seen = new Set<string>();
+  return orderReleases(entries.filter((entry) => !entry.tag?.startsWith("dev-"))).filter((entry) => {
+    const version = releaseVersion(entry);
+    if (!version) return true;
+    if (seen.has(version)) return false;
+    seen.add(version);
+    return true;
+  });
+}
+
+/** Below zero when `a` is the older version, zero when they are the same. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
 }
