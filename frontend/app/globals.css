@@ -145,6 +145,15 @@ h3 {
   inherits: true;
   initial-value: 0px;
 }
+/* The room under the top bar on one screen, from 48rem (the desktop bar).
+   What the home page's sections fill and Analyze centres in. Registered for
+   the same reason as --frame-content. The footer is not taken off: it ends
+   the page, it is not part of the screen (2026-12-27). */
+@property --frame-band {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 
 @layer components {
   /* ========================================================================
@@ -154,10 +163,12 @@ h3 {
   /* The scroll container. Only place in the app allowed to scroll the page as
      a whole; it exists so the stacked mobile layout has somewhere to go.
 
-     `container-type: inline-size` is what lets the nav and footer hairlines
-     run edge to edge from inside the centred `.shell`: `100cqi` is this box's
-     content width with the scrollbar already excluded, where `100vw` would
-     include it and hand the page a horizontal scrollbar. */
+     `container-type` is what lets the nav and footer hairlines run edge to
+     edge from inside the centred `.shell`: `100cqi` is this box's content
+     width with the scrollbar already excluded, where `100vw` would include it
+     and hand the page a horizontal scrollbar. `size`, not `inline-size`, so
+     `100cqb` is the window's height for `--frame-band`; safe because the
+     flex chain gives this box its height, never its content. */
   .viewport {
     position: relative;
     flex: 1;
@@ -166,7 +177,7 @@ h3 {
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    container-type: inline-size;
+    container-type: size;
   }
 
   .shell {
@@ -192,6 +203,9 @@ h3 {
       min(100cqi, var(--shell-width)) -
         2 * max(var(--page-gutter), var(--safe-left), var(--safe-right))
     );
+    /* `.nav` from 48rem, its hairline and the safe area over it. */
+    --nav-band: calc(min(4.75rem, 76px) + var(--rule-w) + var(--safe-top));
+    --frame-band: calc(100cqb - var(--nav-band));
   }
 
   /* Columns that line up with the nav rather than with the scroller's
@@ -241,7 +255,8 @@ h3 {
   .shell > main[data-view] {
     display: flex;
     flex-direction: column;
-    flex: 0 0 auto;
+    /* Grows on a short page, so the footer is on the window's bottom edge. */
+    flex: 1 0 auto;
   }
 
   .shell[data-frame="fixed"] > main[data-view] {
@@ -249,12 +264,10 @@ h3 {
     min-height: 0;
   }
 
-  /* Analyze has no inner pane since Phase 2: the section itself is the
-     scroller from 32rem up (see the RESPONSIVE block), between the fixed nav
-     and footer, and only when its content is taller than the band. It is
-     pulled out to the viewport edges the same way the nav and footer bands
-     are, so its scrollbar sits at the window edge rather than inside the
-     gutter, and padded back in so content keeps the shell's left edge. */
+  /* Every view is pulled out to the viewport edges the same way the nav and
+     footer bands are, and padded back in so content keeps the shell's left
+     edge. In the installed app with the dock it is also the scroller (see the
+     RESPONSIVE block), so its scrollbar sits at the window edge. */
   .shell > main.view-scroll {
     margin-inline: calc((100% - 100cqi) / 2);
     padding-inline: calc((100cqi - 100%) / 2);
@@ -277,11 +290,10 @@ h3 {
 
   /* The footer isn't pinned to the viewport edge — it follows the active view,
      and lands in the same place on every tab because each view occupies the
-     identical band between the nav and here. Below 32rem, where the web page
-     scrolls as a whole, it ends the page and scrolls with it (owner,
-     2026-12-27: it was sticky and stayed on screen over the content). On a
-     short page `margin-top: auto` and the shell's min-height still put it on
-     the bottom edge. From 32rem it sits under the one scrolling band. */
+     identical band between the nav and here. It ends the page and scrolls
+     with it at every width (owner, 2026-12-27: it used to stay on screen).
+     On a short page the view grows (`flex: 1 0 auto`) and the shell's
+     min-height puts it on the bottom edge. */
   .page-end {
     flex-shrink: 0;
     margin-top: auto;
@@ -305,9 +317,8 @@ h3 {
 
   /* ---- top bar (both shells) ----
      A flat band with a hairline under it, as on every board: brand left,
-     controls right. Sticky so it stays put on a phone, where `.viewport`
-     scrolls the stacked layout; on wider screens nothing behind it scrolls and
-     sticky is inert. Carries the phone menu's open state (`data-menu-open`)
+     controls right. Sticky so it stays put while `.viewport` scrolls the page
+     under it. Carries the phone menu's open state (`data-menu-open`)
      because the toggle that drives it lives here. */
   .nav-wrap {
     flex-shrink: 0;
@@ -4659,7 +4670,7 @@ h3 {
     font-size: 0.875rem;
     color: var(--color-muted);
   }
-  /* Five links since 2026-12-27. The gap narrows with the screen so they
+  /* The gap narrows with the screen so they
      stay on one row at 320px, and they wrap when the text is enlarged. */
   /* No taller than the links on a shared row; on its own row (phones) this
      keeps the name off the hairline. */
@@ -4699,7 +4710,7 @@ h3 {
      ======================================================================== */
 
   /* Sticky, in the shell's flow, last thing in it — NOT position: fixed.
-     `.viewport` is a size container (`container-type: inline-size`), and size
+     `.viewport` is a size container (`container-type: size`), and size
      containment includes layout containment, which makes it the containing
      block for fixed-position descendants. A "fixed" dock inside it was really
      pinned to the scroller's content, so it rode up the page with the scroll
@@ -5412,9 +5423,9 @@ h3 {
     }
   }
   /* Desktop intake (owner, 2026-11-14, viewed at ~1900px).
-     1. Centred in the content band. While the scroller holds the intake it
-        is a size container, and the layout's top margin is half of what the
-        band has left over a fixed 27rem (the runs-left intake's height,
+     1. Centred between the top bar and the footer's place on a page that
+        fits the window (57px: `.foot` and its hairline). The layout's top
+        margin is half of what that room has left over a fixed 27rem (the runs-left intake's height,
         417px at 1280x800 and 473px at 900 tall since the 2026-12-27 head),
         never below 0. Fixed,
         not measured (auto margins in a flex column were tried first): the
@@ -5435,11 +5446,8 @@ h3 {
         block's 28rem.
      Below 60rem the two lines stack under the title. */
   @media (min-width: 60rem) {
-    .shell > main.view-scroll:has(> .intake-layout) {
-      container-type: size;
-    }
     .shell > main.view-scroll > .intake-layout {
-      margin-top: max(0px, (100cqb - 27rem) / 2);
+      margin-top: max(0px, (var(--frame-band) - 57px - 27rem) / 2);
     }
     .intake-head {
       display: grid;
@@ -6616,52 +6624,22 @@ h3 {
    become readable side by side; below it they stack.
    ========================================================================== */
 
+/* From 32rem the footer band sits on the window's bottom edge on a short
+   page, as on every desktop board: only the safe-area inset under it. */
 @media (min-width: 32rem) {
-  /* The shell stops growing: one viewport, measured. Nothing scrolls but the
-     bands that opt in — the panes on the panel tabs, and the Analyze section
-     itself. */
-  .shell,
-  .shell[data-frame="fixed"] {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
-  .shell > main[data-view],
-  .shell[data-frame="fixed"] > main[data-view] {
-    flex: 1;
-    min-height: 0;
-  }
-  .shell > main.view-scroll {
-    overflow-y: auto;
-  }
-  /* The band runs to the bottom edge, as on every desktop board: reach back
-     through the shell's bottom gutter and keep only the safe-area inset. */
-  .page-end,
-  .shell[data-frame="fixed"] .page-end {
-    position: static;
-    margin-top: var(--space-sm);
-    margin-bottom: calc(-1 * max(var(--space-sm), var(--safe-bottom)));
+  .page-end {
     padding-bottom: var(--safe-bottom);
   }
-  /* With a page-wide scroller under it, the footer's top hairline is the
-     only edge between content and chrome; the gap above it would show
-     scrolled content stopping short of the rule, so it is closed here. */
-  .shell > main.view-scroll + .page-end {
-    margin-top: 0;
-  }
-
 }
 
-/* Refinement 3, #2. Below 32rem the installed app used to scroll `.viewport`
-   as a whole, with the dock sticky at its bottom edge. Sticky overlays: with a
-   view taller than the screen, whatever sat in the dock's last 64px at rest
-   was under the dock (on the run screen that was "Retry now", and a tap on it
-   landed on History). The phone app shell now uses the same measured frame as
-   32rem and up: the shell is exactly one viewport, the section between the top
-   bar and the dock is the only scroller, and the dock ends the column below
-   it, so no view can ever have content under the dock, at rest or scrolled.
-   The web shell (no dock) keeps the page-scroll model. */
-@media (width < 32rem) {
+/* The installed app wherever it has the dock (the same condition as SHELL
+   MODE above). One measured frame: the shell is exactly one viewport, the
+   view between the top bar and the dock is the only scroller, and the dock
+   ends the column below it, so no view can ever have content under the dock,
+   at rest or scrolled (refinement 3, #2). Everywhere else, a browser tab at
+   any width and a wide installed window, `.viewport` scrolls the page and the
+   footer ends it (owner, 2026-12-27: the footer does not stick). */
+@media (max-width: 37.5rem), (max-height: 31.25rem) {
   :root[data-shell="app"] .shell {
     flex: 1;
     min-height: 0;
@@ -6804,17 +6782,17 @@ h3 {
    a view that overflows and one that does not lay out at the same width
    (item 8). Mouse/trackpad only: touch scrollbars are overlays and take no
    room (see the scrollbar block at the top), so a gutter there would only be
-   empty space. Below 32rem `.viewport` is the scroller; from 32rem it is the
-   full-bleed section, and `.viewport` never overflows. */
+   empty space. `.viewport` is the scroller, except in the installed app with
+   the dock, where it is the view. */
 @media (hover: hover) and (pointer: fine) {
   .viewport {
     scrollbar-gutter: stable;
   }
-  @media (min-width: 32rem) {
-    .viewport {
+  @media (max-width: 37.5rem), (max-height: 31.25rem) {
+    :root[data-shell="app"] .viewport {
       scrollbar-gutter: auto;
     }
-    .shell > main.view-scroll {
+    :root[data-shell="app"] .shell > main.view-scroll {
       scrollbar-gutter: stable;
     }
   }
@@ -7076,6 +7054,9 @@ h3 {
    draws it. */
 :root[data-sign-in-page] .shell > main[data-view="account"] > .acct-page:not(.acct-auth) {
   visibility: hidden;
+}
+:root[data-sign-in-page] .viewport {
+  scrollbar-gutter: auto;
 }
 /* One viewport, the page the only scroller, edge to edge: the shell's
    measure, gutters and footer reserve do not apply to a page without

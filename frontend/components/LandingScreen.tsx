@@ -28,8 +28,8 @@ import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
  * `<AppNav />`, `<SiteFooter />` and `<BottomTabBar />` every route renders
  * (through `RouteNav` / `RouteTabBar`, which add the Account entry where
  * sign-in is available, 2026-11-14),
- * and the same `.view-scroll` band, so the nav and footer stay put and only
- * the content scrolls. None of the four tabs is current here (none of them is
+ * and the same `.view-scroll` band, so the nav stays put and the footer
+ * ends the page. None of the four tabs is current here (none of them is
  * where you are); the brand link is. The installed app never shows this page
  * — `/` sends it straight to `/app` (application/landingRedirect.ts) — but the
  * dock is rendered anyway so the page is correct if that redirect is ever
@@ -163,8 +163,8 @@ export default function LandingScreen() {
           <SaidAndShown />
 
           {/* "How it works" and "What you get" share one screen on desktop
-              (owner, 2026-12-27): `.landing-pair` fills the band between the
-              top bar and the footer and the two split the room (landing.css).
+              (owner, 2026-12-27): `.landing-pair` fills the screen under the
+              top bar and the two split the room (landing.css).
               Elsewhere it is a plain box. */}
           <div className="landing-pair">
             {/* Only the background changed on 2026-12-27: the green now runs the

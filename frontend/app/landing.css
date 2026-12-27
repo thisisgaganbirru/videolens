@@ -407,8 +407,7 @@
 
 .landing-block {
   margin-top: var(--space-xl);
-  /* "See how it works" jumps here. Below 32rem the page scrolls under a
-     sticky nav, so the target stops below it rather than behind it. */
+  /* "See how it works" jumps here. The page scrolls under a sticky nav, so the target stops below it rather than behind it. */
   scroll-margin-top: 5.5rem;
 }
 .landing-h2 {
@@ -876,21 +875,17 @@
 }
 
 /* Desktop: the hero fills the first screen, so "How it works" starts below
-   the fold instead of peeking in, cut off, above the footer. The landing
-   section is the scroller between the fixed nav and footer; as a size
-   container, 100cqb is exactly the visible band, with no nav or footer height
-   subtracted from 100dvh. The grid's one row stretches to that height and
+   the fold instead of peeking in, cut off. `--frame-band` (globals.css) is
+   the window under the top bar; the footer ends the page and is not part of
+   it (2026-12-27). The grid's one row stretches to that height and
    align-items centres the intro and card in it. Short windows (under 40rem
    tall) keep the natural height, so the CTAs never get pushed off-screen. */
 @media (min-width: 60rem) and (min-height: 40rem) {
-  .shell > main.view-scroll[data-view="landing"] {
-    container-type: size;
-  }
   .landing {
     padding-top: 0;
   }
   .landing-hero {
-    min-height: 100cqb;
+    min-height: var(--frame-band);
   }
   /* The first band starts at the fold (2026-12-27): the hero is exactly
      the visible band tall, so no gap is added under it. */
@@ -901,7 +896,7 @@
      2026-12-27), its content centred, so scrolled to it nothing of the hero
      or the green band shows. Taller content grows it. */
   .landing-said {
-    min-height: 100cqb;
+    min-height: var(--frame-band);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -911,7 +906,7 @@
      share of the spare room and centres its content, backgrounds meeting
      edge to edge. Taller content grows the pair. */
   .landing-pair {
-    min-height: 100cqb;
+    min-height: var(--frame-band);
     display: flex;
     flex-direction: column;
   }
@@ -932,12 +927,11 @@
   .landing-pair--paper > .landing-section {
     flex: none;
   }
-  /* A jump to `#how` (or `#screen`) shows the whole band: the 5.5rem
-     clearance is for the phone's sticky top bar, which scrolls over the
-     content; here the bar sits above the scroller. */
+  /* A jump to `#how` (or `#screen`) shows exactly the whole band, right
+     under the sticky top bar, without the 5.5rem's extra air. */
   .landing-said,
   .landing-pair > .landing-section {
-    scroll-margin-top: 0;
+    scroll-margin-top: var(--nav-band);
   }
 }
 
@@ -948,7 +942,7 @@
    (the card alone is about 508px, the band 506px at 640px tall) its text
    ran into the top bar. Here only: a narrower gap between intro and card,
    a headline that eases from 40px at 960px to the full 54px at 1280px, and
-   padding so the hero never meets the bar or the footer. With the hero
+   padding so the hero never meets the bar or the next section. With the hero
    centred in the band, the padding moves nothing that already fitted.
    Home page only (`data-view="landing"`): the platform pages have their own
    hero height and title. 1280px and wider at 41.5rem (664px) and taller
@@ -970,12 +964,12 @@
 
 /* Wide layout, very short window (under 40rem tall, 2026-12-27): below the
    full-band range the page used to fall back to the old 5rem top padding,
-   and from about 600px tall the footer covered "Start analyzing". Here the
+   which pushed "Start analyzing" towards the window's bottom edge. Here the
    hero keeps the 1.5rem padding it has at 640px, and as the window gets
    shorter the text moves up with it (1px per px, at most 2.5rem, which
    lines it up with the top of the sample card) while the headline eases
    down to the phone size, 2.5rem. Both equal their 640px values at 640px,
-   so nothing jumps there. The card may run under the footer. */
+   so nothing jumps there. The card may run past the fold. */
 @media (min-width: 60rem) and (max-height: 39.99rem) {
   main[data-view="landing"] .landing {
     padding-top: 0;

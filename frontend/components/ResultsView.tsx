@@ -837,7 +837,7 @@ export function FileSourceCard({ name, durationSeconds }: { name: string | null;
    children rather than another wrapper: title band, completeness note, tab
    row, panels. Nothing in here scrolls on its own — the Analyze band does
    (see app-shell-layout.md), so a long transcript simply makes the page
-   longer between the fixed nav and the fixed footer/dock. */
+   longer under the sticky nav. */
 export default function ResultsView({
   result,
   sourceMetadata,

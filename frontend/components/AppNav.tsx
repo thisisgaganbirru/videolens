@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { ChevronRight, Menu, UserRound, X } from "lucide-react";
+import RouteLink from "@/components/RouteLink";
 import ThemeToggle from "@/components/ThemeToggle";
 import { isPlainLeftClick } from "@/components/navClick";
 import { mainTabHref, navTabs, type MainTab } from "@/application/useMainTab";
@@ -22,6 +23,10 @@ import { useStoredSessionHint } from "@/application/useAuthSession";
  * The Gemini key page is a tab but not a menu entry (owner, 2026-12-27): it
  * is reached from Account, and signed out from the link under the Analyze card.
  * Releases is the same (owner, 2026-12-27): it is reached from the footer.
+ *
+ * MCP is a page of its own (/mcp), not a tab, and the last destination in both
+ * menus, for everyone (owner, 2026-12-27; it was in the footer). The phone-width
+ * installed app, which has the dock instead, does not list it.
  *
  * Account (auth phase 2) is one more destination, drawn only when `showAccount`.
  * From 48rem it is not a text tab but a control at the far right of the bar
@@ -56,6 +61,8 @@ type AppNavProps = {
    * tabs are real links and not buttons.
    */
   onSelectTab?: (tab: MainTab) => void;
+  /** Marks MCP as the current page. Set only by /mcp. */
+  mcp?: boolean;
   /** True only on the landing page, where the brand link is the current page. */
   landing?: boolean;
   /** Draw the Account entry (auth phase 2): sign-in configured and the
@@ -99,6 +106,7 @@ export function BrandMark({ className = "brand-mark" }: { className?: string }) 
 export default function AppNav({
   activeTab,
   onSelectTab,
+  mcp = false,
   landing = false,
   showAccount = false,
   accountState = "loading",
@@ -107,9 +115,9 @@ export default function AppNav({
   signedOutShortLabel,
 }: AppNavProps) {
   const signedOut = accountState === "signed-out";
-  const tabs = navTabs(showAccount);
-  /* Inline text tabs leave Account out: it is the round button instead. */
-  const inlineTabs = tabs.filter((tab) => tab !== "account");
+  /* Without Account: in the bar it is the pill or round button, and in the
+     phone menu its row comes last, after MCP. */
+  const inlineTabs = navTabs();
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -146,6 +154,21 @@ export default function AppNav({
      landing page for everyone else (see the brand link below). */
   const sessionStored = useStoredSessionHint();
   const brandHref = sessionStored ? mainTabHref("analyze") : "/";
+
+  const menuRow = (tab: MainTab) => (
+    <Link
+      key={tab}
+      className="menu-item"
+      href={mainTabHref(tab)}
+      aria-current={activeTab === tab ? "page" : undefined}
+      onClick={handleTabClick(tab)}
+    >
+      {/* Signed out, the menu row says what signing in gets you, on
+          every route (the bar pill keeps `signedOutLabel`). */}
+      {tab === "account" && signedOut ? `Sign in for ${ACCOUNT_FREE_RUNS_PER_DAY} runs a day` : TAB_LABEL[tab]}
+      <ChevronRight aria-hidden="true" />
+    </Link>
+  );
 
   return (
     <>
@@ -195,6 +218,9 @@ export default function AppNav({
                   {TAB_LABEL[tab]}
                 </Link>
               ))}
+              <RouteLink className="nav-tab" href="/mcp" aria-current={mcp ? "page" : undefined} onClick={closeMenu}>
+                MCP
+              </RouteLink>
             </nav>
 
             <ThemeToggle />
@@ -261,20 +287,12 @@ export default function AppNav({
           Labelled "Main" like the inline links: below 48rem it is the main
           navigation, and the two are never on screen together. */}
       <nav id="site-menu" className="menu-panel" aria-label="Main">
-        {tabs.map((tab) => (
-          <Link
-            key={tab}
-            className="menu-item"
-            href={mainTabHref(tab)}
-            aria-current={activeTab === tab ? "page" : undefined}
-            onClick={handleTabClick(tab)}
-          >
-            {/* Signed out, the menu row says what signing in gets you, on
-                every route (the bar pill keeps `signedOutLabel`). */}
-            {tab === "account" && signedOut ? `Sign in for ${ACCOUNT_FREE_RUNS_PER_DAY} runs a day` : TAB_LABEL[tab]}
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        ))}
+        {inlineTabs.map(menuRow)}
+        <RouteLink className="menu-item" href="/mcp" aria-current={mcp ? "page" : undefined} onClick={closeMenu}>
+          MCP
+          <ChevronRight aria-hidden="true" />
+        </RouteLink>
+        {showAccount && menuRow("account")}
       </nav>
     </>
   );
