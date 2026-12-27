@@ -8,11 +8,18 @@ import SampleResult from "@/components/SampleResult";
 import SampleTimeline from "@/components/SampleTimeline";
 import LandingAllowance from "@/components/LandingAllowance";
 import LandingStartDock from "@/components/LandingStartDock";
+import LinkStart from "@/components/LinkStart";
+import SaidAndShown from "@/components/SaidAndShown";
+import { MoreLink, PLATFORM_PAGES } from "@/components/PlatformLinks";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 
 /* Hallmark · macrostructure: owner board (design/shots/Landing.png, LandingWeb.png)
  * genre: editorial · theme: custom (app/tokens.css — the owner's handoff)
- * sections: hero + sample card · how it works · what you get · questions · closing band
+ * sections (round five, 2026-12-27): hero (paste box) + sample card · said /
+ *   on screen (tint) · how it works (green) · what you get (tint) · what it’s
+ *   good for (paper) · works with (tint) · questions (paper) · closing band.
+ *   Full-width bands alternate with paper so the sections tell apart;
+ *   `.landing-bleed` paints them edge to edge (app/landing.css).
  * pre-emit critique: P5 H5 E4 S5 R5 V4
  *
  * The landing page at `/` (Phase 5c). The tool moved to `/app`; every call to
@@ -92,6 +99,19 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
 ];
 
+/* "What it’s good for" (2026-12-27). Kinds of video the product handles, not
+ * reports of who uses it: no names, quotes or counts, and the heading does
+ * not say "people use". Each line names only an output that exists:
+ * on-screen text (`screen_text`, the On-screen tab), Copy on a result
+ * (ResultsView), notes (`markdown`), History in this browser
+ * (historyStore.ts), timestamped transcript lines (`transcript_segments`). */
+const USES: { title: string; text: string }[] = [
+  { title: "Recipes", text: "Keep the amounts and steps, even the ones only shown on screen." },
+  { title: "Tutorials", text: "Get the commands and code from the screen as text you can copy." },
+  { title: "Study", text: "Turn a short lesson into notes you can read again later." },
+  { title: "Research", text: "Quote what was said in a clip, with the time each line starts." },
+];
+
 export default function LandingScreen() {
   return (
     <div className="shell" data-view="landing">
@@ -113,26 +133,46 @@ export default function LandingScreen() {
           <div className="landing-hero">
             <div className="landing-intro">
               <p className="eyebrow">Notes from short video</p>
-              <h1 className="landing-title">Turn any short video into clean notes.</h1>
+              <h1 className="landing-title">Turn any short video into a transcript and clean notes.</h1>
+              {/* The headline says transcript and notes; "What you get" lists
+                  all four outputs. The lede adds only what neither says first:
+                  which links, the screen text and the summary. Sites: the
+                  "Which links work?" answer below. */}
               <p className="landing-lede">
-                Paste a link or add a file. You get a transcript, the text on screen, a short summary
-                and notes you can keep.
+                Paste a public link from TikTok, Instagram, YouTube or many other sites. You also get the text
+                shown on screen and a short summary.
               </p>
-              <div className="landing-actions">
-                <Link href="/app" className="btn btn-primary btn-pill landing-btn" data-landing-start>
-                  Start analyzing
-                </Link>
-                <a href="#how" className="btn btn-secondary btn-pill landing-btn">
-                  See how it works
-                </a>
-              </div>
+              {/* The two hero buttons gave way to the paste box (owner,
+                  2026-12-27): it opens Analyze with the link filled in and
+                  starts nothing. Files have no box here, only the quiet link. */}
+              <LinkStart
+                className="landing-start"
+                label="Paste a video link"
+                placeholder="https://…"
+                buttonLabel="Start analyzing"
+                next={null}
+                emptyHint="Paste a video link here first. In most apps it’s under Share, then Copy link."
+                after={
+                  <p className="link-start__file">
+                    <Link href="/app" className="text-link">
+                      Or add an MP3, MP4 or MOV file
+                    </Link>
+                  </p>
+                }
+              />
               <LandingAllowance />
             </div>
 
             <SampleResult timeline={<SampleTimeline />} />
           </div>
 
-          <section id="how" className="landing-block landing-how" aria-labelledby="how-title">
+          <SaidAndShown />
+
+          {/* Only the background changed on 2026-12-27: the green now runs the
+              scrolling band's full width with square ends. The steps and their
+              words are as before; their edges are the page's (128 to 1312 at
+              1440), as every other section's. */}
+          <section id="how" className="landing-section landing-bleed landing-how" aria-labelledby="how-title">
             <h2 id="how-title" className="landing-h2">
               How it works
             </h2>
@@ -167,7 +207,7 @@ export default function LandingScreen() {
             </ol>
           </section>
 
-          <section className="landing-block landing-wyg" aria-labelledby="landing-wyg-title">
+          <section className="landing-section landing-bleed landing-get" aria-labelledby="landing-wyg-title">
             <h2 id="landing-wyg-title" className="landing-h2">
               What you get
             </h2>
@@ -191,7 +231,43 @@ export default function LandingScreen() {
             </dl>
           </section>
 
-          <section className="landing-block landing-faq" aria-labelledby="landing-faq-title">
+          <section className="landing-section landing-uses" aria-labelledby="landing-uses-title">
+            <h2 id="landing-uses-title" className="landing-h2">
+              What it’s good for
+            </h2>
+            <ul className="landing-uses__list">
+              {USES.map((use) => (
+                <li key={use.title}>
+                  <h3 className="landing-uses__title">{use.title}</h3>
+                  <p className="landing-uses__text">{use.text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* The platform pages' own one-liners (PlatformLinks.tsx) and, fourth,
+              the MCP page. The apps named are the four /mcp sets up today
+              (app/mcp/page.tsx, ConnectSetup.tsx, docs/mcp.md); not ChatGPT,
+              claude.ai or phones, because the online connector
+              (docs/mcp-online.md) is not live. It needs an account, free ones
+              included (docs/mcp.md), so the card says so. */}
+          <section className="landing-section landing-bleed landing-works" aria-labelledby="landing-works-title">
+            <h2 id="landing-works-title" className="landing-h2">
+              Works with
+            </h2>
+            <ul className="landing-links landing-links--four">
+              {PLATFORM_PAGES.map((page) => (
+                <MoreLink key={page.href} href={page.href} title={page.title} text={page.text} />
+              ))}
+              <MoreLink
+                href="/mcp"
+                title="Use it from your AI assistant"
+                text="Ask about a video in Claude Code, Claude Desktop, Cursor or Codex, with a free VideoLens account."
+              />
+            </ul>
+          </section>
+
+          <section className="landing-section landing-faq" aria-labelledby="landing-faq-title">
             <h2 id="landing-faq-title" className="landing-h2">
               Questions
             </h2>

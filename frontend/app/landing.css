@@ -3,7 +3,10 @@
  * Every colour and family is a token; the only new tokens are --color-band /
  * --color-band-ink (tokens.css), for the closing dark band.
  *
- * Imported by app/page.tsx only, so none of this reaches the tool's routes.
+ * Imported by app/page.tsx and the three platform pages (which add
+ * platform.css), so none of this reaches the tool's routes. Shared there: the
+ * frame, hero, paste box (`.link-start`), example card, tint panel, link
+ * cards, full-width bands (`.landing-bleed`), questions, closing band, dock.
  * Unlayered on purpose: these are new class names that nothing in globals.css
  * styles, and an imported file cannot open `@layer components` without a
  * matching `@tailwind components` directive of its own. */
@@ -58,24 +61,72 @@
   line-height: 1.6;
   color: var(--color-ink-2);
 }
-.landing-actions {
+/* ---- the paste box (LinkStart) ----
+   On the home page's hero and the three platform pages (moved here from
+   platform.css on 2026-12-27, when the home page took it too). A labelled
+   field and one green button on a row; below 30rem the button takes the
+   row under the field at full width. One message slot under it: the muted
+   next line, the hint for an empty submit, or the error. */
+.link-start {
+  margin-top: var(--space-md);
+  max-width: 34rem;
+}
+.link-start__label {
+  display: block;
+  margin-bottom: var(--space-2xs);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.link-start__row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-md);
-  /* For the stacked pair below: its own width, not the window's, so the
-     switch follows the text size (a rem threshold tracks a larger font). */
-  container: landing-actions / inline-size;
+  gap: var(--space-2xs);
 }
-/* When the pair cannot share a row (a phone under about 380px), the two buttons
-   stack at one width, the column's, instead of two ragged ones
-   (2026-12-27). 21.5rem is the pair's own width on one row (the two
-   buttons at their natural widths plus the gap: 340.4px at 1rem, measured)
-   rounded up, so a row the pair overflows by a fraction of a pixel never
-   wraps into two unequal buttons. Above it nothing changes. Text stays on one line (`.landing-btn` is nowrap) and
-   the 50px height is untouched. */
-@container landing-actions (width < 21.5rem) {
-  .landing-actions > .landing-btn {
+.link-start__row .field {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.link-start__btn {
+  min-height: 3.25rem;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.link-start__next,
+.link-start .error-note {
+  margin: var(--space-2xs) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.link-start__next {
+  color: var(--color-muted);
+}
+/* The empty-submit hint helps rather than scolds: the body colour, not red,
+   and no alert. Empty (the home page has no next line) it takes no room. */
+.link-start__next[data-hint="true"] {
+  color: var(--color-ink-2);
+}
+.link-start__next:empty {
+  margin: 0;
+}
+/* The home page's quiet way to a file: a plain text link, 44px tall so it
+   is a whole touch target, pulled up so its text sits one line under the
+   box. */
+.link-start__file {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.link-start__file .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.landing-start + .landing-allowance {
+  margin-top: 0;
+}
+@media (max-width: 29.99rem) {
+  .link-start__btn {
     flex: 1 1 100%;
   }
 }
@@ -288,6 +339,39 @@
 }
 
 /* ---- sections ---- */
+
+/* Full-width bands (2026-12-27). A section with `.landing-bleed` keeps its
+   content on the page's edges (128 to 1312 at 1440) and paints its
+   background, `--bleed-bg`, from one edge of the scrolling band to the other,
+   square ends. The paint is a spread box-shadow cut to the section's own
+   height by clip-path: a shadow is ink, not scrollable overflow, so the band
+   reaches the scroller's edge (just short of a classic scrollbar) without
+   the 15px of sideways scroll a wider box made (see --frame-content in
+   globals.css). The scroller clips it at its own edge. */
+.landing-bleed {
+  --bleed-bg: var(--color-tint);
+  background: var(--bleed-bg);
+  box-shadow: 0 0 0 100vmax var(--bleed-bg);
+  clip-path: inset(0 -100vmax);
+}
+/* The home page's sections stack edge to edge; the bands carry their own
+   room above and below. Paper sections between them get the same. */
+.landing-section {
+  padding-block: var(--space-xl);
+  scroll-margin-top: 5.5rem;
+}
+.landing-hero + .landing-section {
+  margin-top: var(--space-xl);
+}
+.landing-sub {
+  margin: var(--space-xs) 0 0;
+  max-width: var(--measure);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
 .landing-block {
   margin-top: var(--space-xl);
   /* "See how it works" jumps here. Below 32rem the page scrolls under a
@@ -344,17 +428,24 @@
   color: var(--color-ink-2);
 }
 
-/* "How it works" on the deep green band (owner, 2026-12-27). Built like
-   the closing band (same rounded panel, same outer edges, same inset), in
-   the accent's own family so the two bands read as related but distinct:
-   this one explains, the near-black one asks. The steps become raised green
-   tiles; sizes and the serif titles are unchanged. Nothing on it takes
-   focus. */
+/* "How it works" on the deep green band (owner, 2026-12-27), in the
+   accent's own family so the two bands read as related but distinct: this
+   one explains, the near-black one asks. The steps are raised green tiles;
+   sizes and the serif titles are unchanged. Nothing on it takes focus.
+   Later the same day the green went full width with square ends
+   (`.landing-bleed`); it was a rounded panel with the tiles inset 32px, and
+   they now sit on the page's edges like every section's content. */
 .landing-how {
-  padding: var(--landing-inset);
-  border-radius: var(--radius-card);
-  background: var(--color-band-green);
+  --bleed-bg: var(--color-band-green);
   color: var(--color-band-green-ink);
+}
+/* In dark the green band and the tint bands are the same lightness (1.02:1,
+   computed), so where they would touch they read as one slab. Dark mode puts
+   a strip of paper above and below the green instead (green against paper
+   1.25:1, the surface step it always had). Light keeps them touching
+   (green against tint 10.2:1). */
+:root[data-theme="dark"] .landing-how {
+  margin-block: var(--space-xl);
 }
 .landing-how .landing-h2,
 .landing-how .landing-step-title {
@@ -378,6 +469,9 @@
   border-radius: var(--radius-card);
   background: var(--color-tint);
 }
+/* The home page's "What you get" is a full-width tint band now
+   (`.landing-get`, 2026-12-27); `.landing-wyg` above stays the rounded tint
+   panel the platform pages use. */
 .landing-wyg-list {
   margin: var(--space-md) 0 0;
   display: grid;
@@ -395,6 +489,165 @@
   color: var(--color-ink);
 }
 
+/* "It reads the screen as well as the sound" (SaidAndShown, 2026-12-27):
+   two plain columns on the tint band, not a result. No card, no tabs, no
+   title bar; speech in the reading serif inside quotes, screen text in the
+   UI face at 600, so the two read as different kinds of text. Hairlines
+   between lines use the strong border, which holds on tint. */
+.landing-said__grid {
+  margin-top: var(--space-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+}
+.landing-said__col {
+  min-width: 0;
+}
+.landing-said__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding-bottom: var(--space-xs);
+  border-bottom: var(--rule-w) solid var(--color-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.landing-said__head svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.landing-said__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-said__lines li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: var(--space-xs);
+  align-items: baseline;
+  padding-block: var(--space-xs);
+  border-bottom: var(--rule-w) solid var(--color-border-strong);
+  overflow-wrap: anywhere;
+}
+.landing-said__time {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.landing-said__lines[data-kind="said"] li > span:last-child {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.landing-said__lines[data-kind="shown"] li > span:last-child {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+}
+.landing-said__note {
+  margin: var(--space-md) 0 0;
+  max-width: var(--measure);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+/* "What it’s good for" (2026-12-27): four kinds of video on paper, each a
+   serif name over one line, under a hairline. Not cards, so they don't read
+   as more links, and nothing here is a quote or a count. */
+.landing-uses__list {
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md) var(--space-lg);
+}
+.landing-uses__list li {
+  min-width: 0;
+  padding-top: var(--space-sm);
+  border-top: var(--rule-w) solid var(--color-border-strong);
+}
+.landing-uses__title {
+  margin: 0 0 var(--space-2xs);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--color-ink);
+}
+.landing-uses__text {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+/* Link cards (2026-12-27; were `.pp-more` in platform.css): the platform
+   pages' "Also works with" and the home page's "Works with". The whole card
+   is the link; a surface card on paper or tint, the accent edge on hover. */
+.landing-links {
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.landing-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  height: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+  text-decoration: none;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+.landing-link b {
+  display: block;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.landing-link svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.landing-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .landing-link:hover {
+    border-color: var(--color-accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-link {
+    transition: none;
+  }
+}
+
 /* The closing band: near-black in light mode, raised tint in dark. */
 .landing-band {
   margin-top: var(--space-xl);
@@ -406,6 +659,10 @@
   border-radius: var(--radius-card);
   background: var(--color-band);
   color: var(--color-band-ink);
+}
+/* On the home page the questions' own bottom padding is the gap. */
+.landing-section + .landing-band {
+  margin-top: 0;
 }
 .landing-band-title {
   margin: 0;
@@ -426,6 +683,20 @@
   .landing-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .landing-section {
+    padding-block: 4rem;
+  }
+  .landing-said__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xl);
+  }
+  .landing-uses__list,
+  .landing-links.landing-links--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landing-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .landing-wyg-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -437,7 +708,6 @@
   .landing-block {
     margin-top: 4.5rem;
   }
-  .landing-how,
   .landing-wyg,
   .landing-band {
     margin-top: var(--space-xl);
@@ -447,6 +717,10 @@
 @media (min-width: 60rem) {
   .landing {
     padding-top: 5rem;
+  }
+  .landing-uses__list,
+  .landing-links.landing-links--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .landing-hero {
     grid-template-columns: minmax(0, 1fr) minmax(0, 30.5rem);
@@ -471,13 +745,10 @@
   .landing-hero {
     min-height: 100cqb;
   }
-  /* Keep the process content-sized so the benefits follow without a full
-     screen of whitespace. The scroll container already clears the nav.
-     The green band (2026-12-27) keeps the old 32px gap under the hero as
-     margin, outside the panel, where it was padding before. */
-  .landing > #how {
-    margin-top: var(--space-lg);
-    scroll-margin-top: var(--space-md);
+  /* The first band starts at the fold (2026-12-27): the hero is exactly
+     the visible band tall, so no gap is added under it. */
+  .landing-hero + .landing-section {
+    margin-top: 0;
   }
 }
 

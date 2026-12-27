@@ -428,6 +428,40 @@ A one-line "By analyzing, you agree to the Terms." under Analyze link was
 added and removed the same day (owner decision): the required checkbox
 already records acceptance. `.link-row` is back to three grid areas.
 
+## Out-of-runs block under the link box (2026-12-27)
+
+On a phone the "Analyzing is paused" block (`#intake-blocked`) used to load
+above the link field and drop it about 170px (coordinator report). The
+pre-paint `data-runs-spent` stamp already reserved it for a returning spent
+visitor (`blockedHeld`, `.intake-blocked-ghost`, `infrastructure/layoutHints.ts`,
+since 2026-11-14), so the drop was most likely the case nothing can
+reserve: a first visit, an expired or cleared stamp, or a faked count that
+never wrote one. The stand-in itself measured fine (below). The move applies at every width, not only phones.
+The block now sits under the link box, after the capability note and before
+the "or" divider: right under the disabled "Analyze link" it explains. When
+it arrives it pushes only the file area and the Terms box, both paused with
+it; the Terms box stays at the bottom. The stand-in moved with it, so a
+returning spent visitor still sees no move. Visitors with runs left never
+get either. Margin flipped to `var(--space-sm) 0 0` (the divider's 1.25rem
+follows). Markup move and one margin; nothing else.
+
+**Measured** (production build, count faked 1.5 s late, layout-shift
+entries recorded from load):
+
+| Case | 390 | 320 | 1440 |
+| --- | --- | --- | --- |
+| First visit, out of runs | field still; block pushes divider, file area and Terms 114px | field moves down 19px (see below) | field still; things under it move 115px |
+| Returning, out (stamp matches the offer) | CLS 0 | CLS 0 | CLS 0 |
+| Runs left | field still (only the sample link repaints) | same | same |
+
+The 19px at 320 is not the block: the head sentence "You’ve used today’s 3
+runs. Resets at …" takes two lines at 320 where the first-visit stand-in
+("3 of 3 runs left today …") takes one. Reserving two lines would move
+visitors with runs left up instead, so it is left. A stamp that names the
+wrong offer (stamp `sign-in`, server says key) leaves a 56px gap that closes
+under the field; that only happens when sign-in is switched off between
+visits.
+
 ## UX fix spec, batch b (2026-11-14)
 
 - **Link label** is "Paste a public link" (placeholder unchanged).
@@ -597,3 +631,5 @@ day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
 - 2026-12-27 · frontend agent · link field accepts a link without https:// and picks the link out of pasted text (`domain/mediaLink.ts`, `parseMediaLink`); only http/https; new link messages; field shows the cleaned link on submit
 - 2026-12-27 · frontend agent · owner decision: the Terms box stays at the bottom of the card (a move to the top was tried and reverted the same day)
 - 2026-12-27 · frontend agent · Analyze head (owner): allowance and links as two right-aligned lines beside "New analysis", sample link off its own row (card up 56px at 1440x900); phones stack them under the title; see free-runs.md "Analyze head"
+- 2026-12-27 · frontend agent · out-of-runs block moved under the link box so its arrival never drops the field (a first visit has no stamp to reserve it); the stand-in moved with it
+- 2026-12-27 · frontend agent · measured on a production build: field still at 390 and 1440 on a first visit, CLS 0 for a returning spent visitor, 19px at 320 from the head sentence (not the block)

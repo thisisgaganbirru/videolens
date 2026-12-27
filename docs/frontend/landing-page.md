@@ -12,7 +12,10 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 |---|---|
 | `frontend/app/page.tsx` | `/`: inlines `LANDING_REDIRECT_SCRIPT`, then `<LandingScreen />`; imports `landing.css` |
 | `frontend/app/app/page.tsx` | `/app`: the tool (Suspense, fallback `<HomeScreen activeTab="analyze" />`, then `<RoutedHomeScreen />`), plus the 5d splash and Welcome (see `first-run.md`) |
-| `frontend/components/LandingScreen.tsx` | Server component: hero, sample card, How it works, What you get, Questions (`FAQ`), closing band, footer, dock |
+| `frontend/components/LandingScreen.tsx` | Server component: hero (paste box), sample card, said / on screen, How it works, What you get, What it’s good for (`USES`), Works with, Questions (`FAQ`), closing band, footer, dock |
+| `frontend/components/LinkStart.tsx` | Client: the paste box, shared with the platform pages (2026-12-27; props for the button, next line, empty hint and a slot under it; ids from `useId`) |
+| `frontend/components/SaidAndShown.tsx` | Server: "It reads the screen as well as the sound", two columns read from `SAMPLE_ANALYSIS` (2026-12-27) |
+| `frontend/components/PlatformLinks.tsx` | `PLATFORM_PAGES` and the `MoreLink` card, shared with the platform pages (2026-12-27) |
 | `frontend/components/LandingStartDock.tsx` | Client: the phone's sticky "Start analyzing" (2026-12-27) |
 | `frontend/application/useScrollEdges.ts` | Shared hook: which ends of the sample's tab row have more (edge fades) |
 | `frontend/components/SampleResult.tsx` | Client: the sample results card with working ARIA tabs (TL;DR, Notes, Transcript, On-screen); takes a `timeline` slot under the title |
@@ -328,6 +331,129 @@ the starts of segments 1 to 3 (0:07 "Rice first", 0:15 "Chickpeas in",
   card ends at 714 and the hero still fills the first screen.
 - `public/og/home.png` does not show the card; not redrawn.
 
+## Round five (2026-12-27): paste box, said / on screen, full-width bands
+
+**Measured** on a production build of this code (scratch clone, served on
+127.0.0.1, free-runs count faked in the browser, no runs started):
+
+- No sideways scroll: `scrollWidth - clientWidth` is 0 on the scroller, the
+  frame and the document at 1440 (classic 15px bar), 1024, 768, 390, 360 and
+  320, light and dark, on `/`, the three platform pages and `/mcp`.
+- Band edges: sampled pixels at x = 0 and the last column (under the
+  scrollbar too) are the band's colour on every band, at 1440 and 390,
+  light and dark. Light: paper, tint, green, tint, paper, tint, paper. Dark:
+  a paper strip above and below the green, as intended.
+- Headline: 1440 three lines (last line "and clean notes."), 1024 four
+  (two words last), 768 two (four last), 390 three (three last), 360 and 320
+  four (two last). No lone last word.
+- Fold: 1440x900, box 592 to 644 and button beside it, footer at 843.
+  390x844, box 412 to 464, button 472 to 524, footer at 771. At 320x640 the
+  box shows but the button (540 to 592) sits under the footer (558); not
+  asked for, noted.
+- Allowance: no move when the count lands 1.8 s late (1440, 390, 320).
+- Closing band button 156 x 50 at every width (padding 24px, nowrap).
+- Hero submits (1440 and 390): a full link, one without `https://` and a
+  caption with a link all open `/app` with the link filled in and the Terms
+  box still ticked; no `POST /api/runs`. Empty shows the hint (not an
+  alert); plain text shows the alert with `aria-invalid`.
+- Phone dock (390, 320): hidden at the top, shown at How it works, hidden at
+  the closing band, hidden again back at the top. Button 358 x 50 / 288 x 50.
+- Focus: 2px accent outline on the box button, the file link (44px tall),
+  the four link cards and the band button. Reduced motion: transitions off.
+- Steps, old inset layout (tiles 32px in from the band) against now, width x
+  height, gap 16px in both:
+
+  | Width | Before | After | Lines (text) before / after |
+  | --- | --- | --- | --- |
+  | 1440 | 363 x 188 (160 to 1280) | 384 x 188 (128 to 1312) | 2,2,2 / 2,2,2 |
+  | 1024 | 282 x 213 | 303 x 213 | 3,2,3 / 3,2,3 |
+  | 768 | 204 x 296, titles on 2 lines | 225 x 245, titles on 1 (middle 2) | 5,3,4 / 4,3,4 |
+  | 390 | 310 x 197/172/197 | 358 x 172 | 3,2,3 / 2,2,2 |
+  | 320 | 240 x 197/229/197 | 288 x 197/172/197 | 3,3,3 / 3,2,3 |
+
+  Same height or shorter at every width; no line gets longer.
+- Screenshots (DPR 2, whole inner scroller): home-desktop, home-desktop-dark,
+  home-phone, home-top, tiktok-desktop, kept outside the repo.
+
+Owner brief after comparing the page with a test page. Order now: hero ·
+said / on screen (tint) · How it works (green) · What you get (tint) · What
+it’s good for (paper) · Works with (tint) · Questions (paper) · closing band.
+Full-width bands alternate with paper so the sections tell apart.
+
+- **Headline** "Turn any short video into a transcript and clean notes." The
+  page title, description and link preview follow (`app/page.tsx`,
+  `public/og/home.png`, `seo-and-discovery.md`). `og.png` (the site-wide
+  fallback) still has the old line, which is still true; not re-rendered.
+- **Paste box** (`LinkStart`, the platform pages' box with props) replaces
+  the two hero buttons. Label "Paste a video link", button "Start analyzing"
+  (it keeps `data-landing-start`, so `LandingStartDock` still watches the
+  hero's button and the band's). It opens `/app?url=…` like a share: the field
+  is filled, nothing runs, the terms box keeps its remembered state. An empty
+  submit shows a hint in the body colour, not red and not an alert: "Paste a
+  video link here first. In most apps it’s under Share, then Copy link." A
+  bad link still gets the error. Under the box: "Or add an MP3, MP4 or MOV
+  file" (44px link to `/app`), then the allowance lines, unchanged (their
+  reserved height is untouched). "See how it works" is gone: the next band
+  is one scroll away.
+- **Lede** no longer lists the four outputs (the headline names two,
+  What you get all four): "Paste a public link from TikTok, Instagram, YouTube
+  or many other sites. You also get the text shown on screen and a short
+  summary." Sites: the "Which links work?" answer.
+- **Said / on screen** (`SaidAndShown`). Two plain columns on the tint band,
+  deliberately not a result: no tabs, no card, no title bar (the real result
+  keeps screen text in its own tab, and the owner objected to an example
+  that mixed them; the hero's sample card is unchanged). Lines and times are
+  read from `SAMPLE_ANALYSIS`: the first four `transcript_segments` and all
+  four `screen_text_segments`. The note "The oven temperature is never said.
+  It is only on screen." was checked: "400°F / 200°C" (0:31) is in no
+  transcript segment.
+- **How it works**: only the background changed. The green runs the
+  scrolling band's full width, square ends, through `.landing-bleed`: a
+  spread `box-shadow` clipped to the section's height by `clip-path`, which
+  is ink overflow and so cannot add sideways scroll (a wider box did: 15px at
+  1440 with a classic bar). Steps, numbers, words and sizes as before. Their
+  edges moved from 160 to 1280 at 1440 (inset 32px inside the old rounded
+  panel) to 128 to 1312, the nav's content edges, like every other
+  section's content now.
+- **What you get** is a tint band instead of the rounded tint panel; the four
+  rows are unchanged. `.landing-wyg` (the panel) stays for the platform pages.
+- **What it’s good for**: four kinds of video, each naming only an output
+  that exists. Not testimonials or usage data, so the heading does not say
+  "people use".
+
+  | Line | Checked against |
+  |---|---|
+  | Recipes: amounts and steps, even ones only shown on screen | `screen_text`, the On-screen tab |
+  | Tutorials: commands and code from the screen as text you can copy | On-screen tab ("Text, code and charts from the frames"), Copy on a result |
+  | Study: a short lesson as notes you can read again later | `markdown` notes, History in this browser (`historyStore.ts`) |
+  | Research: quote what was said, with the time each line starts | `transcript_segments` |
+- **Works with** (items 6 and 7 combined in one tint band): the three
+  platform pages as link cards with their own one-liners (`PLATFORM_PAGES`),
+  and a fourth card "Use it from your AI assistant" to `/mcp`: "Ask about a
+  video in Claude Code, Claude Desktop, Cursor or Codex, with a free
+  VideoLens account." Only the four apps `/mcp` sets up today
+  (`app/mcp/page.tsx`, `ConnectSetup.tsx`, `docs/mcp.md`); not ChatGPT,
+  claude.ai or phones (`docs/mcp-online.md` is not live). The account clause
+  is there because MCP needs one (`docs/mcp.md`). Cards: `.landing-links` /
+  `.landing-link` (were `.pp-more` in `platform.css`); one column on phones,
+  two from 48rem, four from 60rem.
+- **Dark mode**: tint and the dark green are 1.02:1 apart (computed), so in
+  dark the green band gets 48/64px of paper above and below instead of
+  touching the tint bands; light keeps them touching (10.2:1). Contrast on
+  tint, computed: ink 15.02 / 13.20, ink-2 9.26 / 9.27, muted 5.27 / 5.70,
+  accent icon 4.22 / 6.11 (graphic, needs 3). Surface link cards on dark
+  tint are a faint step (1.13:1); their text carries them.
+- **Spacing**: sections are `.landing-section` (48px top and bottom on
+  phones, 64px from 48rem) and touch each other; the first band starts at
+  the fold on desktop (the hero is still exactly the visible band) and 48px
+  under the sample card on phones. The closing band follows the questions'
+  own bottom padding.
+- **Cut or merged**: the hero's two buttons (`.landing-actions` and its
+  container query deleted); the output list in the lede; "See how it works";
+  How it works' 32px inner inset. Not cut: the steps' words (the brief said
+  only the background changes), What you get's four rows (the only place
+  TL;DR and Notes are described), the questions.
+
 ## Known issues
 
 - **The Capacitor `/app` → `/app.html` hop is untested on a device.** It
@@ -382,3 +508,5 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · `text-wrap: balance` on the hero title, section titles, step titles, the band title and the sample card title
 - 2026-12-27 · frontend agent · questions centred like `/mcp`'s through one shared `.faq-list` (globals.css); "How it works" on a deep green band (`--color-band-green*`), steps as raised tiles; sample card timeline (length and three moments from `transcript_segments`, server component); sticky phone button ring
 - 2026-12-27 · claude (project thread) · `landing.css` is also loaded by the three platform pages (`platform-pages.md`), so renaming a `.landing-*` or `.sample-*` class changes them too; their routes added to `EXPORTED_ROUTES`
+- 2026-12-27 · frontend agent · round five: headline with "transcript" (title, description, `og/home.png`); paste box (`LinkStart`) in place of the hero buttons with an empty-submit hint and a file link; said / on screen section from `SAMPLE_ANALYSIS`; How it works green at full width (`.landing-bleed`), steps on the page's edges; What you get as a tint band; What it’s good for; Works with (platform cards + MCP card); sections alternate paper and tint
+- 2026-12-27 · frontend agent · round five measured on a production build (overflow, band edges, headline wraps, fold, submits, dock, focus, step sizes before and after); leftover `.landing-btn` fragment and its stray brace removed from `landing.css`

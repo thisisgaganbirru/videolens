@@ -14,6 +14,28 @@ import { useScrollEdges } from "@/application/useScrollEdges";
 
 export type Line = { time: string; text: string };
 
+/* Command-line flags stay whole (2026-12-27). Browsers may break a line after
+   a hyphen, so on a phone "git log --oneline" wrapped as "--" and "oneline".
+   No CSS property turns that break off for one word, so each word with a
+   double hyphen goes in a nowrap span; the words are short, so nothing
+   scrolls sideways at 320. */
+function Words({ text }: { text: string }) {
+  if (!text.includes("--")) return <>{text}</>;
+  return (
+    <>
+      {text.split(/(\S*--\S*)/).map((part, index) =>
+        part.includes("--") ? (
+          <span key={index} className="pp-nobreak">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 export type Example = {
   title: string;
   takeaway: string;
@@ -31,7 +53,9 @@ function Lines({ lines }: { lines: Line[] }) {
       {lines.map((line) => (
         <li key={line.time}>
           <span className="sample-time">{line.time}</span>
-          <span>{line.text}</span>
+          <span>
+            <Words text={line.text} />
+          </span>
         </li>
       ))}
     </ol>
@@ -51,9 +75,13 @@ export default function ExampleResult({ example }: { example: Example }) {
         <>
           <div className="takeaway">
             <span className="takeaway-label">Key takeaway</span>
-            <p className="takeaway-text">{example.takeaway}</p>
+            <p className="takeaway-text">
+              <Words text={example.takeaway} />
+            </p>
           </div>
-          <p className="sample-text">{example.summary}</p>
+          <p className="sample-text">
+            <Words text={example.summary} />
+          </p>
         </>
       ),
     },
@@ -62,7 +90,9 @@ export default function ExampleResult({ example }: { example: Example }) {
       panel: (
         <ul className="pp-notes">
           {example.notes.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <Words text={item} />
+            </li>
           ))}
         </ul>
       ),

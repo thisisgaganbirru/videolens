@@ -4825,8 +4825,10 @@ h3 {
      card (the banner above the headline is off screen once the form is
      scrolled to). Neutral, not danger: nothing the user did was rejected.
      The disabled controls point at it with aria-describedby. */
+  /* Under the link box since 2026-12-27 (it was above it, with the gap
+     below); the "or" divider keeps its own 1.25rem under it. */
   .intake-blocked {
-    margin: 0 0 var(--space-sm);
+    margin: var(--space-sm) 0 0;
     padding: 0.625rem 0.875rem;
     border-radius: var(--radius-control);
     background: var(--color-tint);

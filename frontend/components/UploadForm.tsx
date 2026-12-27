@@ -380,19 +380,6 @@ export default function UploadForm({
           {submitError}
         </p>
       ) : null}
-      {blocked ? (
-        /* UX fix spec (2026-11-14): the one way out, in the order the
-           business wants it offered: sign in (signed out, where sign-in
-           works), upgrade (a free account where the plan is sold), else the
-           Gemini key. One green button at most; Analyze link is disabled, so
-           this is the screen's one enabled filled button. */
-        <BlockedBlock id="intake-blocked" offer={blockedOffer} paidRunsPerDay={paidRunsPerDay} onApiKey={openApiKey} onAccount={openAccount} />
-      ) : blockedHeld ? (
-        <div className="intake-blocked-ghost" aria-hidden="true" inert>
-          <BlockedBlock offer="key" />
-          <BlockedBlock offer="sign-in" />
-        </div>
-      ) : null}
       {/* noValidate: the field is type="url" for the keyboard and autofill,
           but the browser's own "Please enter a URL." bubble would pre-empt
           the app's messages below (refinement 2, #4). submitUrl validates. */}
@@ -442,6 +429,26 @@ export default function UploadForm({
           />
         </div>
       )}
+
+      {/* Under the link box, not above it (2026-12-27): on a phone the block
+          arrived above the field once the count landed and dropped the field
+          about 170px on a first visit, where no stamp can reserve it. Here it
+          sits right under the disabled "Analyze link" it explains and pushes
+          only the file area and terms box, both paused with it. A returning
+          spent visitor still gets the unseen stand-in in the same place. */}
+      {blocked ? (
+        /* UX fix spec (2026-11-14): the one way out, in the order the
+           business wants it offered: sign in (signed out, where sign-in
+           works), upgrade (a free account where the plan is sold), else the
+           Gemini key. One green button at most; Analyze link is disabled, so
+           this is the screen's one enabled filled button. */
+        <BlockedBlock id="intake-blocked" offer={blockedOffer} paidRunsPerDay={paidRunsPerDay} onApiKey={openApiKey} onAccount={openAccount} />
+      ) : blockedHeld ? (
+        <div className="intake-blocked-ghost" aria-hidden="true" inert>
+          <BlockedBlock offer="key" />
+          <BlockedBlock offer="sign-in" />
+        </div>
+      ) : null}
 
       <div className="divider" aria-hidden="true">
         or

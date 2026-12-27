@@ -50,8 +50,8 @@ const BOARDS = [
   {
     out: "og/home.png",
     eyebrow: "Notes from short video",
-    title: "Turn any short video into clean notes.",
-    lede: "Paste a link or add a file. You get a transcript, the text on screen, a short summary and notes you can keep.",
+    title: "Turn any short video into a transcript and clean notes.",
+    lede: "Paste a TikTok, Instagram or YouTube link, or add a file.",
     chips: DEFAULT_CHIPS,
   },
   {

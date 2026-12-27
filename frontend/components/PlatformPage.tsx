@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import LandingAllowance from "@/components/LandingAllowance";
 import LandingStartDock from "@/components/LandingStartDock";
 import LinkStart from "@/components/LinkStart";
+import { MoreLink, PLATFORM_PAGES, type Platform } from "@/components/PlatformLinks";
 import ExampleResult, { type Example } from "@/components/ExampleResult";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 
@@ -24,8 +25,6 @@ import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
  * labelled as examples, no numbers nobody checked. Where each claim comes
  * from: docs/frontend/platform-pages.md. */
 
-export type Platform = "tiktok" | "instagram" | "youtube";
-
 type PlatformPageProps = {
   platform: Platform;
   eyebrow: string;
@@ -40,27 +39,6 @@ type PlatformPageProps = {
   /** Who we are not. The brand owner's name as they write it. */
   notAffiliated: string;
 };
-
-const PAGES: { platform: Platform; href: string; title: string; text: string }[] = [
-  {
-    platform: "tiktok",
-    href: "/tiktok-transcript",
-    title: "TikTok transcript",
-    text: "What was said, plus the captions and labels on the video.",
-  },
-  {
-    platform: "instagram",
-    href: "/instagram-reel-transcript",
-    title: "Instagram Reel transcript",
-    text: "Reels, and carousels read slide by slide.",
-  },
-  {
-    platform: "youtube",
-    href: "/youtube-shorts-transcript",
-    title: "YouTube Shorts transcript",
-    text: "Shorts and other short videos, with or without captions.",
-  },
-];
 
 export default function PlatformPage({
   platform,
@@ -142,8 +120,8 @@ export default function PlatformPage({
             <h2 id="pp-more-title" className="landing-h2">
               Also works with
             </h2>
-            <ul className="pp-more">
-              {PAGES.filter((page) => page.platform !== platform).map((page) => (
+            <ul className="landing-links">
+              {PLATFORM_PAGES.filter((page) => page.platform !== platform).map((page) => (
                 <MoreLink key={page.href} {...page} />
               ))}
               <MoreLink
@@ -177,24 +155,11 @@ export default function PlatformPage({
   );
 }
 
-function MoreLink({ href, title, text }: { href: string; title: string; text: string }) {
-  return (
-    <li>
-      <Link href={href} className="pp-more__link">
-        <span>
-          <b>{title}</b>
-          <span>{text}</span>
-        </span>
-        <ArrowRight aria-hidden="true" />
-      </Link>
-    </li>
-  );
-}
-
-/** The green band of numbered steps, for the pages that have some. */
+/** The green band of numbered steps, for the pages that have some. Full
+ *  width and in the home page's band colours (`.landing-bleed`, 2026-12-27). */
 export function Steps({ id, title, steps }: { id: string; title: string; steps: { title: string; text: string }[] }) {
   return (
-    <section className="landing-block pp-steps" aria-labelledby={id}>
+    <section className="landing-block landing-bleed pp-steps" aria-labelledby={id}>
       <h2 id={id} className="landing-h2">
         {title}
       </h2>

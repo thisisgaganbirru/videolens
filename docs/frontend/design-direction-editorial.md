@@ -60,8 +60,10 @@ behind "How it works". Why two bands: the near-black closing band asks for
 the click; the green one carries the explanation, in the accent's own family
 (#1A7F37 taken deep) so it reads as ours without competing with the green
 buttons. No orange, navy or gold. The steps sit on it as `-raised` tiles.
-Built like the closing band (rounded `--radius-card`, same outer edges and
-inset). Contrast (WCAG 2.x, computed): ink on band / tile 12.27 / 9.45 (L),
+Built like the closing band at first (rounded `--radius-card`, same outer
+edges and inset); since round five (2026-12-27) it runs the scrolling band's
+full width with square ends (`.landing-bleed`), and TikTok's steps band uses
+the same tokens. Contrast (WCAG 2.x, computed): ink on band / tile 12.27 / 9.45 (L),
 13.00 / 11.23 (D); ink-2 (step text) 9.11 / 7.01 (L), 9.13 / 7.89 (D);
 accent (step numbers) 7.99 / 6.15 (L), 7.94 / 6.86 (D). Band against dark
 paper 1.25, so in dark it is a deep green surface step, not a glow. The
@@ -187,3 +189,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-12-27 · frontend agent · quote-mark rule: curly in visible text; the two backend-matched strings that stay straight
 - 2026-12-27 · frontend agent · `--color-band-green` family (deep green "How it works" band) with computed contrast and why there are two bands; `--measure-legal` for the left-aligned legal pages
 - 2026-12-27 · frontend agent · legal pages at full width with two-column sections (owner: "full width, not a narrow column"); `--measure-legal` deleted
+- 2026-12-27 · frontend agent · green band full width with square ends (`.landing-bleed`, landing.css); the TikTok page's steps band moved onto the `--color-band-green*` tokens (its own copies deleted)

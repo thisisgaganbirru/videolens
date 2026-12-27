@@ -285,7 +285,8 @@ to break after the headline below 32rem): one line at 360 and up, two at 320.
 
 **Out-of-runs block** (`UploadForm` `blockedOffer`, computed in
 `HomeScreen`): `#intake-blocked` is a `div` with "Analyzing is paused until
-your runs reset." and one way out:
+your runs reset." and one way out. Since 2026-12-27 it sits under the link
+box, before the "or" divider (it was above the field; see `upload-form.md`):
 
 | `blockedOffer` | When | Actions |
 |---|---|---|
@@ -508,3 +509,4 @@ real-event case.
 - 2026-11-26 · frontend agent · Android QA run 25b: note on the capabilities reconnect fix (the strip's sign-in hint depends on the `auth` row) and why the run 25 synthetic `online` check missed the real-event race
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-27 · frontend agent · Analyze head (owner): allowance sentence and "Sign in for 10 a day · See a sample result" as two right-aligned lines beside the title (stacked under it on phones); sentence is plain text, red when spent; sign-in link moved out of the live region (`FreeRunsSignInLink`); stale monthly wording marked superseded against the code
+- 2026-12-27 · frontend agent · out-of-runs block now under the link box (upload-form.md)

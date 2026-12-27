@@ -5,19 +5,6 @@
  * frame, hero, example card, tint panel, questions, closing band and phone
  * button. Everything here is `.pp-`, so nothing reaches the landing page. */
 
-.pp {
-  /* The green steps band. Same idea as the landing page's "How it works". */
-  --pp-band: #113d20;
-  --pp-band-card: #1a4f2c;
-  --pp-band-ink: #ffffff;
-  --pp-band-ink-2: #d5e6d9;
-  --pp-band-num: #7ee787;
-}
-:root[data-theme="dark"] .pp {
-  --pp-band: #12301a;
-  --pp-band-card: #1a4025;
-}
-
 /* ---- hero ----
    Its own height, not the landing's full first screen: these pages are read
    from a search result, and the next section should be in reach. */
@@ -38,42 +25,8 @@
 .pp .landing-lede {
   text-wrap: pretty;
 }
-.pp-start {
-  margin-top: var(--space-md);
-  max-width: 34rem;
-}
-.pp-start__label {
-  display: block;
-  margin-bottom: var(--space-2xs);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.pp-start__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-.pp-start__row .field {
-  flex: 1 1 15rem;
-}
-.pp-start__btn {
-  min-height: 3.25rem;
-  flex: 0 0 auto;
-}
-.pp-start__next,
-.pp-start .error-note {
-  margin: var(--space-2xs) 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-.pp-start__next {
-  color: var(--color-muted);
-}
-@media (max-width: 29.99rem) {
-  .pp-start__btn {
-    flex: 1 1 100%;
-  }
-}
+/* The paste box (`LinkStart`) is styled in landing.css since 2026-12-27,
+   when the home page's hero took it too. */
 
 /* ---- example result: the landing's card, plus a notes list and one line ---- */
 .pp-notes {
@@ -89,6 +42,10 @@
 }
 .pp-notes li::marker {
   color: var(--color-muted);
+}
+/* A command-line flag never breaks after its dashes (ExampleResult `Words`). */
+.pp-nobreak {
+  white-space: nowrap;
 }
 .pp-example-note {
   margin: 1.25rem 0 0;
@@ -110,7 +67,6 @@
   text-wrap: pretty;
 }
 .pp-cards,
-.pp-more,
 .pp-links,
 .pp-steps ol {
   margin: var(--space-md) 0 0;
@@ -144,11 +100,14 @@
   text-wrap: pretty;
 }
 
+/* The green steps band: the home page's "How it works" colours and its
+   full width (`.landing-bleed` in landing.css), 2026-12-27. It was a rounded
+   panel with its own copies of the greens. Tiles, text and three columns as
+   before; the content keeps the page's edges (128 to 1312 at 1440). */
 .pp-steps {
-  padding: var(--landing-inset);
-  border-radius: var(--radius-card);
-  background: var(--pp-band);
-  color: var(--pp-band-ink);
+  --bleed-bg: var(--color-band-green);
+  padding-block: var(--space-xl);
+  color: var(--color-band-green-ink);
 }
 .pp-steps .landing-h2 {
   color: inherit;
@@ -156,18 +115,18 @@
 .pp-steps li {
   padding: var(--space-md);
   border-radius: var(--radius-poster);
-  background: var(--pp-band-card);
+  background: var(--color-band-green-raised);
 }
 .pp-steps li > span {
   display: block;
   margin-bottom: var(--space-2xs);
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--pp-band-num);
+  color: var(--color-band-green-accent);
   font-variant-numeric: tabular-nums;
 }
 .pp-steps p {
-  color: var(--pp-band-ink-2);
+  color: var(--color-band-green-ink-2);
 }
 
 /* which links work */
@@ -362,43 +321,8 @@
   text-align: center;
 }
 
-/* ways on */
-.pp-more__link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  height: 100%;
-  box-sizing: border-box;
-  padding: var(--space-md);
-  background: var(--color-surface);
-  border: var(--rule-w) solid var(--color-rule);
-  border-radius: var(--radius-card);
-  color: var(--color-ink-2);
-  line-height: 1.5;
-  text-decoration: none;
-  transition: border-color var(--dur-short) var(--ease-out);
-}
-.pp-more__link b {
-  display: block;
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.pp-more__link svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-accent);
-}
-.pp-more__link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-@media (hover: hover) {
-  .pp-more__link:hover {
-    border-color: var(--color-accent);
-  }
-}
+/* ways on: `.landing-links` / `.landing-link` in landing.css (shared with the
+   home page's "Works with", 2026-12-27) */
 .pp-independent {
   margin: var(--space-md) 0 0;
   font-size: 0.875rem;
@@ -408,7 +332,6 @@
 
 @media (min-width: 48rem) {
   .pp-cards,
-  .pp-more,
   .pp-steps ol,
   .pp-qa {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -423,10 +346,5 @@
   .pp-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 30.5rem);
     gap: 4rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pp-more__link {
-    transition: none;
   }
 }
