@@ -315,7 +315,12 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      during render, no effect: the form itself applies whatever it is handed. */
   const [againPrefill, setAgainPrefill] = useState<SharedUrl | null>(null);
   const [fromHistory, setFromHistory] = useState(false);
-  const [viewingSample, setViewingSample] = useState(false);
+  /* The built-in sample, stamped with the share that was current when it was
+     opened. A link shared in while it is up is a different object, so the
+     sample gives way to the intake holding that link. Derived during render,
+     like the prefill above: the share effect's `reset()` leaves an idle run
+     idle, so nothing else would close it. */
+  const [sample, setSample] = useState<{ openedWith: SharedUrl | null } | null>(null);
   /* Opened from the account's saved runs, rather than this browser's own
      (2026-11-14): decides which "where it is kept" line the result shows. */
   const [openedSaved, setOpenedSaved] = useState(false);
@@ -329,7 +334,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const startOver = () => {
     setFromHistory(false);
     setOpenedSaved(false);
-    setViewingSample(false);
+    setSample(null);
     setDismissedShare(sharedUrl);
     setAgainPrefill(null);
     reset();
@@ -339,7 +344,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const analyzeAgain = () => {
     setFromHistory(false);
     setOpenedSaved(false);
-    setViewingSample(false);
+    setSample(null);
     setDismissedShare(sharedUrl);
     setAgainPrefill(againUrl ? { url: againUrl, receivedAt: Date.now() } : null);
     reset();
@@ -373,10 +378,10 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      shown under a scrolled progress view, began part-way down. Layout effect:
      before paint, so the old offset is never drawn. Both scrollers — the
      section from 32rem up, `.viewport` below it. */
-  const showingSample = status === "idle" && viewingSample;
+  const showingSample = status === "idle" && sample !== null && sample.openedWith === sharedUrl;
   const runPhase =
     status === "idle"
-      ? viewingSample
+      ? showingSample
         ? "result"
         : "intake"
       : status === "complete"
@@ -404,6 +409,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     goToMainTab("analyze", { push: true });
     setFromHistory(true);
     setOpenedSaved(false);
+    /* A run that fails to open returns to idle: the intake shows why, the
+       sample would hide it. */
+    setSample(null);
     void openRun(runId, sourceKind);
   };
 
@@ -415,6 +423,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     if (outcome.kind === "shown" || outcome.kind === "gone") {
       goToMainTab("analyze", { push: true });
       setFromHistory(true);
+      setSample(null);
       setOpenedSaved(outcome.kind === "shown");
     }
     return outcome;
@@ -481,7 +490,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
 
       {activeTab === "analyze" && (
         <main ref={analyzeRef} className="view-scroll" data-view="analyze" aria-label="Analyze">
-          {status === "idle" && !viewingSample && (
+          {status === "idle" && !showingSample && (
             <div className="intake-layout">
               {/* Always in the DOM, empty and zero-height when the deployment
                   is healthy, so the polite live region exists *before* the
@@ -543,7 +552,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                       className="text-link intake-sample-link"
                       onClick={() => {
                         setSourceOpen(false);
-                        setViewingSample(true);
+                        setSample({ openedWith: sharedUrl });
                       }}
                     >
                       See a sample result

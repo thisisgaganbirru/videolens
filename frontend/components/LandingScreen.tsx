@@ -130,7 +130,7 @@ export default function LandingScreen() {
             <dl className="landing-wyg-foot landing-details">
               <div>
                 <dt>Your files</dt>
-                <dd>Your video is deleted when the run finishes. The result is kept for up to an hour, then deleted.</dd>
+                <dd>Your video is deleted when the run finishes. The result is kept for up to an hour, or longer if your plan saves it to your account.</dd>
               </div>
               <div>
                 <dt>Your history</dt>
