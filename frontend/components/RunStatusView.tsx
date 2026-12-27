@@ -21,14 +21,11 @@ interface PipelineStep {
   /** matches the backend `stage` values exactly */
   stage: string;
   label: string;
-  /** "The run stopped while …" */
-  verb: string;
 }
 
 const DOWNLOAD_STEP: PipelineStep = {
   stage: "downloading",
   label: "Downloading",
-  verb: "downloading",
 };
 
 /* Uploads' first frame (ProgressUploadMobile.png). The bytes have already
@@ -37,13 +34,12 @@ const DOWNLOAD_STEP: PipelineStep = {
 const FILE_STEP: PipelineStep = {
   stage: "file_received",
   label: "File received",
-  verb: "receiving the file",
 };
 
 const SHARED_STEPS: PipelineStep[] = [
-  { stage: "normalizing", label: "Normalizing", verb: "normalizing" },
-  { stage: "uploading_to_gemini", label: "Uploading", verb: "uploading" },
-  { stage: "analyzing", label: "Analyzing", verb: "analyzing" },
+  { stage: "normalizing", label: "Normalizing" },
+  { stage: "uploading_to_gemini", label: "Uploading" },
+  { stage: "analyzing", label: "Analyzing" },
 ];
 
 function stepsFor(sourceKind: SourceKind): PipelineStep[] {
@@ -99,6 +95,19 @@ const REFUSED_KEY_PHRASE = "didn't accept your api key";
 
 function mentions(error: string | null | undefined, phrase: string): boolean {
   return !!error && error.toLowerCase().includes(phrase);
+}
+
+/* 2026-12-27 (Max): a run stopped by the length limit did not break, so the
+   same link again, or the same video as a file, fails the same way. Matches
+   `duration_over_limit_message` in backend/app/domain/entitlements.py ("This
+   video is 4:46 long. The limit is 3:00. Sign in for videos up to 10:00.").
+   The server adds its last sentence only when the video would fit. If the
+   wording changes, the ordinary failed view shows. */
+const OVER_LENGTH = / long\. The limit is (\d+):(\d{2})\.( Sign in\b.* for videos up to )?/;
+
+function overLength(error: string | null | undefined): { limitSeconds: number; signInHelps: boolean } | null {
+  const match = error?.match(OVER_LENGTH);
+  return match ? { limitSeconds: Number(match[1]) * 60 + Number(match[2]), signInHelps: Boolean(match[3]) } : null;
 }
 
 function recoveryAdvice(
@@ -270,6 +279,13 @@ interface RunStatusViewProps {
   /** Failed only: the server's count proves this run did not use a free run
    *  (refinement 9, item 8). Never set on the user's own key. */
   freeRunRefunded?: boolean;
+  /** Failed only: opens sign-in. Passed only while signed out where sign-in
+   *  works; used when the video was too long and signing in would allow it. */
+  onSignIn?: () => void;
+  /** The longest video this person can run now, in seconds. Above the limit
+   *  the run was refused under (they have signed in since), trying again
+   *  makes sense. */
+  maxDurationSeconds?: number;
 }
 
 export default function RunStatusView({
@@ -294,6 +310,8 @@ export default function RunStatusView({
   onBackToHistory,
   mediaKind = null,
   freeRunRefunded = false,
+  onSignIn,
+  maxDurationSeconds = 0,
 }: RunStatusViewProps) {
   if (status === "failed" && expired) {
     return (
@@ -338,6 +356,10 @@ export default function RunStatusView({
         : status === "queued"
           ? "queued"
           : "processing";
+
+  const tooLong = mode === "failed" ? overLength(error) : null;
+  const signInFirst = Boolean(tooLong?.signInHelps && onSignIn);
+  const canTryAgain = Boolean(onRetry) && (!tooLong || (!signInFirst && maxDurationSeconds > tooLong.limitSeconds));
 
   const progress = progressCopy(stage, mediaKind, sourceKind);
 
@@ -453,7 +475,12 @@ export default function RunStatusView({
             </p>
           ) : null}
           <div className="run-actions">
-            {mode === "failed" && onRetry ? (
+            {signInFirst ? (
+              <button type="button" className="btn btn-ink" onClick={onSignIn}>
+                Sign in
+              </button>
+            ) : null}
+            {mode === "failed" && canTryAgain ? (
               <button
                 type="button"
                 className="btn btn-ink"
@@ -479,7 +506,11 @@ export default function RunStatusView({
               /* Lost: the run is still going on the server, so this only
                  stops this page watching it (ProgressLostWeb's own label).
                  Failed: there is nothing left to watch. */
-              <button type="button" className="btn btn-secondary" onClick={onReset}>
+              <button
+                type="button"
+                className={`btn ${tooLong && !signInFirst && !canTryAgain ? "btn-ink" : "btn-secondary"}`}
+                onClick={onReset}
+              >
                 {mode === "lost" ? "Stop watching" : "Analyze another"}
               </button>
             ) : null}
@@ -496,9 +527,14 @@ export default function RunStatusView({
 
       <h1 className="run-title">{title}</h1>
       {mode === "failed" ? (
+        /* Where it stopped is on the strip ("Stopped here"), so this only
+           says what to do, in one row on a desktop. */
         <p className="run-lede">
-          {current ? `The run stopped while ${current.verb}. ` : ""}
-          {recoveryAdvice(stage, sourceKind, error)}
+          {tooLong
+            ? error?.includes("videos in this post")
+              ? "The videos in this post are too long."
+              : `This ${mediaKind ?? "video"} is too long.`
+            : recoveryAdvice(stage, sourceKind, error)}
         </p>
       ) : (
         <p className="run-lede" data-steady="true">

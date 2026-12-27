@@ -130,7 +130,7 @@ line used to wrap for some steps and not others, which pushed the strip up to
 
 - `lede` is two parts, `step` (what is happening) and `rest` (what to expect).
   From 46rem they share one row. Below it each starts its own row, and
-  `.run-lede[data-steady]` reserves two rows, or three below 27rem where
+  `.run-lede[data-steady]` reserves two rows, or three below 24.25rem where
   `rest` wraps.
 - Every title and `step` must fit one row at 320px, so keep titles to about 20
   characters and steps to about 36. "Sending your video for analysis",
@@ -140,11 +140,39 @@ line used to wrap for some steps and not others, which pushed the strip up to
   wrapped at 320px and made the strip taller.
 - Desktop windows under 50rem tall get less space above and below, so the page
   fits 1529 x 726 (Windows at 125%) without scrolling.
-- A failed run is a different layout (reason first, strip last) and keeps its
-  longer advice line; it is not held in place.
+- A failed run is a different layout (reason first, strip last), so it is not
+  held in place. Its line is the advice only: "The run stopped while ..." went,
+  because the strip already says "Stopped here", and the two together wrapped.
+  In short desktop windows its frames are 7rem tall so the strip clears the
+  footer.
+- Phones (below 46rem) use tighter gaps, a smaller title, 44px frames and the
+  two buttons side by side (48px tall, equal widths here and on desktop; they
+  wrap if they don't fit), in every
+  state. The failed page used to fill more than half the screen before the
+  strip, which was then cut off by the browser's bars. The strip and the chip
+  are 18.75rem wide, or 70% of the column where that is more. This replaces the
+  "Phone strip" sizes under "UX fix spec, batch c".
+- The failed notice has the look of the strip's failed frame: danger-soft
+  fill, 2px danger border, danger text, in both themes.
 
 These replace the titles, ledes and lost captions quoted in the older sections
 of this file.
+
+## Too long (2026-12-27)
+
+A run stopped by the length limit is recognised by the server's sentence
+(`OVER_LENGTH`, in step with `duration_over_limit_message` in
+`backend/app/domain/entitlements.py`). The red box keeps that sentence; the
+line above it says "This video is too long." and the main button depends on
+what would help:
+
+| case | main button |
+|---|---|
+| signed out, and the server says signing in would allow it | Sign in (opens Account), with Analyze another beside it |
+| the person's limit is higher now (signed in or added a key since) | Try again |
+| anything else, such as over 10 minutes | Analyze another |
+
+Every other failure keeps Try again.
 
 ## Expired run view (refinement 1, #7)
 
@@ -247,3 +275,6 @@ back to "Connection lost".
 - 2026-12-27 · claude (project thread) · progress line reads "Usually under a minute." at every step ("15–45 seconds" had no measurement behind it)
 - 2026-12-27 · frontend agent · `.run-title` uses `text-wrap: balance`; failure and offline copy uses curly apostrophes
 - 2026-12-27 · claude (project thread) · nothing moves between steps: shorter titles, two-part lede with reserved height, one lost caption, tighter spacing in short windows
+- 2026-12-27 · claude (project thread) · failed notice is red like the failed frame; failed line is the advice only; failed page fits 1529 x 726
+- 2026-12-27 · claude (project thread) · compact phone layout: buttons side by side, lower frames, whole strip visible on a failed run with the browser bars showing
+- 2026-12-27 · claude (project thread) · too-long videos: own line, Sign in instead of Try again where it helps, else Analyze another; narrower strip on phones
