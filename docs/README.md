@@ -41,6 +41,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `design-direction-editorial.md` | **The live visual system** (tokens, type, shell modes, contrast table). Read before any UI work |
 | `design-direction-terminal.md` | Superseded history, kept for provenance |
 | `landing-page.md` | The landing page at `/`, the tool's move to `/app`, the pre-paint redirects, the Capacitor `.html` hop |
+| `connect-page.md` | `/mcp`, how to connect the MCP server to an AI app |
 | `first-run.md` | The installed app's cold-start splash and one-time Welcome |
 | `upload-form.md` | The intake form |
 | `run-status-pipeline.md` | The progress view while a run processes |
@@ -141,3 +142,4 @@ someone else's entry.
 - 2026-12-08 · claude (project thread) · indexed backend/resource-links.md
 - 2026-12-27 · claude (project thread) · indexed backend/youtube-links.md
 - 2026-12-26 · claude (project thread) · indexed backend/instagram-accounts.md
+- 2026-12-27 · claude (project thread) · indexed `frontend/connect-page.md`

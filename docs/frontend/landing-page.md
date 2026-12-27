@@ -54,7 +54,7 @@ The static export (`CAPACITOR_BUILD=true`, `output: "export"`, no
 server serves `index.html` for a path it cannot find, so a request for `/app`
 would get the landing page back. The same script handles that: if the landing
 page is running at a path other than `/` or `/index.html`, and that path is one
-of `/app`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
+of `/app`, `/mcp`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
 **and** the origin is `localhost` with no port (the asset server; live reload
 on `http://localhost:3005` and `next start` never take this branch), it replaces the location with
 `<path>.html` plus the query and hash. `isAppPath()` accepts `/app.html`, and
@@ -74,7 +74,7 @@ segment has no `.`, so on the asset-server origin with native reported:
 | Path (trailing `/` ignored) | Result |
 |---|---|
 | `/`, `/index.html` | rule 2 below (to `/app`) |
-| `/app`, `/privacy`, `/terms`, `/offline` | `<path>.html` + query + hash |
+| `/app`, `/mcp`, `/privacy`, `/terms`, `/offline` | `<path>.html` + query + hash |
 | any other path whose last segment has no `.` | `/404.html` (query and hash dropped) |
 | last segment has a `.` (`/app.html`, `/404.html`, …) | nothing: the real file is running |
 

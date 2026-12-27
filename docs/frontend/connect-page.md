@@ -1,0 +1,38 @@
+# Connect page (`/mcp`)
+
+Public page that explains how to connect the MCP server (`docs/mcp.md`) to an
+AI app. In order: centred hero with an example on each side and a button per app, connect
+(tabs per app, three steps), example chats, what it can do, questions, closing
+band with the app buttons again. The owner asked for the shape of Kittl's MCP
+page (2026-12-27); the look and words are ours.
+
+**Files**
+- `frontend/app/mcp/page.tsx`: hero, abilities, questions, band. Server component; passes `API_BASE_URL` down.
+- `frontend/app/mcp/connect.css`: the page's own styles, on the shared tokens.
+- `frontend/components/ConnectSetup.tsx`: `ConnectProvider` (which app is chosen), `AppButtons` (pick a tab and jump to `#connect`), `ClientSetup` (the three steps and all snippets), `PillTabs`, `CodeBlock`.
+- `frontend/components/ConnectExamples.tsx`: `Chat` and the example tabs. Written for the page and labelled "Example"; only real tool names, no real accounts.
+- `frontend/components/ConnectHeroArt.tsx`: `Shot` (a photo with words on it) and the two hero examples. They fade in once on load; not with reduced motion.
+- `frontend/public/mcp/*.webp`: 480x640 crops of free stock photos from Pixabay (Pixabay Content License; no credit needed), self-hosted because the CSP allows only our own images. Photo ids: salmon-plate 518032, pasta 3547078, spaghetti 1932466, pizza 3007395, salmon-herbs 1238248, fruit 2367029, pancakes 2291908.
+- `frontend/components/ConnectIcons.tsx`: app marks from Simple Icons, one colour; Codex and Other use plain glyphs.
+
+**Reached from** the footer ("MCP") and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
+
+**Decisions**
+- Describes only what works today: clone, build, run locally. No one-click button is shown because none works. If the server is hosted, the steps become "add the link and sign in" and the ChatGPT answer changes.
+- The API address in the snippets is the build's own, so dev shows dev's and production shows production's. A VideoLens key belongs to one deployment, so the two must match.
+- Visitors never type a key into the page.
+- `PATH_FROM_STEP_1` has no quotes because step 1 prints the path quoted and escaped, which is valid in JSON, TOML and a shell, Windows backslashes included.
+- The Claude Code command is run with the key placeholders left in, and the keys are then put in `~/.claude.json` by hand, so no key reaches the shell history.
+- The Claude Code command has no `--`: PowerShell drops it for npm's `.ps1` wrappers. `--scope` sits between the last `--env` and the name because `--env` takes every value after it.
+- `tool_timeout_sec = 660` for Codex: its default is 60 seconds and `mcp/src/poll.ts` waits up to 600.
+
+**Known issues**
+- Install clones the default branch (`dev`).
+- The steps have not been followed end to end inside Claude Desktop, Cursor or Codex. Checked: the install commands (also on Windows, Git Bash), that the server connects in Claude Code there with its four tools, that Claude Code accepts the add command, that the snippets parse, and that the built server lists its four tools.
+
+## Changelog
+- 2026-12-27 · claude (project thread) · created: page, footer and Account links, sitemap entry
+- 2026-12-27 · claude (project thread) · Claude Code step keeps keys off the command line
+- 2026-12-27 · claude (project thread) · rebuilt as a product page after owner feedback: hero, app buttons, example chats, abilities, questions
+- 2026-12-27 · claude (project thread) · hero laid out as in the screenshot the owner sent: centred headline, an example each side, app buttons with icons in one row
+- 2026-12-27 · claude (project thread) · photos in the examples, a picture on every ability card, steps and examples in two columns, centred sections

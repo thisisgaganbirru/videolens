@@ -45,3 +45,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-26 · Claude (MCP branch agent) · refusals show the API's own sentence instead of its JSON, a refused VideoLens key says what to do, and `list_instagram_reels` takes a pasted profile link (all from a ten-case live test on dev)
 - 2026-12-26 · Claude (MCP branch agent) · ready for `dev`: the "parked" notes removed from `CLAUDE.md`, `README.md`, `.gitignore` and the docs
 - 2026-12-27 · Claude (security check) · local files are checked to be audio or video before upload, `analyze_video` marks its result as untrusted, `client_id` is readable by its owner only, `mcp/` has a CI job, a package audit and a Dependabot entry
+- 2026-12-27 · claude (project thread) · added the public connect page at `/mcp` (`frontend/connect-page.md`); update it when install or tools change
