@@ -24,10 +24,23 @@ shells").
 
 ## Structure
 
-The shell is **locked to exactly one viewport** — `100dvh`, `overflow: clip`,
-as a flex chain: nav band → active view (`flex: 1`) → footer band. Heights are
-*measured* through that chain, never computed by subtracting a guessed constant
-from `100vh`.
+**Since 2026-12-27 the page scrolls and the footer ends it, at every width**
+(owner: the footer should not stick). `body` is one viewport (`100dvh`,
+`overflow: clip`) and `.viewport` inside it is the scroller. The top bar is
+sticky; the active view grows (`flex: 1 0 auto`), so on a short page the footer
+is on the window's bottom edge. `HomeScreen` puts `.viewport` back at the top
+on a tab switch, because it outlives the views.
+
+The one exception is the installed app where it has the dock (`max-width:
+37.5rem` or `max-height: 31.25rem`): there the shell is one measured frame and
+the view between the top bar and the dock is the scroller.
+
+`.viewport` is `container-type: size`, and `.shell` sets two lengths from it:
+`--nav-band` (the desktop bar, its hairline and the safe area) and
+`--frame-band` (the window under the bar). The home page's full-screen sections
+use `--frame-band`; Analyze centres in it less the footer's 57px, so its card
+is where it was. Older notes below that call a view "the scroller" from 32rem,
+or the footer fixed, describe the layout before this change.
 
 Two height traps worth knowing, both hit for real during the mockup work:
 
@@ -57,7 +70,7 @@ tinted `.results` surface. Phase 2 rebuilt all three states (intake two-column
 card + "What you get", progress filmstrip, results source column + card); see
 `upload-form.md`, `run-status-pipeline.md`, `results-view.md`.
 
-**Analyze scrolling (Phase 2).** At ≥ 32rem the whole `section[data-view="analyze"]`
+**Analyze scrolling (Phase 2; replaced 2026-12-27, see "Structure").** At ≥ 32rem the whole `section[data-view="analyze"]`
 is the scroller (`overflow-y: auto`) and is full-bleed — `margin-inline: calc((100% - 100cqi) / 2)`
 with matching padding — so its scrollbar sits on the window edge, not inside
 the gutter. `HomeScreen` no longer sets `data-frame`; the section scrolls only
@@ -70,8 +83,10 @@ History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** e
 De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
-**Footer** is a compact bar — "VideoLens AI" left, MCP, Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
-Below 32rem in the web shell it **ends the page and scrolls with it** (since 2026-12-27, owner: "the footer is also sticking"; it was `position: sticky; bottom: 0`). On a page shorter than the screen `margin-top: auto` and the shell's `min-height: 100%` keep it on the bottom edge. Its paper fill and the bottom safe-area padding stay. From 32rem nothing changed: nav and footer fixed, the middle scrolls.
+**Footer** is a compact bar — "© <year> VideoLens AI" left (`useCopyrightYear`: the build's year in the HTML, the reader's own after hydration if later; no "All rights reserved", because the code is AGPL-3.0), Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+It **ends the page and scrolls with it** at every width (2026-12-27, owner; phones first, desktop the same day). On a page shorter than the window it is on the bottom edge.
+
+**MCP** is in the menu, not the footer (owner, 2026-12-27): last of the inline links and before the Account row in the phone menu, signed in or out. It is a page (`/mcp`), not a tab, so `AppNav` draws it as a `RouteLink` and `/mcp` marks it current with the `mcp` prop. The dock and the More sheet do not list it.
 
 ## Responsive model
 
@@ -1221,3 +1236,4 @@ Nothing is pushed to the browser history, and the result stays in History.
 - 2026-12-27 · Claude (project thread) · pressing Analyze while a result, the sample or a failed run shows opens New analysis (`selectTab` in `HomeScreen.tsx`)
 - 2026-12-27 · Claude (project thread) · Releases moved from the top bar and phone menu to the footer (Max); five footer links stay on one row at 320px (gap `clamp(12px, 4cqi, 24px)`) and wrap with enlarged text
 - 2026-12-27 · Claude (project thread) · Releases shows the Back link on the web too, in the same place as Privacy, Terms and Contact (Max)
+- 2026-12-27 · Claude (project thread) · MCP moved from the footer to the menu for everyone; the footer ends the page on desktop too (`.viewport` scrolls at every width, `--frame-band`); "© <year> VideoLens AI" (owner)

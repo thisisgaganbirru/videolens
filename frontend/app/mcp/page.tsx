@@ -196,7 +196,7 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
 export default function ConnectPage() {
   return (
     <div className="shell" data-view="connect">
-      <RouteNav activeTab={null} />
+      <RouteNav activeTab={null} mcp />
 
       <main className="view-scroll" data-view="connect" aria-labelledby="connect-title">
         <ConnectProvider>
@@ -303,7 +303,7 @@ export default function ConnectPage() {
         </ConnectProvider>
       </main>
 
-      <SiteFooter current="mcp" />
+      <SiteFooter />
       <RouteTabBar activeTab={null} />
     </div>
   );

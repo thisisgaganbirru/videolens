@@ -5,6 +5,7 @@ import type { LegalRoute } from "@/components/MoreSheet";
 import RouteLink from "@/components/RouteLink";
 import { isPlainLeftClick } from "@/components/navClick";
 import { mainTabHref } from "@/application/useMainTab";
+import { useCopyrightYear } from "@/application/useCopyrightYear";
 
 /* The web shell's footer, one copy for every route (it was three identical
  * blocks in HomeScreen, LegalShell and /offline). Hidden only in the
@@ -16,13 +17,17 @@ import { mainTabHref } from "@/application/useMainTab";
  * it, because that page is served from the service-worker cache with the
  * network down, where it must not depend on the client router.
  *
+ * No "All rights reserved" in the copyright line: the code is public under the
+ * AGPL-3.0 (LICENSE), which grants rights.
+ *
+ * MCP moved to the menu (owner, 2026-12-27; AppNav).
+ *
  * Releases is a view of `/app` with no place in the menu (owner, 2026-12-27).
  * `/app` passes `onSelectReleases` to switch to it in place, as the nav does.
  */
-type FooterLink = LegalRoute | "mcp" | "releases";
+type FooterLink = LegalRoute | "releases";
 
 const FOOTER_LINKS: { href: string; label: string; id: FooterLink }[] = [
-  { href: "/mcp", label: "MCP", id: "mcp" },
   { href: mainTabHref("releases"), label: "Releases", id: "releases" },
   { href: "/privacy", label: "Privacy", id: "privacy" },
   { href: "/terms", label: "Terms", id: "terms" },
@@ -40,6 +45,7 @@ export default function SiteFooter({
   /** Set only by `/app`: shows Releases without leaving the page. */
   onSelectReleases?: () => void;
 }) {
+  const year = useCopyrightYear();
   const selectReleases = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!onSelectReleases || !isPlainLeftClick(event)) return;
     event.preventDefault();
@@ -49,7 +55,7 @@ export default function SiteFooter({
   return (
     <div className="page-end">
       <footer className="foot">
-        <span>VideoLens AI</span>
+        <span>© {year} VideoLens AI</span>
         <nav className="foot-legal" aria-label="Footer">
           {FOOTER_LINKS.map((link) => (
             <RouteLink

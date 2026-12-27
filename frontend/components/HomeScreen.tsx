@@ -396,8 +396,8 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      failed) starts at the top. The view swaps inside the same scroller, so
      without this a result opened from a long intake scroll, or a failure
      shown under a scrolled progress view, began part-way down. Layout effect:
-     before paint, so the old offset is never drawn. Both scrollers — the
-     section from 32rem up, `.viewport` below it. */
+     before paint, so the old offset is never drawn. Both scrollers: `.viewport`,
+     and the section in the installed app with the dock. */
   const showingSample = status === "idle" && sample !== null && sample.openedWith === sharedUrl;
   const runPhase =
     status === "idle"
@@ -420,6 +420,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     const viewport = section.closest(".viewport");
     if (viewport) viewport.scrollTop = 0;
   }, [runPhase]);
+
+  /* The same for a tab switch. `.viewport` outlives the views, so without this
+     a tab opened from far down another one started part-way down. */
+  useLayoutEffect(() => {
+    const viewport = document.querySelector(".viewport");
+    if (viewport) viewport.scrollTop = 0;
+  }, [activeTab]);
 
   const handleOpenRun = (runId: string, sourceKind?: RunSourceKind | null) => {
     /* Pushes a history entry, so back from a run lands on the list it was
@@ -507,10 +514,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   useDocumentTitle(titleLabel);
 
   /* No `data-frame` here any more. Phase 2 retired the inner results pane:
-     the whole Analyze band is the one scroller (from 32rem up it scrolls
-     between the fixed nav and footer; below, `.viewport` scrolls under the
-     sticky nav and footer/dock) — see app-shell-layout.md. `fixed` survives
-     only on the standalone routes that still opt into it. */
+     `.viewport` scrolls the page under the sticky nav and the footer ends it;
+     in the installed app with the dock the Analyze band is the one scroller.
+     See app-shell-layout.md. `fixed` survives only on the standalone routes that still opt into it. */
   return (
     <div className="shell" data-view={activeTab}>
       <AppNav
@@ -812,10 +818,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
         </main>
       )}
 
-      {/* Every view below is its own `.view-scroll` band: from 32rem up the
-          band itself is the scroller, full-bleed between the fixed nav and
-          footer, scrolling only when its content is taller than that band
-          (see app-shell-layout.md). Each page carries its own serif header —
+      {/* Every view below is its own `.view-scroll` band, full-bleed
+          between the sticky nav and the footer that ends the page (see
+          app-shell-layout.md). Each page carries its own serif header —
           the Terminal-era `.col-label`/`.surface`/`.pane` frame is gone.
           Each band is a `<main>` (refinement 6, A11-02): exactly one view
           renders at a time, so a page has exactly one main landmark. */}
@@ -882,8 +887,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
           /* `push`: a step deeper, like a More sheet row, so Back returns here
              in the Android app too. */
           selectTab("releases", { push: true });
-          /* On a phone the footer ends the page, so the page is scrolled
-             down when it is used; Releases opens at its top. */
+          /* The footer ends the page, so the page is scrolled down when it
+             is used. The tab effect above covers a switch; this covers
+             pressing Releases on Releases. */
           const viewport = document.querySelector(".viewport");
           if (viewport) viewport.scrollTop = 0;
         }}

@@ -644,3 +644,4 @@ day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
 - 2026-12-27 · frontend agent · measured on a production build: field still at 390 and 1440 on a first visit, CLS 0 for a returning spent visitor, 19px at 320 from the head sentence (not the block)
 - 2026-12-27 · Claude (project thread) · "Use your own Gemini key" link under the retention line, signed out
 - 2026-12-27 · Claude (project thread) · with a key saved, the link under the Analyze card reads "Manage your Gemini key" (owner)
+- 2026-12-27 · Claude (project thread) · the intake centres with `--frame-band` instead of a size container; its position is unchanged (card top 242 at 1529x726)

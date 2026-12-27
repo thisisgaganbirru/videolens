@@ -26,9 +26,8 @@ import SiteFooter from "@/components/SiteFooter";
  * `aria-current` on a legal route, because none of them is where you are.
  *
  * Scrolling is HomeScreen's model (Phase 4): the section is a `.view-scroll`
- * band — from 32rem up it scrolls between the fixed nav and footer, only when
- * the document is taller than the band; below, `.viewport` scrolls under the
- * sticky bar. `data-frame="fixed"` and the inner `.legal-doc` scroller went,
+ * band, `.viewport` scrolls it under the sticky bar and the footer ends the
+ * page. `data-frame="fixed"` and the inner `.legal-doc` scroller went,
  * so the scrollbar sits at the window edge on every route alike.
  */
 

@@ -15,7 +15,7 @@ page (2026-12-27); the look and words are ours.
 - `frontend/public/mcp/*.webp`: 480x640 crops of free stock photos from Pixabay (Pixabay Content License; no credit needed), self-hosted because the CSP allows only our own images. Photo ids: salmon-plate 518032, pasta 3547078, spaghetti 1932466, pizza 3007395, salmon-herbs 1238248, fruit 2367029, pancakes 2291908.
 - `frontend/components/ConnectIcons.tsx`: app marks from Simple Icons, one colour; Codex and Other use plain glyphs.
 
-**Reached from** the footer ("MCP") and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
+**Reached from** the menu ("MCP", since 2026-12-27; before that the footer) and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
 
 **Decisions**
 - The three steps are the local install: clone, build, run. No one-click button is shown because none works. With `NEXT_PUBLIC_MCP_URL` set (`infrastructure/mcpAddress.ts`, inlined at build), the questions also say how to add the online version in Claude, with that address; blank, they say it does not work there. So a deployment without the online server never promises it.
@@ -70,5 +70,6 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · claude (project thread) · one VideoLens key instead of a Gemini key; cost and account answers rewritten
 - 2026-12-27 · frontend agent · closing band: one "Connect your AI" button to #connect instead of the five app buttons; ask lines hang their opening quote
 - 2026-12-27 · frontend agent · the questions list's rules moved to the shared `.faq-list` in globals.css (the homepage uses it too); `.connect-faq` deleted, page measured unchanged (1440 list 352 to 1088, 390 16 to 374.4)
+- 2026-12-27 · Claude (project thread) · linked from the menu for everyone instead of the footer (app-shell-layout.md)
 - 2026-12-27 · Claude (connected apps thread) · signed-in people with an allowed app see it in the hero and "Connect another app" in place of "Connect your AI"
 - 2026-12-27 · Claude (connected apps thread) · Disconnect button with a confirmation; questions corrected for the online version where `NEXT_PUBLIC_MCP_URL` is set
