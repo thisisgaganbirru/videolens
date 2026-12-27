@@ -126,6 +126,27 @@ export function refreshSavedHistory(): Promise<void> {
   return firstPage;
 }
 
+/** Adds what was saved since the list was read (a run finished while History
+ *  is on screen) at its top, keeping the pages already loaded. Quiet: a
+ *  failure changes nothing. */
+export async function addNewlySaved(): Promise<void> {
+  if (!owner || !snapshot.settled || snapshot.failed) return;
+  const asked = epoch;
+  try {
+    const page = await savedHistoryGateway.list(SAVED_PAGE_SIZE, null);
+    if (asked !== epoch) return;
+    const seen = new Set(snapshot.items.map((item) => item.run_id));
+    /* Nothing in common with the list: there is a gap, so start it over. */
+    if (!page.items.some((item) => seen.has(item.run_id))) {
+      publish({ items: page.items, nextCursor: page.next_cursor });
+      return;
+    }
+    publish({ items: [...page.items.filter((item) => !seen.has(item.run_id)), ...snapshot.items] });
+  } catch {
+    /* the next visit reads the list again */
+  }
+}
+
 /** Appends the next page. A failure leaves the list and offers a retry. */
 export async function loadMoreSaved(): Promise<void> {
   const cursor = snapshot.nextCursor;

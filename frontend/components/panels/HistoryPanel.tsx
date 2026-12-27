@@ -3,7 +3,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AudioLines, ChevronDown, LayoutGrid, List, Search, Trash2, X } from "lucide-react";
 import { HISTORY_LIMIT, removeFromDevice, useRunHistory, type HistoryEntry } from "@/application/useRunHistory";
+import { useFollowUnfinished } from "@/application/useFollowUnfinished";
 import {
+  addNewlySaved,
   deleteAllSavedRuns,
   deleteSavedRun,
   goneSavedRuns,
@@ -51,8 +53,8 @@ import {
    cannot speak for what is not; once everything is loaded the page answers
    by itself, like the browser-only one.
 
-   Layout (owner, 2026-12-27): the newest run is a large card on top
-   (LatestRun), the rest follow as one unbroken grid or, with the switch in
+   Layout (owner, 2026-12-27): the newest finished run is a large card on top
+   (LatestRun), the rest, runs still going included, follow as one unbroken grid or, with the switch in
    the bar, as a list under day headings (Runs). Every other case (anonymous, free, an older backend, sign-in off) is exactly the
    browser-only page above. */
 
@@ -79,6 +81,7 @@ function longDay(iso: string | null | undefined): string | null {
 export default function HistoryPanel(props: HistoryPanelProps) {
   const { onOpenRun, onAnalyze, saved, paid = false } = props;
   const local = useRunHistory();
+  useFollowUnfinished((local.runs ?? []).filter(isUnfinished).map((run) => run.run_id).join(","));
   const mode = saved?.mode ?? "off";
   const savedView =
     saved && (mode === "saving" || mode === "window" || mode === "failed" || (mode === "pending" && paid));
@@ -90,7 +93,14 @@ export default function HistoryPanel(props: HistoryPanelProps) {
     <div className="history">
       <header className="history-head">
         <h1 className="history-title">History</h1>
-        <p className="history-lede">Your last {HISTORY_LIMIT} runs, saved in this browser. Not synced.</p>
+        {/* Signed in without saved history: still only on this device, said
+            without "not synced", which reads as a fault there (owner,
+            2026-12-27). */}
+        <p className="history-lede">
+          {saved?.owner
+            ? `Your last ${HISTORY_LIMIT} runs on this device.`
+            : `Your last ${HISTORY_LIMIT} runs, saved in this browser. Not synced.`}
+        </p>
       </header>
       <HistoryBody {...local} onOpenRun={onOpenRun} onAnalyze={onAnalyze} />
       {/* After the list, not above it: the hold is learned from a read that
@@ -322,14 +332,22 @@ function LayoutSwitch() {
   );
 }
 
-/** The run that gets the large card: the newest one, while the page shows
- *  everything newest first. Under a filter or a search the matches are what
- *  was asked for, and a run that failed or is still going has nothing to put
- *  in a large card. */
+function isUnfinished(run: HistoryEntry): boolean {
+  return run.status === "queued" || run.status === "processing";
+}
+
+/** The run that gets the large card: the newest finished one, while the page
+ *  shows everything newest first. Runs still going (there can be several) and
+ *  failed ones stay below it, and one takes the card only when it finishes
+ *  (owner, 2026-12-27). Under a filter or a search the matches are what was
+ *  asked for, so there is no large card. */
 function latestOf(groups: HistoryGroup<HistoryEntry>[], view: ReturnType<typeof useHistoryView>): HistoryEntry | null {
   if (view.narrowed || view.sort !== "newest") return null;
-  const first = groups[0]?.runs[0];
-  return first && first.status === "complete" ? first : null;
+  for (const group of groups) {
+    const finished = group.runs.find((run) => run.status === "complete");
+    if (finished) return finished;
+  }
+  return null;
 }
 
 /** The runs under the large card: one unbroken grid (each card has its date;
@@ -612,16 +630,39 @@ function SavedHistory({
     [answered, found, hidden, items]
   );
   const more = answered ? search : saved;
-  const savedGroups = useMemo(
-    () => buildHistory(listed.map(savedEntry), { filter, query, sort, now }),
-    [listed, filter, query, sort, now]
-  );
-  const latest = latestOf(savedGroups, view);
-  const savedShown = savedGroups.reduce((n, group) => n + group.runs.length, 0);
   const byId = useMemo(
     () => new Map([...items, ...listed].map((item) => [item.run_id, item])),
     [items, listed]
   );
+
+  /* Runs this account has going right now are only in this browser until they
+     finish, but they belong with the account's runs, not in the group at the
+     end. One seen going keeps its place here after it finishes, until the
+     account's copy replaces it. */
+  const [followed, setFollowed] = useState<ReadonlySet<string>>(new Set());
+  const started = (local.runs ?? []).filter((run) => isUnfinished(run) && !followed.has(run.run_id));
+  if (started.length > 0) setFollowed(new Set([...followed, ...started.map((run) => run.run_id)]));
+  const going = useMemo(
+    () =>
+      saved.mode === "saving"
+        ? (local.runs ?? []).filter((run) => followed.has(run.run_id) && !byId.has(run.run_id))
+        : [],
+    [saved.mode, local.runs, followed, byId]
+  );
+  const toSave = going
+    .filter((run) => run.status === "complete")
+    .map((run) => run.run_id)
+    .join(",");
+  useEffect(() => {
+    if (toSave) void addNewlySaved();
+  }, [toSave]);
+
+  const savedGroups = useMemo(
+    () => buildHistory([...going, ...listed.map(savedEntry)], { filter, query, sort, now }),
+    [going, listed, filter, query, sort, now]
+  );
+  const latest = latestOf(savedGroups, view);
+  const savedShown = savedGroups.reduce((n, group) => n + group.runs.length, 0);
 
   /* What only this browser has: not among the account's loaded runs, and
      (while more pages are still on the server) not past the last one loaded,
@@ -636,12 +677,12 @@ function SavedHistory({
     const last = listed.length > 0 ? new Date(listed[listed.length - 1].created_at).getTime() : null;
     const oldestFirst = answered && sort === "oldest";
     return local.runs.filter((run) => {
-      if (byId.has(run.run_id)) return false;
+      if (byId.has(run.run_id) || going.includes(run)) return false;
       if (!cursor || last === null) return true;
       const t = new Date(run.created_at).getTime();
       return Number.isNaN(t) || (oldestFirst ? t <= last : t >= last);
     });
-  }, [local.runs, failed, answered, foundCursor, saved.nextCursor, listed, sort, byId]);
+  }, [local.runs, failed, answered, foundCursor, saved.nextCursor, listed, sort, byId, going]);
   const localGroups = useMemo(
     () => buildHistory(localOnly, { filter, query, sort, now }),
     [localOnly, filter, query, sort, now]
@@ -694,18 +735,24 @@ function SavedHistory({
     setPending(next);
   };
 
+  const localActions = (run: HistoryEntry) => ({
+    onOpen: () => {
+      view.remember();
+      onOpenRun(run.run_id, run.source_kind);
+    },
+    onRemove: () => removal.ask(run),
+  });
   const savedActions = (run: HistoryEntry) => {
     const summary = byId.get(run.run_id);
+    if (!summary) return localActions(run);
     return {
       busy: opening === run.run_id,
-      onOpen: () => {
-        if (summary) void open(summary);
-      },
-      onDelete: summary ? () => ask({ kind: "one", summary }) : undefined,
+      onOpen: () => void open(summary),
+      onDelete: () => ask({ kind: "one", summary }),
     };
   };
 
-  const emptySaved = saved.settled && !failed && items.length === 0 && !saved.nextCursor;
+  const emptySaved = saved.settled && !failed && items.length === 0 && !saved.nextCursor && going.length === 0;
   /* Nothing to filter, no bar. It is there while the first page loads, so the
      posters land under it instead of being pushed down by it. */
   const hasBar = loading || items.length > 0 || localOnly.length > 0;
@@ -843,13 +890,13 @@ function SavedHistory({
               >
                 {more.loadingMore ? "Loading…" : more.loadMoreFailed ? "Try again" : "Load more runs"}
               </button>
-            ) : !narrowed && !searching && searchState !== "failed" && savedShown > 0 ? (
+            ) : !narrowed && !searching && searchState !== "failed" && items.length > 0 ? (
               /* The list says it is over, rather than ending on "Delete all". */
               <p className="history-saved-end">That&rsquo;s every saved run.</p>
             ) : null}
             {/* Both act on the whole list, so neither is offered under part
                 of it, where "all" could be read as "all of these". */}
-            {!narrowed ? (
+            {!narrowed && items.length > 0 ? (
               <button type="button" className="acct-link history-delete-all" onClick={() => ask({ kind: "all" })}>
                 Delete all saved runs
               </button>
@@ -882,16 +929,7 @@ function SavedHistory({
           <Runs
             groups={localGroups}
             render={(run) => (
-              <Poster
-                key={run.run_id}
-                run={run}
-                now={now}
-                onOpen={() => {
-                  view.remember();
-                  onOpenRun(run.run_id, run.source_kind);
-                }}
-                onRemove={() => removal.ask(run)}
-              />
+              <Poster key={run.run_id} run={run} now={now} {...localActions(run)} />
             )}
           />
         </section>
@@ -1041,7 +1079,7 @@ function RemoveButton({ run, onDelete, onRemove }: Pick<RunCardProps, "run" | "o
   );
 }
 
-/** The newest run, large: the picture, more of the summary, one action. The
+/** The newest finished run, large: the picture, more of the summary, one action. The
  *  whole card presses that action (its ::after covers the card). */
 function LatestRun({ run, now, onOpen, onDelete, onRemove, busy = false }: RunCardProps) {
   const titleId = useId();
