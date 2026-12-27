@@ -186,6 +186,16 @@ export interface UpdateDismissalStore {
   dismiss(versionCode: number): void;
 }
 
+/** How History lays its runs out: pictures in a grid, or one line a run. */
+export type HistoryLayout = "grid" | "list";
+
+/** The layout this device last chose. Best-effort: unreadable storage reads
+ *  as the grid. */
+export interface HistoryLayoutStore {
+  read(): HistoryLayout;
+  write(layout: HistoryLayout): void;
+}
+
 /**
  * A URL handed to the app from outside it — an Android share intent, or the
  * PWA manifest's `share_target` query params.

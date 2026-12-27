@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, Search, Trash2, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { AudioLines, ChevronDown, LayoutGrid, List, Search, Trash2, X } from "lucide-react";
 import { HISTORY_LIMIT, removeFromDevice, useRunHistory, type HistoryEntry } from "@/application/useRunHistory";
 import {
   deleteAllSavedRuns,
@@ -12,6 +12,7 @@ import {
   SAVED_PAGE_SIZE,
   type SavedHistoryState,
 } from "@/application/useSavedHistory";
+import { chooseHistoryLayout, useHistoryLayout } from "@/application/useHistoryLayout";
 import { useSavedSearch } from "@/application/useSavedSearch";
 import type { SavedOpenOutcome } from "@/application/useAnalysisRun";
 import { classifyGatewayError } from "@/application/gatewayError";
@@ -31,6 +32,7 @@ import {
   posterTint,
   posterTitle,
   type HistoryFilter,
+  type HistoryGroup,
   type HistorySort,
 } from "@/components/history";
 
@@ -47,7 +49,11 @@ import {
    group. It has the same filter bar (2026-12-27): while pages are still on
    the server the server answers it (useSavedSearch), because what is loaded
    cannot speak for what is not; once everything is loaded the page answers
-   by itself, like the browser-only one. Every other case (anonymous, free, an older backend, sign-in off) is exactly the
+   by itself, like the browser-only one.
+
+   Layout (owner, 2026-12-27): the newest run is a large card on top
+   (LatestRun), the rest follow as one unbroken grid or, with the switch in
+   the bar, as a list under day headings (Runs). Every other case (anonymous, free, an older backend, sign-in off) is exactly the
    browser-only page above. */
 
 interface HistoryPanelProps {
@@ -175,12 +181,21 @@ function HistoryBody({
 /** `GET /api/history?q=` takes no more than this. */
 const SEARCH_MAX = 200;
 
+/** What the bar was set to when a run was opened from it, so coming back from
+ *  that run finds the same list. Used once, by the same person, and only in
+ *  memory: a search is never stored. */
+let leftFor: { owner: string | null; filter: HistoryFilter; query: string; sort: HistorySort } | null = null;
+
 /** What the filter bar is set to. Both Histories (this browser's runs, the
  *  account's) hold one. */
-function useHistoryView() {
-  const [filter, setFilter] = useState<HistoryFilter>("all");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<HistorySort>("newest");
+function useHistoryView(owner: string | null) {
+  const [start] = useState(() => (leftFor?.owner === owner ? leftFor : null));
+  const [filter, setFilter] = useState<HistoryFilter>(start?.filter ?? "all");
+  const [query, setQuery] = useState(start?.query ?? "");
+  const [sort, setSort] = useState<HistorySort>(start?.sort ?? "newest");
+  useEffect(() => {
+    leftFor = null;
+  }, []);
   const allFilter = useRef<HTMLButtonElement>(null);
 
   const clear = () => {
@@ -201,6 +216,10 @@ function useHistoryView() {
     setSort,
     allFilter,
     clear,
+    /** Called as a run is opened (see `leftFor`). */
+    remember: () => {
+      leftFor = { owner, filter, query, sort };
+    },
     narrowed: filter !== "all" || query.trim() !== "",
   };
 }
@@ -259,6 +278,99 @@ function HistoryControls({ view }: { view: ReturnType<typeof useHistoryView> }) 
         </select>
         <ChevronDown className="sort-chevron" aria-hidden="true" />
       </div>
+      <LayoutSwitch />
+    </div>
+  );
+}
+
+const LAYOUTS = [
+  { id: "grid", label: "Grid", Icon: LayoutGrid },
+  { id: "list", label: "List", Icon: List },
+] as const;
+
+/** Grid or list. Both choices side by side where there is room; on a phone
+ *  one button that goes to the other (globals.css shows one of the two). */
+function LayoutSwitch() {
+  const layout = useHistoryLayout();
+  const other = LAYOUTS.find((option) => option.id !== layout) ?? LAYOUTS[0];
+  return (
+    <>
+      <div className="layout-switch" role="group" aria-label="Layout">
+        {LAYOUTS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className="layout-switch__option"
+            aria-label={label}
+            title={label}
+            aria-pressed={layout === id}
+            onClick={() => chooseHistoryLayout(id)}
+          >
+            <Icon aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="layout-toggle"
+        aria-label={`Show as a ${other.id}`}
+        onClick={() => chooseHistoryLayout(other.id)}
+      >
+        <other.Icon aria-hidden="true" />
+      </button>
+    </>
+  );
+}
+
+/** The run that gets the large card: the newest one, while the page shows
+ *  everything newest first. Under a filter or a search the matches are what
+ *  was asked for, and a run that failed or is still going has nothing to put
+ *  in a large card. */
+function latestOf(groups: HistoryGroup<HistoryEntry>[], view: ReturnType<typeof useHistoryView>): HistoryEntry | null {
+  if (view.narrowed || view.sort !== "newest") return null;
+  const first = groups[0]?.runs[0];
+  return first && first.status === "complete" ? first : null;
+}
+
+/** The runs under the large card: one unbroken grid (each card has its date;
+ *  a heading per day left a short day's row mostly empty), or a list under
+ *  its day headings. */
+function Runs({
+  groups,
+  without = null,
+  render,
+  trailing,
+}: {
+  groups: HistoryGroup<HistoryEntry>[];
+  /** The run already shown as the large card. */
+  without?: string | null;
+  render: (run: HistoryEntry) => ReactNode;
+  /** After the last run, inside its list (blank cards for the next page). */
+  trailing?: ReactNode;
+}) {
+  const layout = useHistoryLayout();
+  const rest = groups
+    .map((group) => ({ ...group, runs: group.runs.filter((run) => run.run_id !== without) }))
+    .filter((group) => group.runs.length > 0);
+  if (rest.length === 0 && !trailing) return null;
+  if (layout === "grid" || rest.length === 0)
+    return (
+      <ul className="poster-grid" data-layout={layout}>
+        {rest.flatMap((group) => group.runs.map(render))}
+        {trailing}
+      </ul>
+    );
+  return (
+    <div className="history-groups">
+      {rest.map((group, index) => (
+        <section key={group.bucket} className="history-group">
+          <h2 className="history-group-label">{group.label}</h2>
+          <ul className="poster-grid" data-layout="list">
+            {group.runs.map(render)}
+            {index === rest.length - 1 ? trailing : null}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -270,7 +382,7 @@ function HistoryGrid({
   runs: HistoryEntry[];
   onOpenRun: HistoryPanelProps["onOpenRun"];
 }) {
-  const view = useHistoryView();
+  const view = useHistoryView(null);
   const { filter, query, sort, narrowed } = view;
 
   /* "Today" is fixed for the life of this list rather than read on every
@@ -283,6 +395,11 @@ function HistoryGrid({
   );
   const shown = groups.reduce((n, group) => n + group.runs.length, 0);
   const removal = useDeviceRemoval();
+  const latest = latestOf(groups, view);
+  const open = (run: HistoryEntry) => {
+    view.remember();
+    onOpenRun(run.run_id, run.source_kind);
+  };
 
   return (
     <>
@@ -307,23 +424,17 @@ function HistoryGrid({
           </button>
         </div>
       ) : (
-        <div className="history-groups">
-          {groups.map((group) => (
-            <section key={group.bucket} className="history-group">
-              <h2 className="history-group-label">{group.label}</h2>
-              <ul className="poster-grid">
-                {group.runs.map((run) => (
-                  <Poster
-                    key={run.run_id}
-                    run={run}
-                    now={now}
-                    onOpen={() => onOpenRun(run.run_id, run.source_kind)}
-                    onRemove={() => removal.ask(run)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+        <div className="history-runs">
+          {latest ? (
+            <LatestRun run={latest} now={now} onOpen={() => open(latest)} onRemove={() => removal.ask(latest)} />
+          ) : null}
+          <Runs
+            groups={groups}
+            without={latest?.run_id}
+            render={(run) => (
+              <Poster key={run.run_id} run={run} now={now} onOpen={() => open(run)} onRemove={() => removal.ask(run)} />
+            )}
+          />
         </div>
       )}
       <RemoveFromDeviceDialog removal={removal} />
@@ -487,7 +598,7 @@ function SavedHistory({
      not loaded; `search.items` is then the list, and until it answers (or if
      it cannot) the loaded matches stand in for it, which newest first is
      simply how that answer begins. */
-  const view = useHistoryView();
+  const view = useHistoryView(saved.owner);
   const { filter, query, sort, narrowed } = view;
   const search = useSavedSearch(
     saved.nextCursor && !failed && (narrowed || sort !== "newest")
@@ -505,6 +616,7 @@ function SavedHistory({
     () => buildHistory(listed.map(savedEntry), { filter, query, sort, now }),
     [listed, filter, query, sort, now]
   );
+  const latest = latestOf(savedGroups, view);
   const savedShown = savedGroups.reduce((n, group) => n + group.runs.length, 0);
   const byId = useMemo(
     () => new Map([...items, ...listed].map((item) => [item.run_id, item])),
@@ -549,6 +661,7 @@ function SavedHistory({
     if (!onOpenSaved || opening) return;
     setOpenError(null);
     setOpening(summary.run_id);
+    view.remember();
     const outcome = await onOpenSaved(summary);
     /* Shown or gone: History is being left, so nothing here is redrawn
        (a redraw would drop a gone card under the finger, a visible shift). */
@@ -579,6 +692,17 @@ function SavedHistory({
   const ask = (next: PendingDelete) => {
     setDeleteError(null);
     setPending(next);
+  };
+
+  const savedActions = (run: HistoryEntry) => {
+    const summary = byId.get(run.run_id);
+    return {
+      busy: opening === run.run_id,
+      onOpen: () => {
+        if (summary) void open(summary);
+      },
+      onDelete: summary ? () => ask({ kind: "one", summary }) : undefined,
+    };
   };
 
   const emptySaved = saved.settled && !failed && items.length === 0 && !saved.nextCursor;
@@ -690,35 +814,18 @@ function SavedHistory({
               </button>
             </div>
           ) : null}
-          <div className="history-groups">
-            {savedGroups.map((group, index) => (
-              <section key={group.bucket} className="history-group">
-                <h2 className="history-group-label">{group.label}</h2>
-                <ul className="poster-grid">
-                  {group.runs.map((run) => {
-                    const summary = byId.get(run.run_id);
-                    return (
-                      <Poster
-                        key={run.run_id}
-                        run={run}
-                        now={now}
-                        busy={opening === run.run_id}
-                        onOpen={() => {
-                          if (summary) void open(summary);
-                        }}
-                        onDelete={summary ? () => ask({ kind: "one", summary }) : undefined}
-                      />
-                    );
-                  })}
-                  {/* Load more (2026-11-14): the next page's space is taken
-                      the moment it is asked for, at the end of the last
-                      group (where an older page usually continues), so the
-                      control moves with the press and the posters land in
-                      place instead of pushing it down when they arrive. */}
-                  {more.loadingMore && index === savedGroups.length - 1 ? <GhostPosters count={SAVED_PAGE_SIZE} /> : null}
-                </ul>
-              </section>
-            ))}
+          <div className="history-runs">
+            {latest ? <LatestRun run={latest} now={now} {...savedActions(latest)} /> : null}
+            {/* Load more (2026-11-14): the next page's space is taken the
+                moment it is asked for, at the end of the list, so the control
+                moves with the press and the posters land in place instead of
+                pushing it down when they arrive. */}
+            <Runs
+              groups={savedGroups}
+              without={latest?.run_id}
+              render={(run) => <Poster key={run.run_id} run={run} now={now} {...savedActions(run)} />}
+              trailing={more.loadingMore ? <GhostPosters count={SAVED_PAGE_SIZE} /> : null}
+            />
           </div>
           <div className="history-saved-foot">
             {/* A search still on its way, or failed, has no next page of its
@@ -736,6 +843,9 @@ function SavedHistory({
               >
                 {more.loadingMore ? "Loading…" : more.loadMoreFailed ? "Try again" : "Load more runs"}
               </button>
+            ) : !narrowed && !searching && searchState !== "failed" && savedShown > 0 ? (
+              /* The list says it is over, rather than ending on "Delete all". */
+              <p className="history-saved-end">That&rsquo;s every saved run.</p>
             ) : null}
             {/* Both act on the whole list, so neither is offered under part
                 of it, where "all" could be read as "all of these". */}
@@ -769,21 +879,21 @@ function SavedHistory({
               ? "What this browser keeps on its own. Not synced."
               : "Not saved to your account: runs from before your plan, and runs that did not finish. Not synced."}
           </p>
-          {localGroups.map((group) => (
-            <section key={group.bucket} className="history-group" aria-label={group.label}>
-              <ul className="poster-grid">
-                {group.runs.map((run) => (
-                  <Poster
-                    key={run.run_id}
-                    run={run}
-                    now={now}
-                    onOpen={() => onOpenRun(run.run_id, run.source_kind)}
-                    onRemove={() => removal.ask(run)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+          <Runs
+            groups={localGroups}
+            render={(run) => (
+              <Poster
+                key={run.run_id}
+                run={run}
+                now={now}
+                onOpen={() => {
+                  view.remember();
+                  onOpenRun(run.run_id, run.source_kind);
+                }}
+                onRemove={() => removal.ask(run)}
+              />
+            )}
+          />
         </section>
       ) : null}
 
@@ -854,38 +964,21 @@ function GhostPosters({ count }: { count: number }) {
 }
 
 function SavedLoading() {
+  const layout = useHistoryLayout();
   return (
-    <div className="history-groups">
+    <div className="history-runs">
       <p role="status" className="sr-only">
         Loading your saved runs…
       </p>
-      <section className="history-group history-ghost" aria-hidden="true">
-        <span className="history-group-label history-ghost-label" />
-        <ul className="poster-grid">
-          {[0, 1, 2, 3, 4, 5].map((n) => (
-            <li key={n} className="poster-item">
-              <span className="poster">
-                <span className="poster-thumb history-ghost-thumb" />
-                <span className="poster-title history-ghost-line" />
-                <span className="poster-summary history-ghost-line" />
-                <span className="poster-date history-ghost-line history-ghost-line--short" />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ul className="poster-grid" data-layout={layout} aria-hidden="true">
+        <GhostPosters count={6} />
+      </ul>
     </div>
   );
 }
 
-function Poster({
-  run,
-  now,
-  onOpen,
-  onDelete,
-  onRemove,
-  busy = false,
-}: {
+/** What a run's card can do. Shared by the poster and the large card. */
+interface RunCardProps {
   run: HistoryEntry;
   now: Date;
   onOpen: () => void;
@@ -894,13 +987,98 @@ function Poster({
   /** This browser's runs only: removes this browser's copy (after a
    *  confirmation). A card has one or the other, never both. */
   onRemove?: () => void;
+  /** This run's saved copy is being fetched. */
   busy?: boolean;
-}) {
+}
+
+/** The picture, or what stands in for it. */
+function Thumb({ run }: { run: HistoryEntry }) {
   const chip = platformLabel(run);
+  const badge = posterBadge(run);
+  return (
+    <span className="poster-thumb" data-tint={posterTint(run.run_id)} aria-hidden="true">
+      {/* The stored poster, over the tint (which stays as the colour
+          behind it while it decodes). Empty alt: the button's label
+          already names the run. A plain <img>: the source is a blob:
+          URL from IndexedDB (or the account's data: URL), which
+          next/image cannot optimise. */}
+      {run.thumbnail_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="poster-img" src={run.thumbnail_url} alt="" decoding="async" draggable={false} />
+      )}
+      {chip && <span className="poster-chip">{chip}</span>}
+      {/* No play disc: the card opens the notes, not the video. Audio has
+          no picture, so its waveform stands in for one. */}
+      {isAudio(run) && !run.thumbnail_url && <AudioLines className="poster-glyph" />}
+      {badge && (
+        <span className="poster-badge" data-kind={badge.kind}>
+          {badge.text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function RemoveButton({ run, onDelete, onRemove }: Pick<RunCardProps, "run" | "onDelete" | "onRemove">) {
+  if (!onDelete && !onRemove) return null;
+  /* The bin deletes the account's copy; the cross only clears this
+     browser's. */
+  const Icon = onDelete ? Trash2 : X;
+  return (
+    <button
+      type="button"
+      className="poster-delete"
+      data-action={onDelete ? undefined : "remove"}
+      aria-label={
+        onDelete ? `Delete ${posterTitle(run)} from your account` : `Remove ${posterTitle(run)} from this device`
+      }
+      onClick={onDelete ?? onRemove}
+    >
+      <span className="poster-delete__disc" aria-hidden="true">
+        <Icon className="poster-delete__icon" />
+      </span>
+    </button>
+  );
+}
+
+/** The newest run, large: the picture, more of the summary, one action. The
+ *  whole card presses that action (its ::after covers the card). */
+function LatestRun({ run, now, onOpen, onDelete, onRemove, busy = false }: RunCardProps) {
+  const titleId = useId();
+  const summary = run.summary_snippet?.trim();
+  return (
+    <article className="latest-run" aria-labelledby={titleId}>
+      <Thumb run={run} />
+      <div className="latest-run__text">
+        <p className="latest-run__date">
+          {busy ? "Opening…" : `Your latest · ${posterDate(run.created_at, now)}`}
+        </p>
+        <h2 id={titleId} className="latest-run__title">
+          {posterTitle(run)}
+        </h2>
+        {summary ? <p className="latest-run__summary">{summary}</p> : null}
+        <button
+          type="button"
+          className="btn btn-primary latest-run__open"
+          aria-describedby={titleId}
+          aria-busy={busy || undefined}
+          onClick={onOpen}
+        >
+          Open notes
+        </button>
+      </div>
+      <RemoveButton run={run} onDelete={onDelete} onRemove={onRemove} />
+    </article>
+  );
+}
+
+function Poster({ run, now, onOpen, onDelete, onRemove, busy = false }: RunCardProps) {
+  const list = useHistoryLayout() === "list";
   const badge = posterBadge(run);
   const date = posterDate(run.created_at, now);
   const summary = run.summary_snippet?.trim();
   const summaryId = useId();
+  const when = date ? <span className="poster-date">{busy ? "Opening…" : date}</span> : null;
 
   return (
     <li
@@ -917,26 +1095,7 @@ function Poster({
         aria-busy={busy || undefined}
         onClick={onOpen}
       >
-        <span className="poster-thumb" data-tint={posterTint(run.run_id)} aria-hidden="true">
-          {/* The stored poster, over the tint (which stays as the colour
-              behind it while it decodes). Empty alt: the button's label
-              already names the run. A plain <img>: the source is a blob:
-              URL from IndexedDB (or the account's data: URL), which
-              next/image cannot optimise. */}
-          {run.thumbnail_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="poster-img" src={run.thumbnail_url} alt="" decoding="async" draggable={false} />
-          )}
-          {chip && <span className="poster-chip">{chip}</span>}
-          {/* No play disc: the card opens the notes, not the video. Audio has
-              no picture, so its waveform stands in for one. */}
-          {isAudio(run) && !run.thumbnail_url && <AudioLines className="poster-glyph" />}
-          {badge && (
-            <span className="poster-badge" data-kind={badge.kind}>
-              {badge.text}
-            </span>
-          )}
-        </span>
+        <Thumb run={run} />
         <span className="poster-title" data-fallback={run.title?.trim() ? undefined : ""}>
           {posterTitle(run)}
         </span>
@@ -945,33 +1104,21 @@ function Poster({
             {summary}
           </span>
         )}
-        {date && <span className="poster-date">{busy ? "Opening…" : date}</span>}
+        {/* A list row has no room on its picture for the chips: the same facts
+            are words of their own there. */}
+        {list ? (
+          <span className="run-facts">
+            <span>{platformLabel(run)}</span>
+            <span className="run-facts__state" data-kind={badge?.kind}>
+              {badge?.text}
+            </span>
+            {when}
+          </span>
+        ) : (
+          when
+        )}
       </button>
-      {onDelete ? (
-        <button
-          type="button"
-          className="poster-delete"
-          aria-label={`Delete ${posterTitle(run)} from your account`}
-          onClick={onDelete}
-        >
-          <span className="poster-delete__disc" aria-hidden="true">
-            <Trash2 className="poster-delete__icon" />
-          </span>
-        </button>
-      ) : onRemove ? (
-        /* A cross, not the bin: this only clears this browser's copy. */
-        <button
-          type="button"
-          className="poster-delete"
-          data-action="remove"
-          aria-label={`Remove ${posterTitle(run)} from this device`}
-          onClick={onRemove}
-        >
-          <span className="poster-delete__disc" aria-hidden="true">
-            <X className="poster-delete__icon" />
-          </span>
-        </button>
-      ) : null}
+      <RemoveButton run={run} onDelete={onDelete} onRemove={onRemove} />
     </li>
   );
 }

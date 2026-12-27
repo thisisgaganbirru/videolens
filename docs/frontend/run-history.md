@@ -376,6 +376,36 @@ view offer "Back to History", which is `goToMainTab("history")`.
 - The empty state and the storage state's "Analyze a video" is the filled `btn btn-primary` (the one way forward); "Show all runs" and the read-failure "Try again" stay outline.
 - Measured: below the lede the populated grid is unchanged at 320, 412 and 1280 (every control, label and poster at the same offset from the lede's bottom); at 412 the lede is now one line, so the grid starts 24px higher.
 
+## Latest run first, grid or list (2026-12-27)
+
+The owner's choice from drawn options. Both Histories (this browser's runs
+and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
+
+- **`LatestRun`**: the newest run on a large card with its picture, title,
+  summary and one "Open notes" button. The whole card presses that button
+  (its `::after` covers the card, so `.btn`'s own `:active` transform is off
+  there: it would pull the cover away mid-press). Only while everything is
+  shown newest first, and only for a finished run; under a filter, a search
+  or "Oldest", or when the newest run failed or is still going, the page is
+  just the runs.
+- **`Runs`**: the rest, without the run on the card. As a **grid** they are
+  one unbroken `.poster-grid` with no day headings (each card has its date).
+  As a **list** (`data-layout="list"`) they are rows under the day headings,
+  with platform, length or state, and date as words (`.run-facts`).
+- **The switch** (`LayoutSwitch`): two buttons from 40rem up, one button that
+  goes to the other layout below it. Kept per device in localStorage
+  (`videolens-history-layout`, `HistoryLayoutStore`, `useHistoryLayout`).
+- **Filter kept**: opening a run remembers the filter, search and sort until
+  History next mounts, for the same person, in memory only (`leftFor`).
+- **Bar width**: all controls share one row from 56rem (was 48rem).
+
+Laws of UX (owner, same day), where they changed something: with a mouse the
+bin or cross shows only on the card under the pointer or focus (Occam's
+razor); the phone card is short enough for the next runs to show under it
+(Zeigarnik); "Load more" is full width on phones (Fitts); the Plus list ends
+with "That's every saved run." instead of only "Delete all" (peak-end). A
+filter over loaded runs repaints in about 30 ms (Doherty).
+
 ## Paid saved history (2026-11-14)
 
 While the signed-in account saves its runs (`saving`) or its plan ended and
@@ -679,3 +709,4 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-12-05 · frontend agent · slide pictures: "Never sent anywhere" reworded to "Never uploaded to the server"; a reopened run's pictures go out only in the user's own Share and Download (owner decision 2026-12-05). Doc only
 - 2026-12-27 · Claude (project thread) · toolbar card with tinted pills and green selection, smaller posters (up to 6 across), summary under the title, no play disc, quieter remove and delete, centered empty states (owner)
 - 2026-12-27 · Claude (project thread) · the filter bar is shared (`HistoryControls`, `useHistoryView`) with the saved page, see `saved-history.md` (owner)
+- 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)

@@ -83,8 +83,8 @@ finishes while saving, and after a restore.
 - Plan ended: a quiet surface card, "Your plan has ended, so new runs are no
   longer saved. These are kept until <date>, then deleted. Resubscribe before
   then and they stay." and a "Go to Account" link.
-- The account's runs in the existing poster grid and day groups, newest
-  first. "Load more runs" (secondary pill) appends the next page by
+- The newest run on a large card, then the rest as a grid or a list
+  (`run-history.md`, "Latest run first, grid or list"). "Load more runs" (secondary pill) appends the next page by
   `next_cursor`; no infinite scroll. A failed page keeps the list and turns
   the control into "Try again" with a line under it.
 - **The same filter bar as the browser-only page** (owner, 2026-12-27; until
@@ -239,3 +239,4 @@ finishes while saving, and after a restore.
 - 2026-11-21 · Claude (frontend agent) · sign-out keeps this browser's copies of account runs, hidden until that account signs in here again (run-history.md)
 - 2026-12-27 · Claude (project thread) · saved cards show the summary line and a quieter bin; "No saved runs yet." is centered and reworded (run-history.md, "Smaller posters")
 - 2026-12-27 · Claude (project thread) · filters, search and sort on the saved page, answered by the server while pages are not loaded (`useSavedSearch`) (owner)
+- 2026-12-27 · Claude (project thread) · large card for the newest run, grid or list, end line (see run-history.md) (owner)
