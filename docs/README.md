@@ -17,6 +17,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `media-validation.md` | FFmpeg validation, the resolver chain, yt-dlp, the SSRF guard, cookies |
 | `gemini-analysis.md` | The Gemini engine: prompts, structured output, retries, fallback model, caption-only analysis, source context |
 | `resource-links.md` | Links for the videos, books and tools a result names: grounded lookup, checks, search-link fallback, markers in the notes |
+| `youtube-links.md` | YouTube videos analyzed from their address: length check, limits, download fallback |
 | `job-queue.md` | arq vs the in-process runner |
 | `startup-checks.md` | What the API and the worker check at startup, the `alembic_version` check, worker logging and shutdown |
 | `object-storage.md` | S3-compatible temporary storage |
@@ -138,4 +139,5 @@ someone else's entry.
 2026-11-14 · frontend agent · indexed `frontend/saved-history.md`
 - 2026-11-20 · Claude (backend agent) · indexed `backend/startup-checks.md`
 - 2026-12-08 · claude (project thread) · indexed backend/resource-links.md
+- 2026-12-27 · claude (project thread) · indexed backend/youtube-links.md
 - 2026-12-26 · claude (project thread) · indexed backend/instagram-accounts.md

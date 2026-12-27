@@ -22,6 +22,7 @@ from .entities import (
     ApiKeyCreated,
     Capability,
     CaptionTrack,
+    LinkDetails,
     FreeRunClaim,
     FreeRunStatus,
     InstagramReelPage,
@@ -243,6 +244,38 @@ class AnalysisEngine(Protocol):
         api_key: str | None = None,
         context: Optional[AnalysisContext] = None,
     ) -> VideoAnalysis: ...
+
+    async def measure_link(self, url: str, max_seconds: int, api_key: str | None = None) -> Optional[float]:
+        """Roughly how long the video at `url` is, in seconds: above
+        `max_seconds` exactly when the video is longer than that. Free, and
+        nothing is analyzed. None when the engine cannot read the link."""
+        ...
+
+    async def analyze_link(
+        self,
+        url: str,
+        max_seconds: int,
+        on_stage: Optional[StageCallback] = None,
+        api_key: str | None = None,
+        metadata: Optional[SourceMetadata] = None,
+        context: Optional[AnalysisContext] = None,
+    ) -> Optional[VideoAnalysis]:
+        """`analyze_with_retry` for a video the engine opens itself. Never
+        reads past `max_seconds`. None when it refuses the link, which
+        costs nothing."""
+        ...
+
+
+class YoutubeLinks(Protocol):
+    """YouTube videos analyzed from their address, with no download."""
+
+    def limits(self, limits: Optional[MediaLimits]) -> MediaLimits:
+        """The run's own limits, or the deployment's standard ones."""
+        ...
+
+    async def details(self, video_id: str, source_url: str) -> LinkDetails:
+        """Never raises: what YouTube does not say is left out."""
+        ...
 
 
 class ResourceLinker(Protocol):
