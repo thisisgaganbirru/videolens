@@ -636,7 +636,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                         goToMainTab("api-key", { push: true });
                       }}
                     >
-                      {mediaLimits.hasKey ? "Change or remove your Gemini key" : "Use your own Gemini key"}
+                      {mediaLimits.hasKey ? "Manage your Gemini key" : "Use your own Gemini key"}
                     </Link>
                   </p>
                 )}

@@ -529,7 +529,7 @@ one is one line).
 
 The menu no longer lists the Gemini key page, and a key needs no sign-in, so
 "Use your own Gemini key" sits under the retention line (`.intake-own-key`,
-HomeScreen); "Change or remove your Gemini key" once one is saved. Hidden
+HomeScreen); "Manage your Gemini key" once one is saved. Hidden
 when signed in (Account has it; the `data-session` stamp hides it before the
 first paint) unless sign-in is unavailable there, and when runs are used up,
 because the card then offers the key itself.
@@ -643,3 +643,4 @@ day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
 - 2026-12-27 · frontend agent · out-of-runs block moved under the link box so its arrival never drops the field (a first visit has no stamp to reserve it); the stand-in moved with it
 - 2026-12-27 · frontend agent · measured on a production build: field still at 390 and 1440 on a first visit, CLS 0 for a returning spent visitor, 19px at 320 from the head sentence (not the block)
 - 2026-12-27 · Claude (project thread) · "Use your own Gemini key" link under the retention line, signed out
+- 2026-12-27 · Claude (project thread) · with a key saved, the link under the Analyze card reads "Manage your Gemini key" (owner)
