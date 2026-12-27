@@ -1,47 +1,38 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
-import { Check, Eye, EyeOff } from "lucide-react";
+import { ArrowUpRight, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { useGeminiApiKey } from "@/application/useGeminiApiKey";
 import { isNoticeable } from "@/application/useCapabilities";
 import { CapabilityCallout } from "@/components/CapabilityNotice";
 import AppBackLink from "@/components/AppBackLink";
 import RouteLink from "@/components/RouteLink";
 import { isPlainLeftClick } from "@/components/navClick";
-import { goToMainTab, mainTabHref } from "@/application/useMainTab";
+import { goToMainTab, mainTabHref, type MainTab } from "@/application/useMainTab";
 import type { Capability } from "@/domain/entities";
 
-/* Hallmark · theme: editorial · page: API key
- * (design/phase4-boards/ApiKey.png, ApiKeyWeb.png, ApiKeyMobile.png)
- * states: field default · hover · focus · show/hide · empty-save error ·
- *         unsaved · saved · removed · budget notice
+/* Hallmark · theme: editorial · page: Gemini key
+ * states: no key · empty save · not saved · saved · rename · replace ·
+ *         remove (asks first) · removed · refused by Google · budget notice
  *
- * Serif header and lede, one white card holding the key (field + show/hide,
- * the transport sentence, Save / Remove and a status pill), then a tinted
- * "Where to get a key" panel. On phones the status pill wraps under the
- * buttons, as the Web/Mobile boards draw it.
+ * One row per question, hairlines between, like Releases (owner, 2026-12-27,
+ * design H; it replaced the form card beside a tinted guide). The first row is
+ * the key: the form to add one, or the saved key with Rename, Replace and
+ * Remove, each of which opens in place. One key at a time, on purpose.
  *
- * Wide web windows (owner, 2026-12-27, over the board's centred column):
- * the page runs the nav's full width, logo edge to header edge, title and
- * lede on top, then the form and the guide side by side (`.key-split`), so
- * the whole page fits one screen. Phones, narrow windows and the installed
- * app shell keep the single column. The guide's third step names no
- * direction ("Paste the key", not "Paste it above"): beside the form there
- * is no "above", and the line is the same on every size.
- *
- * The lede is the boards' verbatim since Phase 5b, when the per-device daily
- * free-run allowance (GET /api/free-runs) made "You get a few free runs" true.
- * The help line under the field is the owner-approved consent wording
- * (2026-11-13), with links to Terms and Privacy; it replaced the phone
- * boards' "held briefly on the server" sentence.
+ * The page never claims a saved key works. Nothing checks it until a run uses
+ * it; when Google refuses it there, the store remembers and this page says so.
  *
  * `budgetCapability` is the deployment's `daily_budget` row, passed down from
  * `HomeScreen` (one /api/capabilities fetch per app load). It is surfaced here
@@ -50,6 +41,9 @@ import type { Capability } from "@/domain/entities";
  * backend's own sentence with no lead, as everywhere else. */
 
 const AI_STUDIO_URL = "https://aistudio.google.com/apikey";
+const DEFAULT_NAME = "My key";
+const NAME_MAX = 40;
+const NOT_SAVED = "This browser didn’t save it. Allow site data for VideoLens, then try again.";
 
 /* 2026-11-20: a `type="password"` field makes browsers and password managers
    offer to save the key as a site password. Where the engine can mask a text
@@ -68,11 +62,25 @@ const canMaskText = () => {
 };
 const serverCannotMask = () => false;
 
-function openAccount(event: MouseEvent<HTMLAnchorElement>) {
-  if (!isPlainLeftClick(event)) return;
-  event.preventDefault();
-  goToMainTab("account");
+/* 1Password, LastPass, Bitwarden, Dashlane: not a login field. */
+const NOT_A_LOGIN = {
+  autoComplete: "off",
+  "data-1p-ignore": "",
+  "data-lpignore": "true",
+  "data-bwignore": "",
+  "data-form-type": "other",
+} as const;
+
+function openTab(tab: MainTab) {
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    goToMainTab(tab);
+  };
 }
+
+type Mode = "view" | "rename" | "replace" | "remove";
+type Notice = "saved" | "replaced" | "removed";
 
 export default function ApiKeyPanel({
   budgetCapability,
@@ -87,73 +95,190 @@ export default function ApiKeyPanel({
   signInForMinutes?: number | null;
   /** Whether the sign-in line applies is not known yet (session, the
    *  capabilities report or `/api/limits` still on its way). Its space is
-   *  then held so the actions and the guide do not drop when it lands. */
+   *  then held so nothing below it drops when it lands. */
   signInPending?: boolean;
   /** Minutes the held line is sized with; never seen. */
   signInStandInMinutes?: number;
 }) {
-  const { value, stored, saved, update, save, clear } = useGeminiApiKey();
-  const maskAsText = useSyncExternalStore(noSubscribe, canMaskText, serverCannotMask);
-  const [revealed, setRevealed] = useState(false);
-  const [emptyError, setEmptyError] = useState(false);
-  const fieldRef = useRef<HTMLInputElement>(null);
-  const fieldId = useId();
-  const helpId = useId();
-  const errorId = useId();
+  const { stored, name, refused, save, rename, remove } = useGeminiApiKey();
+  /* What is open belongs to the key it was opened for: one saved or removed
+     in another tab closes it. */
+  const [open, setOpen] = useState<{ mode: Mode; key: string }>({ mode: "view", key: "" });
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [renamed, setRenamed] = useState(false);
+  const noticeRef = useRef<HTMLHeadingElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<"notice" | Mode | null>(null);
+
+  const hasKey = stored !== "";
+  const mode: Mode = hasKey && open.key === stored ? open.mode : "view";
+  const shownName = name || DEFAULT_NAME;
+  const shownNotice = notice && (notice === "removed") === !hasKey ? notice : null;
+
+  /* The control that was just used is gone, so focus goes to what replaced
+     it: the notice, or the button that opened a form now closed. */
+  useEffect(() => {
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (target === "notice") noticeRef.current?.focus();
+    else if (target) actionsRef.current?.querySelector<HTMLElement>(`[data-opens="${target}"]`)?.focus();
+  });
+
+  const openMode = (next: Mode) => {
+    setNotice(null);
+    setRenamed(false);
+    setOpen({ mode: next, key: stored });
+  };
+  const close = () => {
+    focusNext.current = mode;
+    setOpen({ mode: "view", key: "" });
+  };
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") close();
+  };
+
+  const saveKey = (key: string, newName?: string) => {
+    const replacing = hasKey;
+    if (!save(key, newName)) return false;
+    focusNext.current = "notice";
+    setOpen({ mode: "view", key: "" });
+    setNotice(replacing ? "replaced" : "saved");
+    return true;
+  };
+  const saveName = (next: string) => {
+    if (!rename(next)) return false;
+    close();
+    setRenamed(true);
+    return true;
+  };
+  const removeKey = () => {
+    remove();
+    focusNext.current = "notice";
+    setNotice("removed");
+  };
 
   const budgetNotice =
     budgetCapability && isNoticeable(budgetCapability.state) ? budgetCapability : null;
 
-  const hasStored = stored !== "";
-  const dirty = value.trim() !== stored;
+  let lede = "Optional. VideoLens works without one.";
+  if (hasKey) lede = "Your runs use your own key.";
+  if (hasKey && refused)
+    lede = "Your last video didn’t run. Paste a new key, or remove this one to use your daily runs.";
 
-  /* Saving an empty field is a no-op, not a silent Remove: Remove is its own
-     button. Same pattern as the intake's empty submit — the button stays
-     enabled, says what is missing, and puts the cursor where it is needed. */
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!value.trim()) {
-      setEmptyError(true);
-      fieldRef.current?.focus();
-      return;
-    }
-    setEmptyError(false);
-    setRevealed(false);
-    save();
-  };
-
-  const handleRemove = () => {
-    setEmptyError(false);
-    setRevealed(false);
-    clear();
-    fieldRef.current?.focus();
-  };
-
-  /* One status line, three things it can say. Rendered inside a live region
-     that always exists, so the change is announced. */
-  let status: ReactNode = null;
-  if (hasStored && !dirty) {
-    status = (
-      <span className="key-status" data-tone="saved">
-        <Check aria-hidden="true" />
-        Saved in this browser
+  /* Same rule as the nav's Account tab: only where sign-in works and nobody
+     is signed in. While that is not known yet the same words hold their
+     place, unseen and not read. */
+  let signIn: ReactNode = null;
+  if (signInForMinutes) {
+    signIn = (
+      <span>
+        Signed in, videos can be up to {signInForMinutes} minutes.{" "}
+        <a className="text-link" href={mainTabHref("account")} onClick={openTab("account")}>
+          Sign in
+        </a>
       </span>
     );
-  } else if (!hasStored && saved) {
-    status = <span className="key-status">Removed from this browser</span>;
-  } else if (dirty && value.trim()) {
-    status = <span className="key-status">Not saved yet</span>;
+  } else if (signInPending) {
+    signIn = (
+      <span className="byok-signin-ghost" aria-hidden="true" inert>
+        Signed in, videos can be up to {signInStandInMinutes} minutes. Sign in
+      </span>
+    );
+  }
+
+  const changes = (
+    <Row title="What changes">
+      <p className="byok-text">
+        {hasKey
+          ? "Runs on this key don’t count toward your daily runs."
+          : "Your runs stop counting toward the daily limit."}{" "}
+        {signIn}
+      </p>
+    </Row>
+  );
+  const safety = (
+    <Row title="Keep it safe">
+      {/* Damage limit, not a promise: the key stays readable to anything
+          running in this page. Google caps spending per project, not per
+          key, and only where the project is the person's own. */}
+      <p className="byok-text">
+        Make one just for VideoLens, and set a monthly spend cap on its project in Google AI Studio.
+      </p>
+    </Row>
+  );
+
+  let keyRow: ReactNode;
+  let needsSteps = !hasKey;
+  let saveLabel = "Save key";
+  if (!hasKey) {
+    keyRow = <KeyForm key="new" withName submitLabel={saveLabel} onSave={saveKey} />;
+  } else if (mode === "rename") {
+    keyRow = <NameForm name={shownName} keyEnd={endOf(stored)} onSave={saveName} onCancel={close} onKeyDown={closeOnEscape} />;
+  } else {
+    const replacing = mode === "replace";
+    const asksToReplace = replacing || (refused && mode === "view");
+    needsSteps = asksToReplace;
+    if (replacing) saveLabel = "Save new key";
+    keyRow = (
+      <>
+        <div className="byok-key">
+          <div className="byok-key-id">
+            <span className="byok-key-name">{shownName}</span>
+            <span className="byok-key-end">
+              <span aria-hidden="true">••••••••{endOf(stored)}</span>
+              {endOf(stored) && <span className="sr-only">Key ending in {endOf(stored)}</span>}
+            </span>
+            <span className="byok-pill" data-tone={refused ? "refused" : undefined}>
+              {refused ? "Not accepted" : "Saved in this browser"}
+            </span>
+          </div>
+          {mode === "view" && (
+            <div className="byok-buttons" ref={actionsRef}>
+              <button type="button" className="btn btn-secondary btn-pill byok-quiet" data-opens="rename" onClick={() => openMode("rename")}>
+                Rename
+              </button>
+              {!refused && (
+                <button type="button" className="btn btn-secondary btn-pill byok-quiet" data-opens="replace" onClick={() => openMode("replace")}>
+                  Replace
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary btn-pill byok-remove" data-opens="remove" onClick={() => openMode("remove")}>
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+        {asksToReplace && (
+          <div className="byok-under" onKeyDown={replacing ? closeOnEscape : undefined}>
+            <KeyForm
+              key={replacing ? "replace" : "refused"}
+              label="New key"
+              submitLabel={saveLabel}
+              onSave={saveKey}
+              onCancel={replacing ? close : undefined}
+              focusOnOpen={replacing}
+              problem={
+                refused
+                  ? "Gemini didn’t accept your API key. Check that it’s correct, or create a new one in Google AI Studio."
+                  : undefined
+              }
+              note={replacing && !refused ? "The old key stays until you save the new one." : undefined}
+            />
+          </div>
+        )}
+        {mode === "remove" && (
+          <RemoveQuestion name={shownName} onKeep={close} onRemove={removeKey} onKeyDown={closeOnEscape} />
+        )}
+      </>
+    );
   }
 
   return (
-    <div className="key-page key-page--split">
+    <div className="key-page byok-page">
       <AppBackLink />
       <header className="view-head">
         <h1 className="view-title">Gemini key</h1>
-        <p className="view-lede">
-          Optional. VideoLens works without a key. Runs on your own Gemini key don’t count
-          toward your daily runs. The key is saved in this browser only.
-        </p>
+        <p className="view-lede">{lede}</p>
       </header>
 
       {budgetNotice && (
@@ -162,130 +287,349 @@ export default function ApiKeyPanel({
         </div>
       )}
 
-      {/* The form and the guide, side by side on wide web windows; a plain
-          block (no box of its own) everywhere else. */}
-      <div className="key-split">
-        <form className="key-card" onSubmit={handleSubmit} noValidate>
+      {/* Said by moving focus to its heading; the small "Name saved" line has
+          its own live region because focus goes back to Rename there. */}
+      {shownNotice === "removed" ? (
+        <section className="byok-notice" aria-labelledby="byok-notice-title">
+          <div>
+            <h2 id="byok-notice-title" ref={noticeRef} tabIndex={-1} aria-describedby="byok-notice-text">
+              Key removed
+            </h2>
+            <p id="byok-notice-text">
+              It’s gone from this browser. To switch it off for good, delete it in Google AI Studio too.
+            </p>
+          </div>
+          <StudioLink />
+        </section>
+      ) : shownNotice ? (
+        <section className="byok-notice" data-tone="saved" aria-labelledby="byok-notice-title">
+          <div>
+            <h2 id="byok-notice-title" ref={noticeRef} tabIndex={-1} aria-describedby="byok-notice-text">
+              {shownNotice === "replaced" ? "Your new key is saved" : "Your key is saved"}
+            </h2>
+            <p id="byok-notice-text">
+              It’s in this browser only. Google checks it when you analyze your next video.
+            </p>
+          </div>
+          <a className="btn btn-pill byok-notice-go" href={mainTabHref("analyze")} onClick={openTab("analyze")}>
+            Analyze a video
+          </a>
+        </section>
+      ) : null}
+      <p role="status" className="sr-only">
+        {renamed ? "Name saved" : ""}
+      </p>
+
+      <div className="byok-rows">
+        <Row title="Your key" first>
+          {keyRow}
+        </Row>
+        {needsSteps && (
+          <Row title="Get one">
+            <div className="byok-get">
+              <ol className="byok-steps">
+                <li>Open Google AI Studio and sign in with your Google account.</li>
+                <li>Choose Get API key, then Create API key.</li>
+                <li>Copy the key, paste it above and press {saveLabel}.</li>
+              </ol>
+              <StudioLink />
+            </div>
+          </Row>
+        )}
+        {hasKey
+          ? !needsSteps && (
+              <>
+                {changes}
+                {safety}
+              </>
+            )
+          : shownNotice !== "removed" && (
+              <>
+                {safety}
+                {changes}
+              </>
+            )}
+      </div>
+    </div>
+  );
+}
+
+/** The last four characters, to tell two keys apart. None of a string too
+ *  short to be a key. */
+function endOf(key: string): string {
+  return key.length >= 20 ? key.slice(-4) : "";
+}
+
+function Row({ title, first = false, children }: { title: string; first?: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="byok-row" data-first={first || undefined} aria-labelledby={id}>
+      <h2 id={id} className="byok-row-title">
+        {title}
+      </h2>
+      <div className="byok-row-body">{children}</div>
+    </section>
+  );
+}
+
+function StudioLink() {
+  return (
+    <a href={AI_STUDIO_URL} target="_blank" rel="noopener noreferrer" className="byok-studio">
+      Open Google AI Studio
+      <ArrowUpRight aria-hidden="true" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+function Problem({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="error-note byok-problem">
+      <CircleAlert aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/* Paste a key and save it: the first one (with an optional name), a
+   replacement, or the one after Google refused the last. */
+function KeyForm({
+  label = "Gemini key",
+  withName = false,
+  submitLabel,
+  onSave,
+  onCancel,
+  focusOnOpen = false,
+  problem,
+  note,
+}: {
+  label?: string;
+  withName?: boolean;
+  submitLabel: string;
+  /** False when the browser refused to store it. */
+  onSave: (key: string, name?: string) => boolean;
+  onCancel?: () => void;
+  focusOnOpen?: boolean;
+  /** What is wrong with the key already stored, shown until one is typed. */
+  problem?: string;
+  note?: string;
+}) {
+  const maskAsText = useSyncExternalStore(noSubscribe, canMaskText, serverCannotMask);
+  const [key, setKey] = useState("");
+  const [name, setName] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const nameId = useId();
+  const helpId = useId();
+  const errorId = useId();
+  useFocusOnOpen(fieldRef, focusOnOpen);
+
+  const shownError = error ?? (key ? null : (problem ?? null));
+
+  /* Saving an empty field is a no-op, not a silent Remove: Remove is its own
+     button. The button stays enabled, says what is missing, and puts the
+     cursor where it is needed. */
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!key.trim()) setError("Paste your key first, then save it.");
+    else if (onSave(key, withName ? name : undefined)) return;
+    else setError(NOT_SAVED);
+    fieldRef.current?.focus();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <div className="byok-fields">
+        {withName && (
+          <div className="byok-name">
+            <label htmlFor={nameId} className="key-label">
+              Name <span className="byok-optional">(optional)</span>
+            </label>
+            <input
+              id={nameId}
+              type="text"
+              value={name}
+              maxLength={NAME_MAX}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={DEFAULT_NAME}
+              {...NOT_A_LOGIN}
+              className="field byok-input"
+            />
+          </div>
+        )}
+        <div className="byok-paste">
           <label htmlFor={fieldId} className="key-label">
-            Gemini key
+            {label}
           </label>
-          <div className="key-row">
+          <div className="byok-paste-box">
             <input
               ref={fieldRef}
               id={fieldId}
               type={revealed || maskAsText ? "text" : "password"}
               data-masked={!revealed && maskAsText ? "" : undefined}
-              value={value}
+              value={key}
               onChange={(event) => {
-                setEmptyError(false);
-                update(event.target.value);
+                setError(null);
+                setKey(event.target.value);
               }}
               placeholder="Paste your key"
-              autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              /* 1Password, LastPass, Bitwarden, Dashlane: not a login field. */
-              data-1p-ignore=""
-              data-lpignore="true"
-              data-bwignore=""
-              data-form-type="other"
-              className="field key-field"
-              aria-describedby={emptyError ? `${errorId} ${helpId}` : helpId}
-              aria-invalid={emptyError || undefined}
+              {...NOT_A_LOGIN}
+              className="field key-field byok-input"
+              aria-describedby={shownError ? `${errorId} ${helpId}` : helpId}
+              aria-invalid={shownError ? true : undefined}
             />
             <button
               type="button"
-              className="key-reveal"
+              className="byok-reveal"
               aria-pressed={revealed}
               aria-controls={fieldId}
               aria-label={revealed ? "Hide key" : "Show key"}
-              onClick={() => setRevealed((open) => !open)}
+              onClick={() => setRevealed((shown) => !shown)}
             >
               {revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             </button>
           </div>
-          {emptyError && (
-            <p id={errorId} className="error-note key-error">
-              Paste your key first, then save it.
-            </p>
-          )}
-          {/* The transport and consent statement is the point of this page,
-              not filler: it is what makes pasting a key here a reasonable thing
-              to do. Owner-approved wording (2026-11-13), replacing the earlier
-              "held briefly on the server" line; the key travels only with
-              POST /api/runs (runsGateway, since 2026-11-01). Saving is the
-              agreement: no checkbox, by the owner's choice. */}
-          <p id={helpId} className="key-help">
-            Your key is saved only on this device. VideoLens passes it to Google for your own runs
-            and never stores it. You’re responsible for your key and any usage on your Google
-            account. By saving a key you agree to the{" "}
-            <RouteLink className="text-link" href="/terms">
-              Terms
-            </RouteLink>{" "}
-            and{" "}
-            <RouteLink className="text-link" href="/privacy">
-              Privacy Policy
-            </RouteLink>
-            .
-          </p>
-          {/* Same rule as the nav's Account tab: only where sign-in works and
-              nobody is signed in. States what the longer tier is, never that
-              signing in makes the key safer. */}
-          {signInForMinutes ? (
-            <p className="key-help key-signin">
-              Signed in with your own key, you can analyze videos up to {signInForMinutes} minutes.{" "}
-              <a className="text-link" href={mainTabHref("account")} onClick={openAccount}>
-                Sign in
-              </a>
-            </p>
-          ) : signInPending ? (
-            /* Same sentence, same box, held unseen while it is not known
-               whether the line applies (UX fix follow-up: it used to arrive
-               late and push Save and the guide down). Not a link, not read. */
-            <p className="key-help key-signin key-signin-ghost" aria-hidden="true" inert>
-              Signed in with your own key, you can analyze videos up to {signInStandInMinutes} minutes.{" "}
-              <span className="text-link">Sign in</span>
-            </p>
-          ) : null}
-          <div className="key-actions">
-            <button type="submit" className="btn btn-primary btn-pill">
-              Save key
+        </div>
+        <div className="byok-submit">
+          <button type="submit" className="btn btn-primary">
+            {submitLabel}
+          </button>
+          {onCancel && (
+            <button type="button" className="btn btn-secondary byok-quiet" onClick={onCancel}>
+              Cancel
             </button>
-            {hasStored && (
-              <button type="button" className="btn btn-secondary btn-pill key-remove" onClick={handleRemove}>
-                Remove key
-              </button>
-            )}
-            <p role="status" className="key-status-slot">
-              {status}
-            </p>
-          </div>
-        </form>
+          )}
+        </div>
+      </div>
+      {shownError && <Problem id={errorId}>{shownError}</Problem>}
+      {note && <p className="byok-note">{note}</p>}
+      {/* The transport and consent statement is the point of this page, not
+          filler: it is what makes pasting a key here a reasonable thing to
+          do. Owner-approved wording (2026-11-13); the key travels only with
+          POST /api/runs (runsGateway, since 2026-11-01). Saving is the
+          agreement: no checkbox, by the owner's choice. */}
+      <p id={helpId} className="key-help">
+        Your key is saved only on this device. VideoLens passes it to Google for your own runs
+        and never stores it. You’re responsible for your key and any usage on your Google
+        account. By saving a key you agree to the{" "}
+        <RouteLink className="text-link" href="/terms">
+          Terms
+        </RouteLink>{" "}
+        and{" "}
+        <RouteLink className="text-link" href="/privacy">
+          Privacy Policy
+        </RouteLink>
+        .
+      </p>
+    </form>
+  );
+}
 
-        <section className="key-guide" aria-labelledby="key-guide-title">
-          <h2 id="key-guide-title" className="key-guide-title">
-            Where to get a key
-          </h2>
-          <ol className="key-steps">
-            <li>Open Google AI Studio and sign in.</li>
-            <li>Choose Get API key, then Create API key.</li>
-            <li>Paste the key and press Save key.</li>
-          </ol>
-          {/* Damage limit, not a promise: the key stays readable to anything
-              running in this page, so the cheap protection is a key that can
-              only spend a little. Wording avoids naming an AI Studio menu that
-              may move. */}
-          <p className="key-guide-note">
-            Use a key made only for VideoLens, with a spending limit set in Google AI Studio, so a
-            leaked key costs little.
-          </p>
-          <a href={AI_STUDIO_URL} target="_blank" rel="noopener noreferrer" className="key-guide-link">
-            Open Google AI Studio
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </section>
+function NameForm({
+  name,
+  keyEnd,
+  onSave,
+  onCancel,
+  onKeyDown,
+}: {
+  name: string;
+  keyEnd: string;
+  onSave: (name: string) => boolean;
+  onCancel: () => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+}) {
+  const [value, setValue] = useState(name);
+  const [failed, setFailed] = useState(false);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const helpId = useId();
+  const errorId = useId();
+  useFocusOnOpen(fieldRef, true);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFailed(!onSave(value));
+  };
+
+  return (
+    <form onSubmit={handleSubmit} onKeyDown={onKeyDown} noValidate>
+      <div className="byok-fields">
+        <div className="byok-rename">
+          <label htmlFor={fieldId} className="key-label">
+            Name
+          </label>
+          <input
+            ref={fieldRef}
+            id={fieldId}
+            type="text"
+            value={value}
+            maxLength={NAME_MAX}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={DEFAULT_NAME}
+            {...NOT_A_LOGIN}
+            className="field byok-input"
+            aria-describedby={failed ? `${errorId} ${helpId}` : helpId}
+          />
+        </div>
+        <div className="byok-submit">
+          <button type="submit" className="btn btn-primary">
+            Save name
+          </button>
+          <button type="button" className="btn btn-secondary byok-quiet" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+      {failed && <Problem id={errorId}>{NOT_SAVED}</Problem>}
+      <p id={helpId} className="key-help">
+        {keyEnd && `Key ending ${keyEnd}. `}The name is only for you and stays in this browser.
+      </p>
+    </form>
+  );
+}
+
+function RemoveQuestion({
+  name,
+  onKeep,
+  onRemove,
+  onKeyDown,
+}: {
+  name: string;
+  onKeep: () => void;
+  onRemove: () => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+}) {
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const textId = useId();
+  useFocusOnOpen(keepRef, true);
+  return (
+    <div className="byok-ask" role="group" aria-labelledby={titleId} aria-describedby={textId} onKeyDown={onKeyDown}>
+      <div>
+        <h3 id={titleId}>Remove “{name}” from this browser?</h3>
+        <p id={textId}>
+          You go back to your normal daily runs. At Google, the key keeps working until you delete it.
+        </p>
+      </div>
+      <div className="byok-buttons">
+        <button ref={keepRef} type="button" className="btn btn-secondary btn-pill byok-quiet" aria-describedby={`${titleId} ${textId}`} onClick={onKeep}>
+          Keep it
+        </button>
+        <button type="button" className="btn btn-pill byok-remove-now" onClick={onRemove}>
+          Remove key
+        </button>
       </div>
     </div>
   );
+}
+
+function useFocusOnOpen(ref: RefObject<HTMLElement | null>, wanted: boolean) {
+  useEffect(() => {
+    if (wanted) ref.current?.focus();
+  }, [ref, wanted]);
 }

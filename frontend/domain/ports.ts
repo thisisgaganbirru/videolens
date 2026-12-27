@@ -105,9 +105,26 @@ export interface ActiveRunStore {
   clear(): void;
 }
 
+/** What this browser remembers about the stored key, beside the key itself.
+ *  Never sent anywhere. */
+export interface ApiKeyInfo {
+  /** The person's own label for it; "" when they gave none. */
+  name: string;
+  /** Google refused this key on the last run that used it. */
+  refused: boolean;
+}
+
 export interface ApiKeyStore {
   get(): string;
-  set(apiKey: string): void;
+  /** Saves the key, or removes it (and its info) when blank. A saved key
+   *  starts with nothing known against it; `name` is kept when omitted. */
+  set(apiKey: string, name?: string): void;
+  /** Same object until something changes, so it can be a store snapshot. */
+  info(): ApiKeyInfo;
+  rename(name: string): void;
+  /** How a run made on the person's own key ended. Ignored for a run started
+   *  before the stored key was saved: that run used an earlier key. */
+  noteOutcome(outcome: { startedAt: string; refused: boolean }): void;
   /** Notifies after the stored key changes — from this tab (the API key page
    *  saving or removing it) or another. The free-run banner listens, so it
    *  disappears the moment a key is saved. Returns unsubscribe. */

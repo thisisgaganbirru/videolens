@@ -7,9 +7,10 @@ card when signed out, the out-of-runs block, the landing and platform pages,
 and the installed app's More sheet. Not the menu (owner).
 
 **Files**
-- `frontend/application/useGeminiApiKey.ts` — one state object `{ value, stored, saved }` (`stored`: a key is in the store; `saved`: the field matches it), `update`/`save`/`clear` actions. `save()` re-reads the store so the field shows the trimmed value.
+- `frontend/application/useGeminiApiKey.ts`: `{ stored, name, refused, save, rename, remove }`, read through the store's subscription. `save` and `rename` return false when the browser refused to store.
 - `frontend/infrastructure/apiKeyStore.ts` — `LocalStorageApiKeyStore`, implements the `ApiKeyStore` port.
-- `frontend/components/panels/ApiKeyPanel.tsx` — the UI (Phase 4 editorial page, below).
+- `frontend/components/panels/ApiKeyPanel.tsx` — the UI ("One row per question", below).
+- `frontend/application/historySync.ts` — `noteKeyOutcome` tells the store when a run says Google refused the key.
 - `frontend/infrastructure/runsGateway.ts` — reads the stored key **only in `createRun`** to set the `X-Gemini-Api-Key` header (see below).
 - `frontend/components/CapabilityNotice.tsx` — `CapabilityCallout`, the `daily_budget` notice this panel renders. See `capability-reporting.md`.
 
@@ -30,7 +31,56 @@ key; `GET /api/runs/{id}` and `GET /api/runs` carry none; all three carry
 `X-Client-ID`. If a future endpoint genuinely needs the key, opt it in
 explicitly — never flip the default.
 
-## Layout (owner, 2026-12-27: left-aligned, two columns, one screen)
+## One row per question (owner, 2026-12-27, design H)
+
+This replaces the form card beside a tinted guide; later sections are history
+where they describe that layout. The owner picked design H (it matches
+Releases) and asked for the whole life of a key on the page: how to create
+one, what Save says, naming it, deleting it.
+
+Rows with a hairline under each, the nav's full content width: **Your key**,
+**Get one** (Google's steps and the AI Studio link), **Keep it safe**, **What
+changes**. CSS is `.byok-*`, this page only; `.key-label`, `.key-field`,
+`.key-help` and the other `.key-*` pieces are shared with Account.
+
+| State | What shows |
+|---|---|
+| No key | optional name, paste field, Save key, the consent paragraph; all four rows |
+| Empty save | "Paste your key first, then save it.", focus on the field |
+| Storage refused | "This browser didn't save it. Allow site data for VideoLens, then try again." |
+| Saved | green notice "Your key is saved" / "It's in this browser only. Google checks it when you analyze your next video." with Analyze a video; the key's name and last four characters with Rename, Replace, Remove |
+| Rename | name field in place; an empty name goes back to "My key" |
+| Replace | new-key field; the old key stays until the new one is saved, the name is kept |
+| Remove | asks first; Keep it has the focus |
+| Removed | "Key removed", with the reminder that the key still works at Google |
+| Refused | "Not accepted", the backend's own sentence, and the new-key field |
+
+Escape closes Rename, Replace and Remove. When a control goes away, focus
+moves to what replaced it: the notice's heading, or the button that opened
+the form. One key at a time, agreed with the owner.
+
+**The name and the refusal** live in `localStorage` under
+`videolens-gemini-api-key-info` (`{ name, refused, savedAt }`), beside the key
+and removed with it. No part of the key is in it and nothing sends it. A key
+saved before this has no entry and shows as "My key".
+
+**Nothing checks a key on save**, and the page says so. A run's failure has no
+code, so `KEY_REFUSED_MESSAGE` must match the backend's
+`INVALID_GEMINI_KEY_MESSAGE` word for word (both carry a comment). It counts
+only for a run filed as `byok`, the first time that run is seen settled, and
+only if it started after the stored key was saved, so a late failure from the
+old key never marks its replacement. A finished run clears it.
+
+**Spending wording.** Google AI Studio caps spending per project, not per key
+(ai.google.dev, Gemini API billing, read 2026-12-27), hence "on its project".
+
+Checked with Playwright on the production build against a mocked API: all
+eight owner-approved states fit 1529x726 and 1280x720 without scrolling, light
+and dark; 800, 390 and 320 wide and the installed-app shell have no sideways
+overflow; save, rename, replace, remove, refused, cleared and storage-refused
+paths work. Not checked: Safari, a real device, a real refused key.
+
+## Layout before design H (owner, 2026-12-27: left-aligned, two columns, one screen)
 
 The owner overrode the Phase 4 board's centred 43.5rem column ("move it to
 left alignment and do two columns so that it fits one screen"). At 1917x913
@@ -297,3 +347,4 @@ is never written into History.
 - 2026-11-27 · frontend agent · `createRun` returns `CreatedRun.byok` (whether the key header went out) so own-key runs can show their token counts; key handling unchanged
 - 2026-12-27 · frontend agent · wide web windows (60rem+): page runs logo edge to header edge via the frame rule, title and lede on top, form card and guide side by side with level tops and bottoms (`.key-page--split`, `.key-split`); phones, narrow windows and the installed app keep the single column; guide step 3 now "Paste the key and press Save key."; measured fits at 1917x913, 1366x768, 1280x800 in every state
 - 2026-12-27 · Claude (project thread) · page no longer in the menu; entry points listed
+- 2026-12-27 · Claude (project thread) · owner's design H: one row per question, Google's steps on the page, optional key name, Rename / Replace / Remove (asks first), saved and removed notices, "Not accepted" after Google refuses the key; new `videolens-gemini-api-key-info` entry; `.key-split`, `.key-guide*`, `.key-steps`, `.key-signin*` removed

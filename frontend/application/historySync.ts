@@ -11,7 +11,7 @@ import {
 } from "@/domain/entities";
 import { ApiError } from "@/domain/errors";
 import { readSlides } from "@/domain/slides";
-import { authSession, callerIdentity, historyStore, runsGateway } from "@/infrastructure/container";
+import { apiKeyStore, authSession, callerIdentity, historyStore, runsGateway } from "@/infrastructure/container";
 
 /* Everything that writes History, in one place, free of React.
 
@@ -290,11 +290,34 @@ function signature(run: RunStatusResponse): string {
 
 /** File one observed status response. Called for every response the analysis
  *  screen applies (poll, reconnect, reopen). */
+/** The backend's `INVALID_GEMINI_KEY_MESSAGE` (domain/errors.py), word for
+ *  word: a run's failure carries no code, so its sentence is what says Google
+ *  refused the person's own key. */
+export const KEY_REFUSED_MESSAGE =
+  "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio.";
+
+/* Tells the Gemini key page how a run on the person's own key ended: refused,
+   or fine again. Only the first time the run is seen settled, so reopening an
+   old failure does not bring back a complaint a later run has cleared. Must
+   be called before the settled status is written. */
+function noteKeyOutcome(run: RunStatusResponse): void {
+  const refused = run.status === "failed" && run.error === KEY_REFUSED_MESSAGE;
+  if (!refused && run.status !== "complete") return;
+  historyStore
+    .get(run.run_id)
+    .then((record) => {
+      if (record?.byok !== true || record.status === "complete" || record.status === "failed") return;
+      apiKeyStore.noteOutcome({ startedAt: record.created_at, refused });
+    })
+    .catch(() => undefined);
+}
+
 export function recordRunResponse(run: RunStatusResponse): void {
   if (!run?.run_id || forgotten.has(run.run_id)) return;
   const sig = signature(run);
   if (lastWritten.get(run.run_id) === sig) return;
   lastWritten.set(run.run_id, sig);
+  noteKeyOutcome(run);
   const unfiled = unfiledCreates.get(run.run_id);
   if (unfiled) {
     /* This tab's own submit could not create the row: create it now, as
