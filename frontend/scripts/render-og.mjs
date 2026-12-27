@@ -69,6 +69,27 @@ const BOARDS = [
     chips: ["Claude Code", "Claude Desktop", "Cursor", "Codex"],
   },
   {
+    out: "og/tiktok-transcript.png",
+    eyebrow: "TikTok to text",
+    title: "TikTok transcripts with on-screen text.",
+    lede: "Paste a public TikTok link. You get what was said, the text shown on the video, a short summary and notes.",
+    chips: DEFAULT_CHIPS,
+  },
+  {
+    out: "og/instagram-reel-transcript.png",
+    eyebrow: "Instagram to text",
+    title: "Instagram Reels, as text and notes.",
+    lede: "Public Reels, and carousels read slide by slide. No Instagram login needed.",
+    chips: DEFAULT_CHIPS,
+  },
+  {
+    out: "og/youtube-shorts-transcript.png",
+    eyebrow: "YouTube to text",
+    title: "YouTube Shorts, as a transcript and notes.",
+    lede: "What was said and what was on screen, whether the video has captions or not.",
+    chips: DEFAULT_CHIPS,
+  },
+  {
     out: "og/privacy.png",
     eyebrow: "Privacy",
     title: "What happens to your video.",

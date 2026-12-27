@@ -68,7 +68,18 @@ export const TOOL_QUERY_PARAMS = ["view", "share-target", "url", "text", "title"
    exactly that once, mid-pass. */
 
 /** Routes the static export writes as `<route>.html`. */
-const EXPORTED_ROUTES = ["/app", "/mcp", "/privacy", "/terms", "/contact", "/offline", "/oauth/consent"] as const;
+const EXPORTED_ROUTES = [
+  "/app",
+  "/mcp",
+  "/tiktok-transcript",
+  "/instagram-reel-transcript",
+  "/youtube-shorts-transcript",
+  "/privacy",
+  "/terms",
+  "/contact",
+  "/offline",
+  "/oauth/consent",
+] as const;
 
 /** The export's not-found page (`out/404.html`, from app/not-found.tsx). */
 const NOT_FOUND_DOCUMENT = "/404.html";

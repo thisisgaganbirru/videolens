@@ -58,7 +58,7 @@ The static export (`CAPACITOR_BUILD=true`, `output: "export"`, no
 server serves `index.html` for a path it cannot find, so a request for `/app`
 would get the landing page back. The same script handles that: if the landing
 page is running at a path other than `/` or `/index.html`, and that path is one
-of `/app`, `/mcp`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
+of `/app`, `/mcp`, the three platform pages, `/privacy`, `/terms`, `/contact`, `/offline`, **and** Capacitor reports native
 **and** the origin is `localhost` with no port (the asset server; live reload
 on `http://localhost:3005` and `next start` never take this branch), it replaces the location with
 `<path>.html` plus the query and hash. `isAppPath()` accepts `/app.html`, and
@@ -381,3 +381,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · owner: What you get keeps only the four outputs; its lower row (Your files, Your history, When today's runs are used) moved into the questions, merged with the cost and results-kept answers, the Gemini key link with it; `.landing-details` and `.landing-wyg-foot` deleted
 - 2026-12-27 · frontend agent · `text-wrap: balance` on the hero title, section titles, step titles, the band title and the sample card title
 - 2026-12-27 · frontend agent · questions centred like `/mcp`'s through one shared `.faq-list` (globals.css); "How it works" on a deep green band (`--color-band-green*`), steps as raised tiles; sample card timeline (length and three moments from `transcript_segments`, server component); sticky phone button ring
+- 2026-12-27 · claude (project thread) · `landing.css` is also loaded by the three platform pages (`platform-pages.md`), so renaming a `.landing-*` or `.sample-*` class changes them too; their routes added to `EXPORTED_ROUTES`

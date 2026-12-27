@@ -42,6 +42,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `design-direction-terminal.md` | Superseded history, kept for provenance |
 | `landing-page.md` | The landing page at `/`, the tool's move to `/app`, the pre-paint redirects, the Capacitor `.html` hop |
 | `connect-page.md` | `/mcp`, how to connect the MCP server to an AI app |
+| `platform-pages.md` | `/tiktok-transcript`, `/instagram-reel-transcript`, `/youtube-shorts-transcript`: shared frame, paste box, where each claim comes from |
 | `first-run.md` | The installed app's cold-start splash and one-time Welcome |
 | `upload-form.md` | The intake form |
 | `run-status-pipeline.md` | The progress view while a run processes |

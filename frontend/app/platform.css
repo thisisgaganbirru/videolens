@@ -1,0 +1,432 @@
+/* Hallmark · pages: the three platform pages · genre: editorial · theme: custom (app/tokens.css)
+ *
+ * What /tiktok-transcript, /instagram-reel-transcript and
+ * /youtube-shorts-transcript add to landing.css, which they also load for the
+ * frame, hero, example card, tint panel, questions, closing band and phone
+ * button. Everything here is `.pp-`, so nothing reaches the landing page. */
+
+.pp {
+  /* The green steps band. Same idea as the landing page's "How it works". */
+  --pp-band: #113d20;
+  --pp-band-card: #1a4f2c;
+  --pp-band-ink: #ffffff;
+  --pp-band-ink-2: #d5e6d9;
+  --pp-band-num: #7ee787;
+}
+:root[data-theme="dark"] .pp {
+  --pp-band: #12301a;
+  --pp-band-card: #1a4025;
+}
+
+/* ---- hero ----
+   Its own height, not the landing's full first screen: these pages are read
+   from a search result, and the next section should be in reach. */
+.pp .landing-hero {
+  min-height: 0;
+}
+@media (min-width: 60rem) and (min-height: 40rem) {
+  .landing.pp {
+    padding-top: 4rem;
+  }
+}
+/* A step under the landing headline: these run a few words longer and share
+   the first screen with the paste box. */
+.landing-title.pp-title {
+  font-size: clamp(2.25rem, 1.5rem + 2.9vw, 3.5rem);
+  line-height: 1.07;
+}
+.pp .landing-lede {
+  text-wrap: pretty;
+}
+.pp-start {
+  margin-top: var(--space-md);
+  max-width: 34rem;
+}
+.pp-start__label {
+  display: block;
+  margin-bottom: var(--space-2xs);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pp-start__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+.pp-start__row .field {
+  flex: 1 1 15rem;
+}
+.pp-start__btn {
+  min-height: 3.25rem;
+  flex: 0 0 auto;
+}
+.pp-start__next,
+.pp-start .error-note {
+  margin: var(--space-2xs) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.pp-start__next {
+  color: var(--color-muted);
+}
+@media (max-width: 29.99rem) {
+  .pp-start__btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---- example result: the landing's card, plus a notes list and one line ---- */
+.pp-notes {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  list-style: disc;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.pp-notes li + li {
+  margin-top: var(--space-2xs);
+}
+.pp-notes li::marker {
+  color: var(--color-muted);
+}
+.pp-example-note {
+  margin: 1.25rem 0 0;
+  padding-top: var(--space-sm);
+  border-top: var(--rule-w) solid var(--color-rule);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+/* ---- sections ---- */
+.pp-sub {
+  margin: var(--space-xs) 0 0;
+  max-width: var(--measure);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+.pp-cards,
+.pp-more,
+.pp-links,
+.pp-steps ol {
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.pp-cards > li {
+  padding: var(--landing-inset);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+.pp-cards h3,
+.pp-steps h3 {
+  margin: 0 0 var(--space-2xs);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.pp-cards p,
+.pp-steps p,
+.pp-links p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+.pp-steps {
+  padding: var(--landing-inset);
+  border-radius: var(--radius-card);
+  background: var(--pp-band);
+  color: var(--pp-band-ink);
+}
+.pp-steps .landing-h2 {
+  color: inherit;
+}
+.pp-steps li {
+  padding: var(--space-md);
+  border-radius: var(--radius-poster);
+  background: var(--pp-band-card);
+}
+.pp-steps li > span {
+  display: block;
+  margin-bottom: var(--space-2xs);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--pp-band-num);
+  font-variant-numeric: tabular-nums;
+}
+.pp-steps p {
+  color: var(--pp-band-ink-2);
+}
+
+/* which links work */
+.pp-links {
+  gap: 0;
+  border-top: var(--rule-w) solid var(--color-border-strong);
+}
+.pp-links > li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  border-bottom: var(--rule-w) solid var(--color-border-strong);
+}
+.pp-links svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1875rem;
+  color: var(--color-muted);
+}
+.pp-links [data-ok="true"] svg {
+  color: var(--color-accent);
+}
+.pp-links h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.pp-links p {
+  overflow-wrap: anywhere;
+}
+
+/* carousel example */
+.pp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: center;
+}
+.pp-slides {
+  margin: 0;
+  min-width: 0;
+}
+.pp-slides ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-xs);
+}
+.pp-slides li {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-xs);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+.pp-slide {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  min-height: 6.5rem;
+  box-sizing: border-box;
+  padding: var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--poster-1);
+  color: var(--color-ink);
+}
+.pp-slides li:nth-child(2) .pp-slide {
+  background: var(--poster-2);
+}
+.pp-slides li:nth-child(3) .pp-slide {
+  background: var(--poster-3);
+}
+.pp-slide b {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.125rem;
+  line-height: 1.15;
+}
+.pp-slide i {
+  font-style: normal;
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.pp-slide-text {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.pp-slide-text b {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--color-accent);
+}
+.pp-slides figcaption {
+  margin-top: var(--space-xs);
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+/* three points in the tint panel */
+.pp-qa {
+  margin: var(--space-md) 0 0;
+  display: grid;
+  gap: var(--space-md);
+}
+.pp-qa dt {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pp-qa dd {
+  margin: 0.25rem 0 0;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+
+/* comparison */
+.pp-table-wrap {
+  margin-top: var(--space-md);
+  padding: var(--space-2xs) var(--landing-inset);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+.pp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+  line-height: 1.5;
+}
+.pp-table th,
+.pp-table td {
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) 0;
+  text-align: start;
+  vertical-align: top;
+  color: var(--color-ink-2);
+}
+.pp-table th {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pp-table tbody tr {
+  border-top: var(--rule-w) solid var(--color-rule);
+}
+.pp-table td:last-child {
+  color: var(--color-ink);
+}
+/* Two columns on a phone: the row's name goes on a line of its own. */
+@media (max-width: 37.49rem) {
+  .pp-table,
+  .pp-table thead,
+  .pp-table tbody {
+    display: block;
+  }
+  .pp-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-sm);
+    padding-block: var(--space-xs);
+  }
+  .pp-table th,
+  .pp-table td {
+    padding: 0;
+  }
+  .pp-table thead td {
+    display: none;
+  }
+  .pp-table tbody th {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+}
+
+/* questions: the shared 46rem column, centred like /mcp's */
+.pp-faq {
+  max-width: var(--column-width);
+  margin-inline: auto;
+}
+.pp-faq .landing-h2 {
+  text-align: center;
+}
+
+/* ways on */
+.pp-more__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+  text-decoration: none;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+.pp-more__link b {
+  display: block;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pp-more__link svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.pp-more__link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .pp-more__link:hover {
+    border-color: var(--color-accent);
+  }
+}
+.pp-independent {
+  margin: var(--space-md) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+@media (min-width: 48rem) {
+  .pp-cards,
+  .pp-more,
+  .pp-steps ol,
+  .pp-qa {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pp-links > li > div {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--space-md);
+  }
+}
+@media (min-width: 60rem) {
+  .pp-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30.5rem);
+    gap: 4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-more__link {
+    transition: none;
+  }
+}
