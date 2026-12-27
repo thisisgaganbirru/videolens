@@ -167,6 +167,16 @@ export default function SampleResult({ timeline }: { timeline?: ReactNode }) {
               <span className="sample-time">0:21</span>
               <span>Rice · chickpeas · broccoli · peppers</span>
             </li>
+            {/* All four of the sample's screen lines (sampleAnalysis.ts), as
+                in "What was on screen" below; it showed two and left a gap. */}
+            <li>
+              <span className="sample-time">0:31</span>
+              <span>400°F / 200°C · 20 MIN</span>
+            </li>
+            <li>
+              <span className="sample-time">0:44</span>
+              <span>Keep sauces separate</span>
+            </li>
           </ol>
         </div>
       </div>

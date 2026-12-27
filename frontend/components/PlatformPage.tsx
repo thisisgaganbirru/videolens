@@ -1,11 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import LandingAllowance from "@/components/LandingAllowance";
-import LandingStartDock from "@/components/LandingStartDock";
+import ClosingBlock from "@/components/ClosingBlock";
 import LinkStart from "@/components/LinkStart";
 import { MoreLink, PLATFORM_PAGES, type Platform } from "@/components/PlatformLinks";
 import ExampleResult, { type Example } from "@/components/ExampleResult";
@@ -30,7 +29,9 @@ type PlatformPageProps = {
   eyebrow: string;
   title: string;
   lede: string;
-  field: { label: string; placeholder: string };
+  /** The top box's label and placeholder; `closingLabel` is the closing
+   *  box's screen-reader label, different from the top one. */
+  field: { label: string; placeholder: string; closingLabel: string };
   example: Example;
   children: ReactNode;
   links: { title: string; items: { ok: boolean; what: string; detail: ReactNode }[] };
@@ -70,7 +71,7 @@ export default function PlatformPage({
                 {title}
               </h1>
               <p className="landing-lede">{lede}</p>
-              <LinkStart {...field} />
+              <LinkStart label={field.label} placeholder={field.placeholder} />
               <LandingAllowance />
             </div>
 
@@ -132,20 +133,20 @@ export default function PlatformPage({
             </ul>
           </section>
 
-          <section className="landing-band" aria-labelledby="pp-band-title">
-            <h2 id="pp-band-title" className="landing-band-title">
-              {bandTitle}
-            </h2>
-            <Link href="/app" className="btn btn-primary btn-pill landing-btn" data-landing-start>
-              Start analyzing
-            </Link>
-          </section>
-
+          {/* The independence line sits above the closing block, which runs
+              down to the footer (2026-12-27). */}
           <p className="pp-independent">
             VideoLens AI is an independent tool. It is not affiliated with or endorsed by {notAffiliated}.
           </p>
 
-          <LandingStartDock />
+          {/* The home page's closing block (owner, 2026-12-27), with this
+              page's question and its top box's placeholder and button. */}
+          <ClosingBlock
+            id="pp-band-title"
+            title={bandTitle}
+            label={field.closingLabel}
+            placeholder={field.placeholder}
+          />
         </div>
       </main>
 

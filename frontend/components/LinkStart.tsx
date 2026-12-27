@@ -7,7 +7,8 @@ import { parseMediaLink } from "@/domain/mediaLink";
  * states: default · focus-visible · hint (empty) · error (the shared .field / .btn-primary / .error-note)
  *
  * The paste box on the public platform pages (2026-12-27) and, since the same
- * day, at the top of the home page's hero. It hands the link to Analyze the
+ * day, at the top of the home page's hero; a second one sits in the closing
+ * block that ends those pages (ClosingBlock). It hands the link to Analyze the
  * way a share does (`/app?url=…`, docs/frontend/share-intake.md): the field
  * there is filled in, nothing starts, and the terms box and "Analyze link"
  * are the visitor's own next step.
@@ -41,6 +42,9 @@ type LinkStartProps = {
   emptyHint?: string;
   /** Shown under the next line whatever the state (the home page's file link). */
   after?: ReactNode;
+  /** Keep the label for screen readers only, where a heading right above
+   *  already asks for the link (the home page's closing block). */
+  labelHidden?: boolean;
   className?: string;
 };
 
@@ -53,6 +57,7 @@ export default function LinkStart({
   next = "Opens in Analyze with your link filled in.",
   emptyHint,
   after,
+  labelHidden = false,
   className,
 }: LinkStartProps) {
   const [message, setMessage] = useState<Message | null>(null);
@@ -89,7 +94,7 @@ export default function LinkStart({
       onSubmit={onSubmit}
       noValidate
     >
-      <label htmlFor={fieldId} className="link-start__label">
+      <label htmlFor={fieldId} className={labelHidden ? "sr-only" : "link-start__label"}>
         {label}
       </label>
       <div className="link-start__row">
@@ -105,7 +110,7 @@ export default function LinkStart({
           aria-invalid={isError ? "true" : undefined}
           aria-describedby={messageId}
         />
-        <button type="submit" className="btn btn-primary link-start__btn" data-landing-start>
+        <button type="submit" className="btn btn-primary link-start__btn">
           {buttonLabel}
         </button>
       </div>

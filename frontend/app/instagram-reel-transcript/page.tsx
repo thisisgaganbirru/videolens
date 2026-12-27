@@ -32,7 +32,7 @@ export default function InstagramPage() {
       eyebrow="Instagram to text"
       title="Turn an Instagram Reel into a transcript and notes."
       lede="Paste a link to a public Reel or carousel. You get the speech, the words on screen, a short summary and notes you can search later."
-      field={{ label: "Paste an Instagram link", placeholder: "https://www.instagram.com/reel/…" }}
+      field={{ label: "Paste an Instagram link", closingLabel: "Paste your Instagram link", placeholder: "https://www.instagram.com/reel/…" }}
       example={{
         title: "Two desk stretches for a stiff neck",
         takeaway: "Two short stretches at your desk can ease a stiff neck.",

@@ -70,6 +70,7 @@ De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
 **Footer** is a compact bar — "VideoLens AI" left, underlined Privacy/Terms right, full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+Below 32rem in the web shell it **ends the page and scrolls with it** (since 2026-12-27, owner: "the footer is also sticking"; it was `position: sticky; bottom: 0`). On a page shorter than the screen `margin-top: auto` and the shell's `min-height: 100%` keep it on the bottom edge. Its paper fill and the bottom safe-area padding stay. From 32rem nothing changed: nav and footer fixed, the middle scrolls.
 
 ## Responsive model
 
@@ -531,8 +532,8 @@ with `THEME_COLOR[theme]`.
   negative `margin-bottom` matching its `padding-bottom` (`globals.css`,
   mobile-first block), reaching back into the gutter `.shell` already reserves
   instead of stacking a second one; the padding itself stays, since it's what
-  carries `.page-end`'s `--color-paper` fill to the bottom edge while the
-  footer is mid-scroll. The one-viewport scroll model is unchanged — this only
+  carries `.page-end`'s `--color-paper` fill down through the safe area (the
+  footer is no longer sticky on phones since 2026-12-27). The one-viewport scroll model is unchanged — this only
   moves where the footer rests. All four routes now agree at y=800.1 at
   390x844; see `legal-offline-routes.md` § "The footer's 16px offset between
   `flow` and `fixed` — fixed" for the full measurement.
@@ -1107,3 +1108,4 @@ at 390, the same on both pages). The list's rules are one shared
 - 2026-12-27 · frontend agent · Privacy, Terms and Contact now run `--frame-content` (owner: "full width, not a narrow column"); `--measure-legal` deleted
 - 2026-12-27 · frontend agent · Back link: 16px ink-2 text, 20px chevron with its stroke on the title edge, 8px to the word, 24px under the nav and 27-28px (desktop) / 20-21px (phone) above the title, measured from pixels; Gemini key and Releases in the installed app get the legal pages' 1.25rem top padding
 - 2026-12-27 · Claude (project thread) · History joins the `--frame-content` width rule (run-history.md)
+- 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)

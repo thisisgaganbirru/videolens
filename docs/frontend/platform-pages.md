@@ -11,11 +11,11 @@ screen is read as well as the speech.
 | File | Role |
 |---|---|
 | `frontend/app/{tiktok-transcript,instagram-reel-transcript,youtube-shorts-transcript}/page.tsx` | All the words of one page: metadata, example, its own sections, links, questions |
-| `frontend/components/PlatformPage.tsx` | The frame they share: hero with paste box and example, link list, questions, "Also works with", closing band, "not affiliated" line. Also `Steps`, the green band |
+| `frontend/components/PlatformPage.tsx` | The frame they share: hero with paste box and example, link list, questions, "Also works with", "not affiliated" line, closing block (`ClosingBlock`). Also `Steps`, the green band |
 | `frontend/components/ExampleResult.tsx` | Client: the example, in the real result's four tabs (TL;DR first). Same card and classes as the landing's `SampleResult`, with the content passed in |
 | `frontend/components/LinkStart.tsx` | Client: the paste box, also on the home page since 2026-12-27 (its styles, `.link-start*`, moved to `landing.css`) |
 | `frontend/components/PlatformLinks.tsx` | `PLATFORM_PAGES` and the `MoreLink` card, shared with the home page's "Works with" (cards: `.landing-links` / `.landing-link` in `landing.css`, were `.pp-more`) |
-| `frontend/app/platform.css` | `.pp-*` styles only. The pages load `landing.css` first for the frame, hero, paste box, example card, tint panel, link cards, full-width band, questions, closing band and phone button |
+| `frontend/app/platform.css` | `.pp-*` styles only. The pages load `landing.css` first for the frame, hero, paste box, example card, tint panel, link cards, full-width band, questions and closing block (`.landing-close`) |
 | `frontend/public/og/*-transcript.png` | Link previews, from `scripts/render-og.mjs` |
 
 Also in `app/sitemap.ts`, and in `EXPORTED_ROUTES` (`application/landingRedirect.ts`)
@@ -96,3 +96,7 @@ page's How it works.
 - 2026-12-27 · claude (project thread) · the first section takes its own height on desktop, not a full screen; shorter TikTok and Instagram link-preview titles so the labels keep the YouTube card's bottom margin
 - 2026-12-27 · frontend agent · TikTok green band on the home page's tokens and full width (`.landing-bleed`), `--pp-band*` deleted; flags with `--` never break in the example (`.pp-nobreak`); paste box and link-card styles moved to `landing.css` (`.link-start*`, `.landing-links`), `PLATFORM_PAGES` / `MoreLink` to `PlatformLinks.tsx`; `LinkStart` ids from `useId`
 - 2026-12-27 · frontend agent · measured: "--oneline" one line box at 320, no sideways overflow on any platform page or `/mcp` at 1440/1024/390/320, TikTok band edge to edge
+- 2026-12-27 · frontend agent · example card tabs spread across the card (`.sample-tabs`, landing.css); paste box fully round; the phone sticky "Start analyzing" removed from all three pages; title size unchanged (56px at 1529x726, 2 lines)
+- 2026-12-27 · frontend agent · `MoreLink`'s sentence is optional (the home page's short cards); "Also works with" on these pages unchanged, sentences included
+- 2026-12-27 · frontend agent · TikTok steps band picks up the lifted dark green tokens (`#1A3D27` / `#224931`); nothing else here changed. The home page now ends with a tint closing block with a paste box; these pages keep the near-black `.landing-band` with one button
+- 2026-12-27 · frontend agent · the near-black closing band replaced by the home page's closing block (`ClosingBlock`: tint, centred question, paste box with this page's placeholder and "Get transcript", screen-reader label `field.closingLabel`); the independence line moved above it; steps band takes the button-green band (owner's choice, #1A7F37, tiles #125A27)

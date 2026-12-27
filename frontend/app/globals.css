@@ -259,22 +259,21 @@ h3 {
 
   /* The footer isn't pinned to the viewport edge — it follows the active view,
      and lands in the same place on every tab because each view occupies the
-     identical band between the nav and here. Sticky on mobile keeps it on the
-     bottom edge once the page IS long enough to scroll. */
+     identical band between the nav and here. Below 32rem, where the web page
+     scrolls as a whole, it ends the page and scrolls with it (owner,
+     2026-12-27: it was sticky and stayed on screen over the content). On a
+     short page `margin-top: auto` and the shell's min-height still put it on
+     the bottom edge. From 32rem it sits under the one scrolling band. */
   .page-end {
     flex-shrink: 0;
     margin-top: auto;
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
     background: var(--color-paper);
     border-top: var(--rule-w) solid var(--color-rule);
     /* `.shell` already reserves the bottom safe gutter. Reach back into it and
        re-apply the same value as padding rather than adding a second one:
        without the negative margin the footer sits one whole gutter higher on a
-       `flow` route than on a `fixed` one. The padding stays because it is what
-       carries the band's background to the bottom edge while it is stuck
-       mid-scroll — drop it and content shows through underneath the footer. */
+       `flow` route than on a `fixed` one. The padding carries the band's
+       background down through the safe area to the bottom edge. */
     margin-bottom: calc(-1 * max(var(--space-sm), var(--safe-bottom)));
     padding-bottom: max(var(--space-sm), var(--safe-bottom));
   }
@@ -4520,7 +4519,19 @@ h3 {
     align-items: center;
     gap: 0.0833rem;
     min-height: 2.75rem;
-    margin: calc(-1 * var(--space-xs)) 0 var(--app-back-after, 0.5rem) calc(-0.375rem - 0.4167rem);
+    /* The left pull is capped at the room between the safe area and the
+       content edge (round six): a phone held sideways has the content edge
+       on the notch's inset, and the full pull put the chevron's box 7px
+       into it. Everywhere else the room is the gutter or more, so the
+       stroke still sits on the logo's edge. */
+    margin: calc(-1 * var(--space-xs)) 0 var(--app-back-after, 0.5rem)
+      calc(
+        -1 *
+          min(
+            0.375rem + 0.4167rem,
+            max(var(--page-gutter), var(--safe-left), var(--safe-right)) - var(--safe-left)
+          )
+      );
     padding: 0 0.625rem 0 0.375rem;
     font-family: var(--font-ui);
     font-size: 1rem;

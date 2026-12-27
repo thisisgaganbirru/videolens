@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Mic, MonitorPlay } from "lucide-react";
 import { SAMPLE_ANALYSIS } from "@/components/sampleAnalysis";
 
@@ -37,9 +38,14 @@ export default function SaidAndShown() {
       <h2 id="landing-said-title" className="landing-h2">
         It reads the screen as well as the sound.
       </h2>
-      <p className="landing-sub">The sample video from above, side by side.</p>
+      <p className="landing-sub">The sample video from above.</p>
 
-      <div className="landing-said__grid">
+      {/* One grid row per line of the longer list, so the rows line up
+          across the two columns on wider screens (landing.css). */}
+      <div
+        className="landing-said__grid"
+        style={{ "--said-rows": Math.max(said.length, shown.length) } as CSSProperties}
+      >
         <div className="landing-said__col">
           <h3 className="landing-said__head">
             <Mic aria-hidden="true" />

@@ -31,7 +31,7 @@ export default function TikTokPage() {
       eyebrow="TikTok to text"
       title="A TikTok transcript that also reads the screen."
       lede="Paste a public TikTok link. You get what was said with timestamps, the text shown on the video, a short summary and notes."
-      field={{ label: "Paste a TikTok link", placeholder: "https://vm.tiktok.com/…" }}
+      field={{ label: "Paste a TikTok link", closingLabel: "Paste your TikTok link", placeholder: "https://vm.tiktok.com/…" }}
       example={{
         title: "Flatbread from three things",
         takeaway: "Yogurt, flour and baking powder make a flatbread in one dry pan.",

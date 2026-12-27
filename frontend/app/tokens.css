@@ -62,20 +62,23 @@
   --color-dock-muted:  #B4B1A8;
   --color-dock-accent: #3FB950;
 
-  /* ---- dark band (Phase 5c: the landing page's closing call to action,
-     LandingWeb.png). Near-black in light mode; in dark mode the same raised
+  /* ---- dark band (Phase 5c: once the landing page's closing call to
+     action, LandingWeb.png; since 2026-12-27 the home and platform pages
+     end on a tint closing block, and /mcp's dark panel and the consent page
+     keep these). Near-black in light mode; in dark mode the same raised
      tint as the dock, for the same reason. ---- */
   --color-band:     #15161A;
   --color-band-ink: #FFFFFF;
 
-  /* ---- deep green band (2026-12-27, owner: behind the landing page's "How
-     it works"). The accent's own family (#1A7F37), taken deep, so the page
-     has a second band that is not the closing band's near-black: that one
-     asks for the click, this one carries the explanation. Steps sit on it as
-     raised tiles. Contrast, measured: ink 12.3:1 on the band and 9.5:1 on a
-     tile, ink-2 9.1 and 7.0, the step numbers 8.0 and 6.2. ---- */
-  --color-band-green:        #0F3D22;
-  --color-band-green-raised: #17502E;
+  /* ---- green band (2026-12-27, owner: behind the landing page's "How it
+     works" and the TikTok page's steps). Owner's choice, 2026-12-27: the
+     band is the primary button's own green, #1A7F37, in both themes (not
+     dark mode's brighter #3FB950, which would glare across the full
+     width). The steps sit on it as darker tiles. Contrast, computed:
+     ink 5.08:1 on the band and 8.34 on a tile, ink-2 on a tile 6.19, the
+     step numbers on a tile 5.43; tile against band 1.64:1. ---- */
+  --color-band-green:        #1A7F37;
+  --color-band-green-raised: #125A27;
   --color-band-green-ink:    #FFFFFF;
   --color-band-green-ink-2:  #CFE3D4;
   --color-band-green-accent: #7EE787;
@@ -218,14 +221,15 @@
   --color-band:     #212522;
   --color-band-ink: #ECEDE8;
 
-  /* Deep green against the near-black page (1.25:1 band to page), dim
-     enough not to glow. Ink 13.0:1 on the band, 11.2 on a tile; ink-2 9.1
-     and 7.9; the step numbers 7.9 and 6.9. */
-  --color-band-green:        #122A1B;
-  --color-band-green-raised: #183622;
-  --color-band-green-ink:    #ECEDE8;
-  --color-band-green-ink-2:  #B9CDBE;
-  --color-band-green-accent: #56D364;
+  /* The same green band as light mode (owner's choice, 2026-12-27): the
+     button green, not this theme's brighter accent, and the same text on
+     it; this theme's ink (#ECEDE8) would be 4.32:1 on the band and its
+     accent 4.33:1 on a tile. */
+  --color-band-green:        #1A7F37;
+  --color-band-green-raised: #125A27;
+  --color-band-green-ink:    #FFFFFF;
+  --color-band-green-ink-2:  #CFE3D4;
+  --color-band-green-accent: #7EE787;
 
   --poster-1: #243228;
   --poster-2: #352F22;

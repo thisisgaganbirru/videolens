@@ -31,14 +31,15 @@ export const PLATFORM_PAGES: { platform: Platform; href: string; title: string; 
 ];
 
 /** One link card: a bold name, a line under it, an arrow. The whole card is
- *  the link, so its name is the link text. */
-export function MoreLink({ href, title, text }: { href: string; title: string; text: string }) {
+ *  the link, so its name is the link text. Without `text` it is the short
+ *  card (home "Works with", 2026-12-27): the name alone, centred on the arrow. */
+export function MoreLink({ href, title, text }: { href: string; title: string; text?: string }) {
   return (
     <li>
-      <Link href={href} className="landing-link">
+      <Link href={href} className={text ? "landing-link" : "landing-link landing-link--short"}>
         <span>
           <b>{title}</b>
-          <span>{text}</span>
+          {text ? <span>{text}</span> : null}
         </span>
         <ArrowRight aria-hidden="true" />
       </Link>

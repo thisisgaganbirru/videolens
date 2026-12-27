@@ -329,6 +329,17 @@
   line-height: 1.5;
   color: var(--color-muted);
 }
+/* The closing block (ClosingBlock, landing.css) follows the independence
+   line here, so it needs the room a section gets above it; on the home page
+   the questions' own padding gives it. */
+.pp-independent + .landing-close {
+  margin-top: var(--space-xl);
+}
+@media (min-width: 48rem) {
+  .pp-independent + .landing-close {
+    margin-top: 4.5rem;
+  }
+}
 
 @media (min-width: 48rem) {
   .pp-cards,

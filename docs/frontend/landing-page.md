@@ -12,11 +12,11 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 |---|---|
 | `frontend/app/page.tsx` | `/`: inlines `LANDING_REDIRECT_SCRIPT`, then `<LandingScreen />`; imports `landing.css` |
 | `frontend/app/app/page.tsx` | `/app`: the tool (Suspense, fallback `<HomeScreen activeTab="analyze" />`, then `<RoutedHomeScreen />`), plus the 5d splash and Welcome (see `first-run.md`) |
-| `frontend/components/LandingScreen.tsx` | Server component: hero (paste box), sample card, said / on screen, How it works, What you get, What it’s good for (`USES`), Works with, Questions (`FAQ`), closing band, footer, dock |
+| `frontend/components/LandingScreen.tsx` | Server component: hero (paste box), sample card, said / on screen, How it works + What you get (`.landing-pair`), What it’s good for (`USES`) + Works with (`.landing-pair--paper`), the AI assistant card, Questions (`FAQ`), closing block (second paste box), footer |
 | `frontend/components/LinkStart.tsx` | Client: the paste box, shared with the platform pages (2026-12-27; props for the button, next line, empty hint and a slot under it; ids from `useId`) |
+| `frontend/components/ClosingBlock.tsx` | The closing block that ends the home and platform pages: centred question and a second `LinkStart` (screen-reader-only label) on a full-width tint band down to the footer (`.landing-close`) |
 | `frontend/components/SaidAndShown.tsx` | Server: "It reads the screen as well as the sound", two columns read from `SAMPLE_ANALYSIS` (2026-12-27) |
 | `frontend/components/PlatformLinks.tsx` | `PLATFORM_PAGES` and the `MoreLink` card, shared with the platform pages (2026-12-27) |
-| `frontend/components/LandingStartDock.tsx` | Client: the phone's sticky "Start analyzing" (2026-12-27) |
 | `frontend/application/useScrollEdges.ts` | Shared hook: which ends of the sample's tab row have more (edge fades) |
 | `frontend/components/SampleResult.tsx` | Client: the sample results card with working ARIA tabs (TL;DR, Notes, Transcript, On-screen); takes a `timeline` slot under the title |
 | `frontend/components/SampleTimeline.tsx` | Server: the sample's length and three marked moments, read from `SAMPLE_ANALYSIS.transcript_segments` (2026-12-27) |
@@ -26,7 +26,7 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 | `frontend/application/landingRedirect.ts` | `LANDING_REDIRECT_SCRIPT` (inline, blocking) and `TOOL_QUERY_PARAMS` |
 | `frontend/application/useMainTab.ts` | `APP_PATH = "/app"`, `isAppPath()`, `mainTabHref(tab, base)`; `goToMainTab` pushes onto `/app` |
 | `frontend/components/AppNav.tsx` | Brand is a `<Link href="/">` in a browser tab, a static `<span>` in the installed shell (CSS picks one); `landing` prop |
-| `frontend/app/tokens.css` | `--color-band` / `--color-band-ink` for the closing band; `--color-band-green*` for the How it works band |
+| `frontend/app/tokens.css` | `--color-band` / `--color-band-ink` for the platform pages' closing band; `--color-band-green*` for the How it works band |
 | `frontend/app/globals.css` | `.faq-list`: the questions list, shared with `/mcp` (2026-12-27) |
 
 ## Redirects on `/` (before paint)
@@ -264,21 +264,8 @@ Owner-approved, from the UX audit. Measured on the dev server at 1440x900
   | Do I need an account? | No, you can analyze videos without one; signing in is optional and gives more free runs each day | `/privacy` ("Signing in is optional"), `docs/backend/free-runs.md` |
   | How long are my results kept? | Video deleted when the run finishes; result kept about an hour, or longer if your plan saves it to your account; History saves recent runs in this browser so you can come back anytime; link to Privacy | `/privacy`, `CLAUDE.md` (`RUN_TTL_SECONDS`), `historyStore.ts` |
   | What languages does it handle? | Transcript and on-screen text stay in the video's language; title, summary and notes always English | backend `gemini_engine.py` prompt |
-- **Phone call to action** (`LandingStartDock`). Below 37.5rem in a browser
-  tab, a full-width "Start analyzing" waits at the bottom once the hero's
-  button has scrolled away, and hides while the hero's or the band's button is
-  in view (both carry `data-landing-start`), so there are never two. Not
-  `position: fixed` (`.viewport` is a container and would catch it): it is a
-  zero-height `position: sticky` last child of `.landing`, so showing it moves
-  nothing. The observer's root is whichever box scrolls (`.viewport` below
-  32rem, `main.view-scroll` from 32rem), with the nav's and footer's overlap
-  taken off; the footer overlap also goes to `--dock-clear` so the button
-  ends 16px (`--space-sm`) above the sticky footer and the safe area. Hidden is
-  `visibility: hidden` (out of tab order and the accessibility tree);
-  reduced motion gets a 120ms opacity change only. Never in the installed
-  shell, never from 37.5rem. Measured at 390x844: hidden at the top, shown
-  in the middle (button 706 to 756, footer at 771), hidden at the end with
-  the band's button in view; at 560x800 it ends 16px above the footer.
+- **Phone call to action** (`LandingStartDock`): removed later the same day
+  (owner: "we don't need the sticky button"). See "Round six" below.
 - **Stacked buttons share one width.** When the hero pair cannot share a row
   (the column is narrower than 21.5rem, the pair's own 340.4px rounded up), both take the
   column's width. A container query, so it follows the text size. Measured:
@@ -299,10 +286,9 @@ Tokens, contrast and why there are two bands: `design-direction-editorial.md`.
 Spacing: 32px under the hero on desktop (the old padding is now margin
 outside the band), 48px to What you get, like the band to the closing band.
 "See how it works" lands with the band 24px under the scroller's top at
-1440 and 19px under the nav at 390. Nothing on it takes focus. The phone's
-sticky button got a 2px `--color-paper` ring so its edge holds over the
-band (checked at 390, light and dark; still hidden at the page's end, where
-the band's own button shows).
+1440 and 19px under the nav at 390. Nothing on it takes focus. (The phone's
+sticky button, with its 2px `--color-paper` ring over this band, was removed
+in round six.)
 
 ## Sample timeline (2026-12-27, owner)
 
@@ -342,7 +328,8 @@ the starts of segments 1 to 3 (0:07 "Rice first", 0:15 "Chickpeas in",
 - Band edges: sampled pixels at x = 0 and the last column (under the
   scrollbar too) are the band's colour on every band, at 1440 and 390,
   light and dark. Light: paper, tint, green, tint, paper, tint, paper. Dark:
-  a paper strip above and below the green, as intended.
+  the same, with a 1px rule line on the green's top and bottom edges (the
+  48px paper strips it had were removed on 2026-12-27).
 - Headline: 1440 three lines (last line "and clean notes."), 1024 four
   (two words last), 768 two (four last), 390 three (three last), 360 and 320
   four (two last). No lone last word.
@@ -386,8 +373,7 @@ Full-width bands alternate with paper so the sections tell apart.
   fallback) still has the old line, which is still true; not re-rendered.
 - **Paste box** (`LinkStart`, the platform pages' box with props) replaces
   the two hero buttons. Label "Paste a video link", button "Start analyzing"
-  (it keeps `data-landing-start`, so `LandingStartDock` still watches the
-  hero's button and the band's). It opens `/app?url=…` like a share: the field
+  It opens `/app?url=…` like a share: the field
   is filled, nothing runs, the terms box keeps its remembered state. An empty
   submit shows a hint in the body colour, not red and not an alert: "Paste a
   video link here first. In most apps it’s under Share, then Copy link." A
@@ -427,7 +413,7 @@ Full-width bands alternate with paper so the sections tell apart.
   | Tutorials: commands and code from the screen as text you can copy | On-screen tab ("Text, code and charts from the frames"), Copy on a result |
   | Study: a short lesson as notes you can read again later | `markdown` notes, History in this browser (`historyStore.ts`) |
   | Research: quote what was said, with the time each line starts | `transcript_segments` |
-- **Works with** (items 6 and 7 combined in one tint band): the three
+- **Works with** (superseded 2026-12-27 afternoon, see "Works with, Stitch layout" below; kept for history): the three
   platform pages as link cards with their own one-liners (`PLATFORM_PAGES`),
   and a fourth card "Use it from your AI assistant" to `/mcp`: "Ask about a
   video in Claude Code, Claude Desktop, Cursor or Codex, with a free
@@ -437,9 +423,12 @@ Full-width bands alternate with paper so the sections tell apart.
   is there because MCP needs one (`docs/mcp.md`). Cards: `.landing-links` /
   `.landing-link` (were `.pp-more` in `platform.css`); one column on phones,
   two from 48rem, four from 60rem.
-- **Dark mode**: tint and the dark green are 1.02:1 apart (computed), so in
-  dark the green band gets 48/64px of paper above and below instead of
-  touching the tint bands; light keeps them touching (10.2:1). Contrast on
+- **Dark mode**: the dark green was lifted (owner, 2026-12-27) to `#1A3D27`,
+  tiles `#224931`: 1.29:1 against the tint, 1.58:1 against the page, same
+  hue, so the bands touch in both themes with no line or gap. Before, at
+  1.02:1, it had 48px of paper above and below (the pair 667px for a 592px
+  band at 1529x726, two dark strips), then briefly 1px rule lines. Light has
+  no line (10.2:1). Contrast on
   tint, computed: ink 15.02 / 13.20, ink-2 9.26 / 9.27, muted 5.27 / 5.70,
   accent icon 4.22 / 6.11 (graphic, needs 3). Surface link cards on dark
   tint are a faint step (1.13:1); their text carries them.
@@ -453,6 +442,181 @@ Full-width bands alternate with paper so the sections tell apart.
   How it works' 32px inner inset. Not cut: the steps' words (the brief said
   only the background changes), What you get's four rows (the only place
   TL;DR and Notes are described), the questions.
+
+## Round six (2026-12-27): smaller first screen, even tabs, round paste box
+
+The owner found the page "enlarged" at their real window, 1529x726 at 125%
+Windows scaling (dpr 1.25), and liked the result at 13:41 New York time;
+the sizes below are frozen at that state.
+
+| Value | 9a1132a | Now |
+|---|---|---|
+| Headline (`.landing-title`) | `clamp(2.5rem, 1.55rem + 3.6vw, 4.25rem)`, 68px, 3 lines at 1529 | `clamp(2.5rem, 1.55rem + 3.6vw, 3.375rem)`, 54px, 2 lines; phones 40px as before |
+| Lede | "…YouTube or many other sites. You also get the text shown on screen and a short summary." 3 lines | "Paste a public link from TikTok, Instagram or YouTube. You also get the text on screen and a short summary." 2 lines, `text-wrap: pretty` |
+| Hero left column at 1529x726 | 550px tall, eyebrow 21px under the nav | 420px, eyebrow 86px under the nav, allowance ends 86px above the footer |
+| `.landing-section` padding | 48px phones, 64px from 48rem | 40px phones, 44px from 48rem |
+| "It reads the screen…" | 577px at 1529; rows 12px above and below; head 12px over its rule; 24px above the columns and the note; note 2 lines | rows, head and gaps as in 9a1132a (cut to 8/8/16px at 13:40, put back at the owner's word: "that component it breaks"); note one line on desktop (no max-width); on desktop the section fills the band, see below |
+
+Platform pages keep their own title size (`.pp-title`, 56px at 1529, 2 lines).
+
+- **Sample tabs spread** (`.sample-tabs`, home sample and the platform
+  pages' `ExampleResult`): `justify-content: space-between`, gap 8px
+  (`--space-2xs`, was 1.25rem) as the least room. TL;DR starts on the card's inner left edge and On-screen ends on
+  its right (902 and 1324 at 1529, inner 901 to 1325). Under 360px the labels
+  are 14px and the least gap 4px so all four fit at 320 with no sliding (tabs
+  41 to 279 in 40 to 280). 44px tall, the 2px green underline and the focus
+  ring unchanged. The real result's tabs are left alone: `.tab-list` in
+  globals.css is a left-aligned row, gap 1.75rem (1.25rem under 36rem), no
+  wrap, sliding sideways with chevrons and an edge fade when it overflows.
+- **On-screen tab** shows all four of the sample's screen lines (as in "What
+  was on screen"); the card stays 508px on every tab at 1529.
+- **Paste box** (`.link-start`, home and platform pages): field and button
+  fully round (`--radius-pill`), 20px and 24px inner room at the ends.
+  Analyze's own field keeps the control radius.
+- **"The sample video from above."** (was "…, side by side.", wrong on phones
+  where the lists stack).
+- **Said / on screen rows line up** from 48rem: the grid has a heading row
+  plus one row per line (`--said-rows`, set inline by `SaidAndShown` from
+  the longer list), and each column and its `<ol>` are subgrids, so both
+  lists end on the same hairline (row tops 859, 895, 947, 999, 1078 on both
+  sides at 1529). Each column is still one `h3` and one `<ol>` in reading
+  order; stacked on phones with natural rows. The quotes wrap with
+  `text-wrap: balance`, so "salt." never sits alone ("…go in / the oven with
+  olive oil, cumin and salt." at 1529 to 1024).
+- **Desktop reads as screens** (inside the hero's `(min-width: 60rem) and
+  (min-height: 40rem)` block): the hero, "It reads the screen" (`.landing-said`)
+  and `.landing-pair` (a plain div round "How it works" and "What you get")
+  are each at least `100cqb` tall, content centred; in the pair each section
+  grows by the same share of the spare room, backgrounds edge to edge.
+  Scrolled to each, its top meets the top bar and its bottom the footer
+  (0.0px off at 1529x726, 1440x900, 1920x1080, 1366x768, 1280x720, 1024x768).
+  Natural heights: said 513, pair 572 (592 band at 1529, 586 at 1280: both
+  fit everywhere measured). `#how` and `#screen` drop the 5.5rem scroll
+  margin there, so `/#how` shows the pair whole. Phones, tablets and short
+  windows: natural heights, the pair does nothing. Sections after these
+  unchanged (261, 374, 433, 114 at 1529).
+- **Phone sticky "Start analyzing" removed** (owner). `LandingStartDock.tsx`,
+  its CSS (`.landing-dock*`, `--dock-clear`) and every `data-landing-start`
+  are gone; the hero's paste box and the closing band's button stay. No
+  spacing had been added for it (it was zero height).
+- **Footer ends the page on phones** (owner: "the footer is also sticking").
+  Below 32rem `.page-end` is no longer sticky; see `app-shell-layout.md`.
+
+Measured on the dev server (3005, API stubbed): at 390x844 and 320x640 on
+`/`, the three platform pages, `/app`, `/app?view=history`, `/privacy`,
+`/terms`, `/contact` and `/mcp`, the footer ends each page (bottom at 844 /
+640 at the end of the scroll), no sideways scroll, nothing under it; a page
+shorter than the screen (History, empty) keeps it on the bottom edge. Two
+pages are only just taller than the screen at 390x844, so their footer starts
+partly below it and scrolls up: `/contact` by 16px and `/app` by 46px. The
+scroll range is the same with the footer set back to sticky, so the change
+added no gap; sticky only hid that overflow. At 844x390 and 1529x726
+it stays fixed under the scrolling band. Keyboard walk on `/` at 390: 22 stops,
+all fully on screen.
+
+## Works with, Stitch layout (2026-12-27, owner)
+
+- **Works with** (tint band): the three platform pages as short cards,
+  name and green arrow only, both centred (`MoreLink` without `text` adds
+  `.landing-link--short`). Three across from 48rem, stacked on phones; 74px
+  tall. On the beige band the white cards take `--color-border-strong` and
+  `--shadow-card` (owner: the plain cards were "not that much clear"). One
+  line titles at 1529, 1024, 390 and 320; at 768 (three 225px cards)
+  "Instagram Reel transcript" and "YouTube Shorts transcript" take two.
+- **Use it from your AI assistant** (paper section `.landing-ai`): one
+  full-width card, the whole card a link to `/mcp`, on `--color-accent-soft`
+  (the TL;DR / Notes chips' and key takeaway's green; dark mode takes the
+  same token's dark value). `h2.landing-h2` (same size as the other section
+  headings), the line "Ask about a video in Claude Code, Claude Desktop,
+  Cursor or Codex, with a free account." in ink (shortened from "a free
+  VideoLens account" so it stays one line at 1024: 642px in 674), and "See
+  how to connect" with an arrow in `--color-accent-strong`, centred on the
+  right from 48rem, under the line on phones. Accessible name reads heading,
+  line, "See how to connect"; no nested links. Focus: 2px `--color-focus`
+  ring, offset 2px. A hairline (`.landing-ai + .landing-faq`) separates it
+  from Questions, both on paper.
+- **Contrast** (computed, light / dark): card title on white 18.08 / 14.90;
+  arrow on card 5.08 / 6.90; heading and line on the green 16.24 / 12.19;
+  "See how to connect" on the green 6.64 / 9.34. The card edge against the
+  band is 1.36 / 1.44: no border token reaches 3:1 on the tint without
+  going to text colours, so the shadow and the white fill (1.20 / 1.13) carry
+  the edge. A paper-background variant was shot (`after-works-paper.png`,
+  CSS injected, not in the files) and not taken: it makes four paper sections
+  in a row with only hairlines between them.
+- `.landing-links--four` removed (nothing used it). The platform pages'
+  "Also works with" is unchanged, sentences included.
+
+## Lower page, one background per screen (2026-12-27, owner)
+
+Order now: hero (paper) · said (tint) · How it works + What you get (green +
+tint) · What it’s good for + Works with (paper) · AI card + Questions
+(paper) · closing block (tint) · footer. Owner: after What you get the page
+showed "a black background with only small height", then Works with in
+another colour, small.
+
+- **Second pair** `.landing-pair.landing-pair--paper` wraps `.landing-uses`
+  and `.landing-works`; Works with lost `.landing-bleed` (no tint). In the
+  desktop block (60rem wide, 40rem tall) it is `min-height: 100cqb` like the
+  first pair, but the two keep their own height and sit together in the
+  middle (`justify-content: center`, sections `flex: none`): splitting the
+  spare room on one colour opened a wide empty middle. Between them, their
+  section padding (44 + 44 = 88px). Phones and short windows: natural.
+- **AI card did not fit that screen**: uses 261 + works 230 + AI 230 = 721
+  for 592 at 1529x726, so it stays with Questions. No line between the
+  card and Questions now (`.landing-ai + .landing-faq` removed); their
+  padding is the space.
+- **AI card** (owner): white like the Works with cards (`--color-surface`,
+  `--color-border-strong`, `--shadow-card`), a green label "Works with
+  Claude, Cursor and Codex" (`.landing-ai__label`, `--color-accent-strong`),
+  the heading, and the line "Ask about a video in your chat. It needs a free
+  account." (checked against `/mcp`: "Paste a link and ask", and "Yes, a
+  free one is enough"). No accent bar or edge: a 3px green bar beside the
+  text was tried and removed the same day (owner: "we don't need that"); the
+  text starts at the card's own padding, in line with "See how to connect"
+  on phones.
+- **Closing block** `.landing-close`, one component `ClosingBlock.tsx`,
+  shared since the same day with the three platform pages (their own
+  question, their top box's placeholder and "Get transcript"; the old
+  near-black `.landing-band`, `.landing-band-title` and `.landing-btn` CSS
+  is removed, nothing else used it; `--color-band*` tokens stay for /mcp and
+  the consent page):
+  a full-width tint band (`.landing-bleed`) taken down to the footer (a
+  negative bottom margin equal to `.landing`'s bottom padding), padding
+  64px on phones and 88px from 48rem, heading centred in the closing
+  band's serif size, the paste box centred under it (`LinkStart`, max 34rem,
+  "Start analyzing", same empty hint as the hero, no file link or free-runs
+  lines). Its label "Paste your video link" is screen-reader only
+  (`labelHidden`, new optional prop) and differs from the hero's "Paste a
+  video link" (platform pages: "Paste your TikTok / Instagram / YouTube
+  link", `field.closingLabel`). 304px tall at 1529, 301 at 1024, 307 at 390 and 320. Tint over
+  the near-black panel: every state of the box was already checked on tint
+  tokens, and the panel would put the muted hint and the green focus ring on
+  near-black.
+
+Measured (headless Chrome against `:3005`, `/api/*` stubbed, no runs):
+
+- Hero, said and first pair unchanged: 592 / 766 / 634 / 586 / 634 at
+  1529x726, 1440x900, 1366x768, 1280x720, 1024x768, light and dark. The
+  second pair is the same height as the band at all five, 0.0px from the bar
+  and the footer. Natural: uses 261, works 230 (1024: 284 + 227); 390 and
+  320: 630 + 393. AI section 230 at 1529, 367 at 390; Questions 433.
+- No sideways scroll at 1529, 1440, 1366, 1280, 1024, 390, 320, both themes.
+- Ids: no duplicates; the two fields have different ids and labels. Tab
+  after the last question: closing field, "Start analyzing", footer.
+- Both boxes at 1529, 1024, 390, 320, both themes: empty shows the hint
+  (no alert) and keeps focus; "hello there" shows the alert with
+  `aria-invalid`. A link with text around it from the closing box opened
+  `/app?url=https%3A%2F%2Fwww.tiktok.com%2F%40cook%2Fvideo%2F…` (stopped
+  there).
+- Contrast, light / dark: AI label and "See how to connect" on white 7.39 /
+  11.41, line 18.08 / 14.90, green bar 5.08 / 6.90; card and Works with
+  edges on paper 1.49 / 1.78, fills 1.10 / 1.09 (the shadow helps). Closing
+  block: tint against paper 1.09 / 1.23; heading 15.02 / 13.20; field
+  placeholder (muted on white) 6.34 / 6.44; hint (ink-2 on tint) 9.26 /
+  9.27; error 5.46 / 5.57; button text 5.08 / 6.90; button against tint
+  4.22 / 6.11; focus ring (accent) against tint 4.22 / 6.11. Field edge
+  (`--color-input-border`) against tint 2.98 / 3.15: just under 3:1 in
+  light; the white fill against the tint (1.20) also marks the field.
 
 ## Known issues
 
@@ -511,3 +675,11 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · round five: headline with "transcript" (title, description, `og/home.png`); paste box (`LinkStart`) in place of the hero buttons with an empty-submit hint and a file link; said / on screen section from `SAMPLE_ANALYSIS`; How it works green at full width (`.landing-bleed`), steps on the page's edges; What you get as a tint band; What it’s good for; Works with (platform cards + MCP card); sections alternate paper and tint
 - 2026-12-27 · frontend agent · round five measured on a production build (overflow, band edges, headline wraps, fold, submits, dock, focus, step sizes before and after); leftover `.landing-btn` fragment and its stray brace removed from `landing.css`
 - 2026-12-27 · frontend agent · link cards (`.landing-link`, home Works with and the platform pages' Also works with) start their text at the top so the titles in a row share one line; the arrow stays centred; phones unchanged
+- 2026-12-27 · frontend agent · round six: headline capped at 54px (2 lines at 1529x726), shorter two-line lede, sections 40/44px padding, "It reads the screen" 577 to 461px; sample tabs spread edge to edge (`.sample-tabs`, also the platform example); four On-screen lines; paste box fully round; "The sample video from above."
+- 2026-12-27 · frontend agent · phone sticky "Start analyzing" removed (`LandingStartDock.tsx`, `.landing-dock*`, `--dock-clear`, `data-landing-start`); footer ends the page on phones
+- 2026-12-27 · frontend agent · "It reads the screen" spacing back to 9a1132a, rows lined up across both lists (subgrid, `--said-rows`), quotes balanced; on desktop the hero, that section and the new `.landing-pair` (How it works + What you get) each fill the band between top bar and footer
+- 2026-12-27 · frontend agent · Works with as three short cards (name + arrow, strong edge and card shadow on the tint band); "Use it from your AI assistant" as a full-width green-tint card on paper linking to `/mcp`, with a hairline above Questions; `MoreLink` sentence optional; `.landing-links--four` removed
+- 2026-12-27 · frontend agent · dark mode: the 48px paper strips above and below the green How it works band removed; a 1px `--color-rule` line on its top and bottom edges instead, so the bands touch and the pair fills one screen in dark as in light
+- 2026-12-27 · frontend agent · dark green band lifted (`#1A3D27` / `#224931`, 1.29:1 to tint), seam lines removed; What it’s good for + Works with one paper screen (`.landing-pair--paper`), Works with off tint; AI card white with a green label and inset green bar, new line, no line above Questions; closing block on a full-width tint band with a centred heading and a second paste box (`.landing-close`, `LinkStart` `labelHidden`)
+- 2026-12-27 · frontend agent · AI card's green side bar removed (owner); closing block made one shared `ClosingBlock` and used on the three platform pages, old `.landing-band` / `.landing-band-title` / `.landing-btn` CSS removed
+- 2026-12-27 · frontend agent · owner's choice: green band (`--color-band-green*`) is the button green #1A7F37 in both themes, tiles #125A27 (darker than the band), band text #FFFFFF / #CFE3D4 / #7EE787 in both themes (previous values in `design-direction-editorial.md`'s changelog)

@@ -32,7 +32,7 @@ export default function YouTubePage() {
       eyebrow="YouTube to text"
       title="YouTube Shorts, as a transcript and notes."
       lede="Paste a link to a Short or another short YouTube video. You get what was said and what was on screen, whether it has captions or not."
-      field={{ label: "Paste a YouTube link", placeholder: "https://youtube.com/shorts/…" }}
+      field={{ label: "Paste a YouTube link", closingLabel: "Paste your YouTube link", placeholder: "https://youtube.com/shorts/…" }}
       example={{
         title: "Undo your last Git commit",
         takeaway: "You can take back your last Git commit without losing your changes.",

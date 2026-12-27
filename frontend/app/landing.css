@@ -1,12 +1,14 @@
 /* Hallmark · page: landing (Phase 5c) · genre: editorial · theme: custom (app/tokens.css)
  * boards: design/shots/Landing.png (390 phone), LandingWeb.png (1280 desktop)
- * Every colour and family is a token; the only new tokens are --color-band /
- * --color-band-ink (tokens.css), for the closing dark band.
+ * Every colour and family is a token. (--color-band / --color-band-ink were
+ * added for the old closing dark band; /mcp and the consent page still use
+ * them.)
  *
  * Imported by app/page.tsx and the three platform pages (which add
  * platform.css), so none of this reaches the tool's routes. Shared there: the
  * frame, hero, paste box (`.link-start`), example card, tint panel, link
- * cards, full-width bands (`.landing-bleed`), questions, closing band, dock.
+ * cards, full-width bands (`.landing-bleed`), questions, closing block
+ * (`.landing-close`, ClosingBlock).
  * Unlayered on purpose: these are new class names that nothing in globals.css
  * styles, and an imported file cannot open `@layer components` without a
  * matching `@tailwind components` directive of its own. */
@@ -42,11 +44,16 @@
 .landing-intro {
   min-width: 0;
 }
+/* Capped at 54px (2026-12-27, round six): at 68px the headline took three
+   lines and, with the paste box under it, filled the first screen of a
+   1529x726 window (Windows at 125%). At 54px it takes two lines in the
+   632px column. Phones keep 40px. The platform pages set their own size
+   (`.pp-title`). */
 .landing-title {
   margin: var(--space-xs) 0 0;
   font-family: var(--font-serif);
   font-weight: 400;
-  font-size: clamp(2.5rem, 1.55rem + 3.6vw, 4.25rem);
+  font-size: clamp(2.5rem, 1.55rem + 3.6vw, 3.375rem);
   line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--color-ink);
@@ -60,6 +67,7 @@
   font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem);
   line-height: 1.6;
   color: var(--color-ink-2);
+  text-wrap: pretty;
 }
 /* ---- the paste box (LinkStart) ----
    On the home page's hero and the three platform pages (moved here from
@@ -82,13 +90,20 @@
   flex-wrap: wrap;
   gap: var(--space-2xs);
 }
+/* Fully round, like every other button on these pages (round six); the
+   ends get more inner room so the text clears the curve. Analyze's own
+   field keeps the control radius. */
 .link-start__row .field {
   flex: 1 1 15rem;
   min-width: 0;
+  border-radius: var(--radius-pill);
+  padding-inline: 1.25rem;
 }
 .link-start__btn {
   min-height: 3.25rem;
   flex: 0 0 auto;
+  padding-inline: 1.5rem;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 .link-start__next,
@@ -129,12 +144,6 @@
   .link-start__btn {
     flex: 1 1 100%;
   }
-}
-.landing-btn {
-  min-height: 3.125rem;
-  padding-inline: 1.5rem;
-  text-decoration: none;
-  white-space: nowrap;
 }
 /* The allowance under the actions (LandingAllowance): the Analyze
    free-runs strip's vocabulary, not a new voice. An ink-2 sentence with the
@@ -203,8 +212,23 @@
   color: var(--color-ink);
   text-wrap: balance;
 }
+/* The four tabs spread across the card (round six): the first at the left
+   edge, the last at the right, equal room between. The gap is only the
+   least room. Under 360px the labels step down to 14px and the least gap to
+   4px so all four fit without the row sliding (240px of row at 320, the
+   tabs 218). The real result's tabs
+   (globals.css `.tab-list`) stay left-aligned. */
 .sample-tabs {
-  gap: 1.25rem;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+@media (max-width: 22.49rem) {
+  .sample-tabs {
+    gap: 0.25rem;
+  }
+  .sample-tabs .tab {
+    font-size: 0.875rem;
+  }
 }
 /* The sample's timeline (SampleTimeline, 2026-12-27): a slim track with the
    three marked moments at their true positions and the length at its end,
@@ -356,8 +380,10 @@
 }
 /* The home page's sections stack edge to edge; the bands carry their own
    room above and below. Paper sections between them get the same. */
+/* Round six (owner: the page felt too big at 1529x726): 40px above and
+   below on phones (was 48), 44px from 48rem (was 64). */
 .landing-section {
-  padding-block: var(--space-xl);
+  padding-block: 2.5rem;
   scroll-margin-top: 5.5rem;
 }
 .landing-hero + .landing-section {
@@ -428,10 +454,10 @@
   color: var(--color-ink-2);
 }
 
-/* "How it works" on the deep green band (owner, 2026-12-27), in the
-   accent's own family so the two bands read as related but distinct: this
-   one explains, the near-black one asks. The steps are raised green tiles;
-   sizes and the serif titles are unchanged. Nothing on it takes focus.
+/* "How it works" on the green band: the primary button's green in both
+   themes (owner's choice, 2026-12-27; tokens.css). The
+   steps are darker green tiles set into it; sizes and the serif titles are
+   unchanged. Nothing on it takes focus.
    Later the same day the green went full width with square ends
    (`.landing-bleed`); it was a rounded panel with the tiles inset 32px, and
    they now sit on the page's edges like every section's content. */
@@ -439,14 +465,10 @@
   --bleed-bg: var(--color-band-green);
   color: var(--color-band-green-ink);
 }
-/* In dark the green band and the tint bands are the same lightness (1.02:1,
-   computed), so where they would touch they read as one slab. Dark mode puts
-   a strip of paper above and below the green instead (green against paper
-   1.25:1, the surface step it always had). Light keeps them touching
-   (green against tint 10.2:1). */
-:root[data-theme="dark"] .landing-how {
-  margin-block: var(--space-xl);
-}
+/* The band touches the tint bands in both themes with no line or gap: its
+   green stands well off them (4.22:1 light, 3.06:1 dark). (In dark it had
+   48px of paper above and below, then 1px rule lines, while the green was
+   as dark as the tint.) */
 .landing-how .landing-h2,
 .landing-how .landing-step-title {
   color: var(--color-band-green-ink);
@@ -546,6 +568,8 @@
   font-size: 1.125rem;
   line-height: 1.5;
   color: var(--color-ink);
+  /* A quote that wraps splits into even lines, so "salt." never sits alone. */
+  text-wrap: balance;
 }
 .landing-said__lines[data-kind="shown"] li > span:last-child {
   font-size: 0.9375rem;
@@ -554,9 +578,9 @@
   letter-spacing: 0.01em;
   color: var(--color-ink);
 }
+/* One line where the row is wide enough (desktop); it wraps on phones. */
 .landing-said__note {
   margin: var(--space-md) 0 0;
-  max-width: var(--measure);
   font-size: 0.9375rem;
   line-height: 1.6;
   color: var(--color-ink-2);
@@ -637,45 +661,129 @@
   height: 1.25rem;
   color: var(--color-accent);
 }
-.landing-link:focus-visible {
+/* The short card (home "Works with"): the name alone, on the arrow's line.
+   On the tint band it first sat on, a white card with the plain rule faded
+   into the beige (owner, 2026-12-27: "not that much clear"), so these take
+   the strong border and the card shadow; they keep both on paper. */
+.landing-link--short {
+  align-items: center;
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card);
+}
+.landing-link:focus-visible,
+.landing-ai__card:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  .landing-link:hover {
+  .landing-link:hover,
+  .landing-ai__card:hover {
     border-color: var(--color-accent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .landing-link {
+  .landing-link,
+  .landing-ai__card {
     transition: none;
   }
 }
 
-/* The closing band: near-black in light mode, raised tint in dark. */
-.landing-band {
-  margin-top: var(--space-xl);
-  padding: var(--landing-inset);
+/* "Use it from your AI assistant" (2026-12-27, from the Stitch design): one
+   wide card on paper, the whole card the link to /mcp. White like the
+   Works with cards (owner, 2026-12-27: not the green tint it had), the same
+   surface, strong edge and card shadow; a small green label over the
+   section-heading serif, one line under it, "See how to connect" in green
+   on the right, centred; on phones it goes under the line. It and Questions
+   read as one paper block: no line between them, the two sections' padding
+   (44px each from 48rem) the space. */
+.landing-ai__card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-md);
+  padding: var(--space-lg) var(--landing-inset);
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-border-strong);
   border-radius: var(--radius-card);
-  background: var(--color-band);
-  color: var(--color-band-ink);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: border-color var(--dur-short) var(--ease-out);
 }
-/* On the home page the questions' own bottom padding is the gap. */
-.landing-section + .landing-band {
-  margin-top: 0;
+/* Label, heading and line as one flex item, so "See how to connect" sits
+   beside them from 48rem. No accent bar (owner, 2026-12-27: removed); the
+   text starts at the card's own padding, in line with the link on phones. */
+.landing-ai__text {
+  min-width: 0;
 }
-.landing-band-title {
+.landing-ai__label {
+  display: block;
+  margin-bottom: var(--space-2xs);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-accent-strong);
+}
+.landing-ai__line {
+  display: block;
+  margin-top: var(--space-2xs);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+  text-wrap: pretty;
+}
+.landing-ai__go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: var(--color-accent-strong);
+  white-space: nowrap;
+}
+.landing-ai__go svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@media (min-width: 48rem) {
+  .landing-ai__card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-lg);
+  }
+}
+
+/* The closing block (ClosingBlock: the home page and, since the same day,
+   the three platform pages; owner, 2026-12-27). It replaced the near-black
+   rounded `.landing-band` with one button and ends the page instead of
+   reading as one more strip. A full-width tint band
+   (.landing-bleed) that runs down to the footer, the question centred and
+   the paste box centred under it, with clearly more room above and below
+   than a section has. The page's own bottom padding is taken back so the
+   tint meets the footer. Tint keeps every state of the box on tokens it is
+   already checked against: the white field, the green button, the muted
+   placeholder, the ink-2 hint, the red error and the green focus ring. */
+.landing-close {
+  margin-bottom: calc(-1 * var(--space-xl));
+  padding-block: 4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.landing-close__title {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: clamp(1.875rem, 1.6rem + 1vw, 2.375rem);
   line-height: 1.15;
-  color: var(--color-band-ink);
+  color: var(--color-ink);
   text-wrap: balance;
+}
+.landing-close__start {
+  width: 100%;
+  margin-top: var(--space-lg);
 }
 
 /* ---- wider ---- */
@@ -688,14 +796,32 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .landing-section {
-    padding-block: 4rem;
+    padding-block: 2.75rem;
   }
+  /* Side by side, every row lines up across the two lists (owner,
+     2026-12-27: the right list ended short of the left). The columns and
+     their lists are subgrids of one grid: a row for the headings, then one
+     per line (`--said-rows`, set by SaidAndShown from the longer list), so
+     a quote that wraps makes its row taller on both sides and the hairlines
+     meet. Each column stays one heading and one <ol>, in reading order.
+     Stacked on phones, rows take their own height. */
   .landing-said__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-xl);
+    grid-template-rows: auto repeat(var(--said-rows, 4), auto);
+    column-gap: var(--space-xl);
+    row-gap: 0;
   }
-  .landing-uses__list,
-  .landing-links.landing-links--four {
+  .landing-said__col {
+    display: grid;
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+  }
+  .landing-said__lines {
+    display: grid;
+    grid-row: 2 / -1;
+    grid-template-rows: subgrid;
+  }
+  .landing-uses__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .landing-links {
@@ -704,17 +830,15 @@
   .landing-wyg-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .landing-band {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
   .landing-block {
     margin-top: 4.5rem;
   }
-  .landing-wyg,
-  .landing-band {
+  .landing-wyg {
     margin-top: var(--space-xl);
+  }
+  .landing-close {
+    margin-bottom: -4rem;
+    padding-block: 5.5rem;
   }
 }
 
@@ -722,8 +846,7 @@
   .landing {
     padding-top: 5rem;
   }
-  .landing-uses__list,
-  .landing-links.landing-links--four {
+  .landing-uses__list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .landing-hero {
@@ -754,6 +877,48 @@
   .landing-hero + .landing-section {
     margin-top: 0;
   }
+  /* "It reads the screen" fills the same band as the hero (owner,
+     2026-12-27), its content centred, so scrolled to it nothing of the hero
+     or the green band shows. Taller content grows it. */
+  .landing-said {
+    min-height: 100cqb;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  /* "How it works" and "What you get" share the next band (owner,
+     2026-12-27): together exactly one band tall, each grows by the same
+     share of the spare room and centres its content, backgrounds meeting
+     edge to edge. Taller content grows the pair. */
+  .landing-pair {
+    min-height: 100cqb;
+    display: flex;
+    flex-direction: column;
+  }
+  .landing-pair > .landing-section {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  /* "What it’s good for" and "Works with" (owner, 2026-12-27): one band on
+     one background, paper. Splitting the spare room between them would
+     open a wide empty middle on a single colour, so here the two keep their
+     own height and sit together in the middle of the band, their section
+     padding (44px each) the space between them. Taller content grows it. */
+  .landing-pair--paper {
+    justify-content: center;
+  }
+  .landing-pair--paper > .landing-section {
+    flex: none;
+  }
+  /* A jump to `#how` (or `#screen`) shows the whole band: the 5.5rem
+     clearance is for the phone's sticky top bar, which scrolls over the
+     content; here the bar sits above the scroller. */
+  .landing-said,
+  .landing-pair > .landing-section {
+    scroll-margin-top: 0;
+  }
 }
 
 /* ---- questions (2026-12-27) ----
@@ -762,78 +927,4 @@
    The list's rules are `.faq-list` in globals.css, shared with /mcp. */
 .landing-faq > .landing-h2 {
   text-align: center;
-}
-
-/* ---- the phone's "Start analyzing" (2026-12-27; LandingStartDock) ----
-   Phones in a browser tab only: never the installed shell (which never shows
-   this page anyway) and never from 37.5rem up, where the hero's button stays
-   near. It shows once the hero's button has scrolled away and hides while
-   that button or the closing band's is in view, so there are never two.
-
-   No position: fixed. `.viewport` is a container, and containment makes it
-   the containing block of fixed descendants (the dock was caught that way
-   once). Instead the dock is the last child of `.landing`, sticky to the
-   bottom of whichever box scrolls (`.viewport` below 32rem, the band from
-   32rem), and zero pixels tall, so showing it moves nothing. The button
-   hangs up from that zero-height line. Below 32rem the sticky footer
-   overlaps the scroller's bottom edge; LandingStartDock measures that
-   overlap into --dock-clear, so the button always ends above the footer and
-   the safe area. At the end of the page the dock reaches its place in the
-   flow and hangs over the foot of the closing band, whose own button is in
-   view by then, so it is hidden there and covers nothing.
-
-   Hidden is `visibility: hidden`: out of the tab order and the
-   accessibility tree, and still laid out, so nothing jumps. */
-.landing-dock {
-  display: none;
-}
-@media (width < 37.5rem) {
-  :root:not([data-shell="app"]) .landing-dock {
-    display: block;
-    position: sticky;
-    bottom: calc(max(var(--dock-clear, 0px), var(--safe-bottom)) + var(--space-sm));
-    z-index: 2;
-    height: 0;
-  }
-}
-.landing-dock__btn {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  min-height: 3.125rem;
-  text-decoration: none;
-  white-space: nowrap;
-  /* A 2px ring in the page colour (2026-12-27): invisible over the page,
-     it keeps the green button's edge where it passes over the deep green
-     "How it works" band (green on deep green measured 2.4:1; the ring
-     against the band is 11:1 in light, and keeps a dark gap in dark). */
-  box-shadow: 0 0 0 2px var(--color-paper), var(--shadow-card);
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(0.5rem);
-  transition:
-    opacity var(--dur-short) var(--ease-out),
-    transform var(--dur-short) var(--ease-out),
-    visibility 0s linear var(--dur-short);
-}
-.landing-dock[data-shown="true"] .landing-dock__btn {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--dur-short) var(--ease-out),
-    transform var(--dur-short) var(--ease-out),
-    visibility 0s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .landing-dock__btn,
-  .landing-dock[data-shown="true"] .landing-dock__btn {
-    transform: none;
-    transition:
-      opacity 120ms linear,
-      visibility 0s linear 120ms;
-  }
-  .landing-dock[data-shown="true"] .landing-dock__btn {
-    transition: opacity 120ms linear, visibility 0s;
-  }
 }

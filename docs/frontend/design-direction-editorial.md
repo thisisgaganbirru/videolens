@@ -45,30 +45,29 @@ except where marked *proposed* (the handoff had no dark value for them).
 
 | `--color-band` / `--color-band-ink` | `#15161A` / `#FFFFFF` | `#212522` / `#ECEDE8` *proposed* |
 
-`--color-band` (Phase 5c) is the landing page's closing "Have a video in
-mind?" band. Light matches the board (near-black). Dark has no board, so it
-reuses the raised tint: it reads as a card, not a contrast band. Contrast: band
-ink on band 18.08 (L) / 13.20 (D); the green `btn-primary` on the band 3.56 (L,
-non-text, needs 3) / 6.11 (D); band against dark paper 1.23 (a surface step,
-like the other cards).
+`--color-band` (Phase 5c) was the landing page's closing "Have a video in
+mind?" band; since 2026-12-27 the home and platform pages end on a tint
+closing block instead (`ClosingBlock`), and the tokens stay for `/mcp`'s
+dark panel and the consent page. Light near-black, dark the raised tint.
+Contrast: band ink on band 18.08 (L) / 13.20 (D); the green `btn-primary`
+on the band 3.56 (L, non-text, needs 3) / 6.11 (D).
 
-| `--color-band-green` / `-raised` | `#0F3D22` / `#17502E` | `#122A1B` / `#183622` |
-| `--color-band-green-ink` / `-ink-2` / `-accent` | `#FFFFFF` / `#CFE3D4` / `#7EE787` | `#ECEDE8` / `#B9CDBE` / `#56D364` |
+| `--color-band-green` / `-raised` | `#1A7F37` / `#125A27` | `#1A7F37` / `#125A27` |
+| `--color-band-green-ink` / `-ink-2` / `-accent` | `#FFFFFF` / `#CFE3D4` / `#7EE787` | `#FFFFFF` / `#CFE3D4` / `#7EE787` |
 
-`--color-band-green` (2026-12-27, owner) is the landing page's second band,
-behind "How it works". Why two bands: the near-black closing band asks for
-the click; the green one carries the explanation, in the accent's own family
-(#1A7F37 taken deep) so it reads as ours without competing with the green
-buttons. No orange, navy or gold. The steps sit on it as `-raised` tiles.
-Built like the closing band at first (rounded `--radius-card`, same outer
-edges and inset); since round five (2026-12-27) it runs the scrolling band's
-full width with square ends (`.landing-bleed`), and TikTok's steps band uses
-the same tokens. Contrast (WCAG 2.x, computed): ink on band / tile 12.27 / 9.45 (L),
-13.00 / 11.23 (D); ink-2 (step text) 9.11 / 7.01 (L), 9.13 / 7.89 (D);
-accent (step numbers) 7.99 / 6.15 (L), 7.94 / 6.86 (D). Band against dark
-paper 1.25, so in dark it is a deep green surface step, not a glow. The
-phone's sticky "Start analyzing" carries a 2px `--color-paper` ring so its
-edge holds over the band (green button on light band 2.4, ring on band 11).
+`--color-band-green` is the green band behind the home page's "How it
+works" and TikTok's steps. Owner's choice, 2026-12-27: the band is the
+primary button's own green, #1A7F37, in both themes (not dark mode's
+brighter #3FB950, which would glare across the full width), with the steps
+on darker tiles (#125A27), so the name `-raised` does not mean lighter
+here. The accent is therefore not kept to small marks: it also fills one
+full-width band per page. Buttons stay distinct by shape (pills) and by
+sitting on paper, never on the band. No orange, navy or gold. It runs the
+scrolling band's full width with square ends (`.landing-bleed`) and touches
+the tint bands, no line between (band against tint 4.22 L / 3.06 D).
+Contrast (WCAG 2.x, computed, both themes): white on the band 5.08 (the
+heading) and on a tile 8.34; ink-2 (step text) on a tile 6.19; accent (step
+numbers) on a tile 5.43; tile against band 1.64.
 
 ### Contrast (WCAG 2.x, computed)
 
@@ -191,3 +190,6 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-12-27 · frontend agent · legal pages at full width with two-column sections (owner: "full width, not a narrow column"); `--measure-legal` deleted
 - 2026-12-27 · frontend agent · green band full width with square ends (`.landing-bleed`, landing.css); the TikTok page's steps band moved onto the `--color-band-green*` tokens (its own copies deleted)
 - 2026-12-27 · Claude (project thread) · new tokens `--color-picture-scrim` (ink at 60%) and `--color-picture-scrim-ink` (white), same in both themes, for controls drawn on a video picture (at least 4.7:1 over white)
+- 2026-12-27 · frontend agent · the phone sticky "Start analyzing" note marked removed; paste box and its button are fully round like the other buttons
+- 2026-12-27 · frontend agent · dark `--color-band-green` / `-raised` lifted to `#1A3D27` / `#224931` (1.29:1 against the tint, was 1.02:1; ink 10.3 / 8.6, ink-2 7.2 / 6.1, step numbers 6.3 / 5.3)
+- 2026-12-27 · frontend agent · owner's choice: green band = button green #1A7F37 in both themes, tiles #125A27 (darker than the band), same band text in both themes (white 5.08:1 on the band, 8.34 on a tile; ink-2 6.19, numbers 5.43 on a tile). Previous values: light #0F3D22 / #17502E; dark #1A3D27 / #224931 with #ECEDE8 / #B9CDBE / #56D364

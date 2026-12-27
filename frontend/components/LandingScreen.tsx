@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import SampleResult from "@/components/SampleResult";
 import SampleTimeline from "@/components/SampleTimeline";
 import LandingAllowance from "@/components/LandingAllowance";
-import LandingStartDock from "@/components/LandingStartDock";
+import ClosingBlock from "@/components/ClosingBlock";
 import LinkStart from "@/components/LinkStart";
 import SaidAndShown from "@/components/SaidAndShown";
 import { MoreLink, PLATFORM_PAGES } from "@/components/PlatformLinks";
@@ -139,8 +139,8 @@ export default function LandingScreen() {
                   which links, the screen text and the summary. Sites: the
                   "Which links work?" answer below. */}
               <p className="landing-lede">
-                Paste a public link from TikTok, Instagram, YouTube or many other sites. You also get the text
-                shown on screen and a short summary.
+                Paste a public link from TikTok, Instagram or YouTube. You also get the text on screen and a
+                short summary.
               </p>
               {/* The two hero buttons gave way to the paste box (owner,
                   2026-12-27): it opens Analyze with the link filled in and
@@ -168,103 +168,131 @@ export default function LandingScreen() {
 
           <SaidAndShown />
 
-          {/* Only the background changed on 2026-12-27: the green now runs the
-              scrolling band's full width with square ends. The steps and their
-              words are as before; their edges are the page's (128 to 1312 at
-              1440), as every other section's. */}
-          <section id="how" className="landing-section landing-bleed landing-how" aria-labelledby="how-title">
-            <h2 id="how-title" className="landing-h2">
-              How it works
-            </h2>
-            <ol className="landing-steps">
-              <li className="landing-step">
-                <span className="landing-step-num" aria-hidden="true">
-                  01
-                </span>
-                <h3 className="landing-step-title">Paste or drop</h3>
-                <p className="landing-step-text">
-                  Paste a YouTube, TikTok or Instagram link, or add an audio or video file.
-                </p>
-              </li>
-              <li className="landing-step">
-                <span className="landing-step-num" aria-hidden="true">
-                  02
-                </span>
-                <h3 className="landing-step-title">VideoLens reads it</h3>
-                <p className="landing-step-text">
-                  It listens to the speech and reads the text on screen.
-                </p>
-              </li>
-              <li className="landing-step">
-                <span className="landing-step-num" aria-hidden="true">
-                  03
-                </span>
-                <h3 className="landing-step-title">Read and keep</h3>
-                <p className="landing-step-text">
-                  Get a summary, notes and a transcript you can copy or download.
-                </p>
-              </li>
-            </ol>
-          </section>
-
-          <section className="landing-section landing-bleed landing-get" aria-labelledby="landing-wyg-title">
-            <h2 id="landing-wyg-title" className="landing-h2">
-              What you get
-            </h2>
-            <dl className="landing-wyg-list">
-              <div className="wyg-row">
-                <dt className="chip">TL;DR</dt>
-                <dd>A short read of what the video says.</dd>
-              </div>
-              <div className="wyg-row">
-                <dt className="chip">Notes</dt>
-                <dd>Structured notes to copy or download.</dd>
-              </div>
-              <div className="wyg-row">
-                <dt className="chip">Transcript</dt>
-                <dd>Timestamped, with speakers when clear.</dd>
-              </div>
-              <div className="wyg-row">
-                <dt className="chip">On-screen</dt>
-                <dd>Text, code and charts from the frames.</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className="landing-section landing-uses" aria-labelledby="landing-uses-title">
-            <h2 id="landing-uses-title" className="landing-h2">
-              What it’s good for
-            </h2>
-            <ul className="landing-uses__list">
-              {USES.map((use) => (
-                <li key={use.title}>
-                  <h3 className="landing-uses__title">{use.title}</h3>
-                  <p className="landing-uses__text">{use.text}</p>
+          {/* "How it works" and "What you get" share one screen on desktop
+              (owner, 2026-12-27): `.landing-pair` fills the band between the
+              top bar and the footer and the two split the room (landing.css).
+              Elsewhere it is a plain box. */}
+          <div className="landing-pair">
+            {/* Only the background changed on 2026-12-27: the green now runs the
+                scrolling band's full width with square ends. The steps and their
+                words are as before; their edges are the page's (128 to 1312 at
+                1440), as every other section's. */}
+            <section id="how" className="landing-section landing-bleed landing-how" aria-labelledby="how-title">
+              <h2 id="how-title" className="landing-h2">
+                How it works
+              </h2>
+              <ol className="landing-steps">
+                <li className="landing-step">
+                  <span className="landing-step-num" aria-hidden="true">
+                    01
+                  </span>
+                  <h3 className="landing-step-title">Paste or drop</h3>
+                  <p className="landing-step-text">
+                    Paste a YouTube, TikTok or Instagram link, or add an audio or video file.
+                  </p>
                 </li>
-              ))}
-            </ul>
-          </section>
+                <li className="landing-step">
+                  <span className="landing-step-num" aria-hidden="true">
+                    02
+                  </span>
+                  <h3 className="landing-step-title">VideoLens reads it</h3>
+                  <p className="landing-step-text">
+                    It listens to the speech and reads the text on screen.
+                  </p>
+                </li>
+                <li className="landing-step">
+                  <span className="landing-step-num" aria-hidden="true">
+                    03
+                  </span>
+                  <h3 className="landing-step-title">Read and keep</h3>
+                  <p className="landing-step-text">
+                    Get a summary, notes and a transcript you can copy or download.
+                  </p>
+                </li>
+              </ol>
+            </section>
 
-          {/* The platform pages' own one-liners (PlatformLinks.tsx) and, fourth,
-              the MCP page. The apps named are the four /mcp sets up today
-              (app/mcp/page.tsx, ConnectSetup.tsx, docs/mcp.md); not ChatGPT,
-              claude.ai or phones, because the online connector
-              (docs/mcp-online.md) is not live. It needs an account, free ones
-              included (docs/mcp.md), so the card says so. */}
-          <section className="landing-section landing-bleed landing-works" aria-labelledby="landing-works-title">
-            <h2 id="landing-works-title" className="landing-h2">
-              Works with
-            </h2>
-            <ul className="landing-links landing-links--four">
-              {PLATFORM_PAGES.map((page) => (
-                <MoreLink key={page.href} href={page.href} title={page.title} text={page.text} />
-              ))}
-              <MoreLink
-                href="/mcp"
-                title="Use it from your AI assistant"
-                text="Ask about a video in Claude Code, Claude Desktop, Cursor or Codex, with a free VideoLens account."
-              />
-            </ul>
+            <section className="landing-section landing-bleed landing-get" aria-labelledby="landing-wyg-title">
+              <h2 id="landing-wyg-title" className="landing-h2">
+                What you get
+              </h2>
+              <dl className="landing-wyg-list">
+                <div className="wyg-row">
+                  <dt className="chip">TL;DR</dt>
+                  <dd>A short read of what the video says.</dd>
+                </div>
+                <div className="wyg-row">
+                  <dt className="chip">Notes</dt>
+                  <dd>Structured notes to copy or download.</dd>
+                </div>
+                <div className="wyg-row">
+                  <dt className="chip">Transcript</dt>
+                  <dd>Timestamped, with speakers when clear.</dd>
+                </div>
+                <div className="wyg-row">
+                  <dt className="chip">On-screen</dt>
+                  <dd>Text, code and charts from the frames.</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+
+          {/* "What it’s good for" and "Works with" share the next screen on
+              desktop, both on paper (owner, 2026-12-27): `.landing-pair` as
+              above, with `--paper` keeping the two together in the middle of
+              the band rather than splitting it (landing.css). */}
+          <div className="landing-pair landing-pair--paper">
+            <section className="landing-section landing-uses" aria-labelledby="landing-uses-title">
+              <h2 id="landing-uses-title" className="landing-h2">
+                What it’s good for
+              </h2>
+              <ul className="landing-uses__list">
+                {USES.map((use) => (
+                  <li key={use.title}>
+                    <h3 className="landing-uses__title">{use.title}</h3>
+                    <p className="landing-uses__text">{use.text}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* The three platform pages as short cards, name and arrow only
+                (owner, 2026-12-27, from the Stitch design). Their sentences stay
+                on the platform pages' "Also works with". */}
+            <section className="landing-section landing-works" aria-labelledby="landing-works-title">
+              <h2 id="landing-works-title" className="landing-h2">
+                Works with
+              </h2>
+              <ul className="landing-links">
+                {PLATFORM_PAGES.map((page) => (
+                  <MoreLink key={page.href} href={page.href} title={page.title} />
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          {/* The MCP page as one wide card on paper; the whole card is the
+              link. A white card like the Works with ones, with a green label
+              naming the apps (owner, 2026-12-27; no accent bar).
+              The apps are the ones /mcp sets up today (app/mcp/page.tsx,
+              ConnectSetup.tsx, docs/mcp.md); not ChatGPT, claude.ai or phones,
+              because the online connector (docs/mcp-online.md) is not live.
+              It needs an account, a free one is enough (/mcp, "Do I need a
+              VideoLens account?"), so the line says so. */}
+          <section className="landing-section landing-ai" aria-labelledby="landing-ai-title">
+            <Link href="/mcp" className="landing-ai__card">
+              <span className="landing-ai__text">
+                <span className="landing-ai__label">Works with Claude, Cursor and Codex</span>
+                <h2 id="landing-ai-title" className="landing-h2">
+                  Use it from your AI assistant
+                </h2>
+                <span className="landing-ai__line">Ask about a video in your chat. It needs a free account.</span>
+              </span>
+              <span className="landing-ai__go">
+                See how to connect
+                <ArrowRight aria-hidden="true" />
+              </span>
+            </Link>
           </section>
 
           <section className="landing-section landing-faq" aria-labelledby="landing-faq-title">
@@ -284,16 +312,17 @@ export default function LandingScreen() {
             </div>
           </section>
 
-          <section className="landing-band" aria-labelledby="landing-band-title">
-            <h2 id="landing-band-title" className="landing-band-title">
-              Have a video in mind?
-            </h2>
-            <Link href="/app" className="btn btn-primary btn-pill landing-btn" data-landing-start>
-              Start analyzing
-            </Link>
-          </section>
-
-          <LandingStartDock />
+          {/* The closing block (ClosingBlock, shared with the platform
+              pages): the question, centred, with a second paste box under it.
+              Its screen-reader label differs from the hero's. */}
+          <ClosingBlock
+            id="landing-close-title"
+            title="Have a video in mind?"
+            label="Paste your video link"
+            placeholder="https://…"
+            buttonLabel="Start analyzing"
+            emptyHint="Paste a video link here first. In most apps it’s under Share, then Copy link."
+          />
         </div>
       </main>
 
