@@ -27,6 +27,7 @@ from .entities import (
     FreeRunClaim,
     FreeRunStatus,
     InstagramReelPage,
+    McpCaller,
     MediaSlide,
     MediaVisuals,
     PendingAccountPurge,
@@ -511,6 +512,13 @@ class TokenVerifier(Protocol):
         signing keys cannot be had right now; anything else means the token
         is not acceptable. Synchronous: a JWKS cache miss is a network call, so
         callers run it off the event loop."""
+        ...
+
+
+class McpAssertionVerifier(Protocol):
+    def verify(self, assertion: str) -> McpCaller | None:
+        """Who the online MCP server is calling for, or None when the
+        assertion is not genuine, has expired, or the server is not set up."""
         ...
 
 

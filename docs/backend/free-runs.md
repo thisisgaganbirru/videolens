@@ -95,7 +95,8 @@ Owner decision 2026-11-13: a signed-in account gets free shared-key runs tied to
 ## API keys (the MCP server, scripts)
 
 Owner decision 2026-12-27: MCP use belongs to an account and stays inside its
-plan. So a run made with a VideoLens API key (`AuthMethod.API_KEY`) differs
+plan. So a run made with a VideoLens API key (`AuthMethod.API_KEY`), or through
+the online MCP server (`AuthMethod.MCP`, `../mcp-online.md`), differs
 from one made in a signed-in session in two ways (`CreateRunUseCase._admit`):
 
 - **It always counts**, also with `X-Gemini-Api-Key`: on the account's daily
@@ -177,3 +178,4 @@ The purpose is to stop casual overuse of the shared key, not to authenticate any
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-27 · claude (project thread) · API key runs always count, own Gemini key or not, and never become extra runs
+- 2026-12-27 · Claude (MCP online thread) · runs through the online MCP server follow the API key rules

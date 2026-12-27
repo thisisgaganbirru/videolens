@@ -1,7 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type { AuthUser } from "@/domain/entities";
 import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
-import type { AuthRedirectBrowser, AuthRedirectResult, AuthSession } from "@/domain/ports";
+import type { AuthRedirectBrowser, AuthRedirectResult, AuthSession, ConnectionRequest } from "@/domain/ports";
 import { readReturn } from "./authBrowser";
 import { providerStorageKey } from "./authSessionStamp";
 
@@ -87,6 +87,14 @@ export class NullAuthSession implements AuthSession {
 
   async signOutEverywhere(): Promise<void> {}
 
+  async connectionRequest(): Promise<ConnectionRequest> {
+    throw new AuthFlowError("unavailable", "sign-in is not configured");
+  }
+
+  async answerConnection(): Promise<string> {
+    throw new AuthFlowError("unavailable", "sign-in is not configured");
+  }
+
   subscribe(): () => void {
     return () => {};
   }
@@ -139,6 +147,17 @@ function classify(error: unknown, step: "request" | "verify" | "google"): AuthFl
   else if (step === "request" && (code === "email_address_invalid" || code === "validation_failed" || status === 400))
     reason = "invalid_email";
   return new AuthFlowError(reason, message);
+}
+
+async function oauthAnswer<T>(ask: () => Promise<{ data: T | null; error: unknown }>): Promise<T> {
+  let answer: { data: T | null; error: unknown };
+  try {
+    answer = await ask();
+  } catch (err) {
+    throw classify(err, "google");
+  }
+  if (answer.error || !answer.data) throw classify(answer.error, "google");
+  return answer.data;
 }
 
 export class SupabaseAuthSession implements AuthSession {
@@ -541,6 +560,27 @@ export class SupabaseAuthSession implements AuthSession {
     }
     if (error) throw classify(error, "request");
     await this.signOut();
+  }
+
+  /* ------------------------- connected apps (docs/mcp-online.md) */
+
+  async connectionRequest(id: string): Promise<ConnectionRequest> {
+    const { oauth } = (await this.ready()).auth;
+    const data = await oauthAnswer(() => oauth.getAuthorizationDetails(id));
+    return "redirect_url" in data
+      ? { agreed: true, returnTo: data.redirect_url, appName: null }
+      : { agreed: false, returnTo: data.redirect_uri, appName: data.client?.name || null };
+  }
+
+  async answerConnection(id: string, allow: boolean): Promise<string> {
+    const { oauth } = (await this.ready()).auth;
+    /* The library would leave the page by itself; the hook checks the
+       address first. */
+    const stay = { skipBrowserRedirect: true };
+    const data = await oauthAnswer(() =>
+      allow ? oauth.approveAuthorization(id, stay) : oauth.denyAuthorization(id, stay)
+    );
+    return data.redirect_url;
   }
 
   subscribe(listener: () => void): () => void {

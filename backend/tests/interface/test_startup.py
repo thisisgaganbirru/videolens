@@ -32,6 +32,7 @@ def fake_container(*, reader=None, enforce=True, dialect="", **settings) -> Simp
         settings=Settings(_env_file=None, **settings),
         media=Mock(),
         device_tokens=Mock(),
+        mcp_assertions=SimpleNamespace(validate_configuration=lambda: None),
         object_store=SimpleNamespace(enabled=True),
         run_repository=SimpleNamespace(ping=AsyncMock(return_value=True)),
         check_schema_use_case=CheckSchemaUseCase(reader=reader, enforce=enforce),

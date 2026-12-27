@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Config } from "./config.js";
 import { readMediaFile } from "./mediaFile.js";
 
 export interface RunCreateResponse {
@@ -74,16 +73,43 @@ class RetryableError extends VideoLensApiError {}
 
 const START_RETRY_DELAYS_MS = [1_000, 3_000];
 
-export class VideoLensClient {
-  /**
-   * Idempotency keys of starts whose outcome never reached the assistant (the
-   * connection dropped, or its client gave up waiting), by what was asked for.
-   * The API answers a repeated key with the run it already started, so an
-   * assistant that simply calls again does not use up a second run.
-   */
-  private readonly undelivered = new Map<string, string>();
+/**
+ * Idempotency keys of starts whose outcome never reached the assistant (the
+ * connection dropped, or its client gave up waiting), by what was asked for.
+ * The API answers a repeated key with the run it already started, so an
+ * assistant that simply calls again does not use up a second run. Bounded:
+ * the oldest is forgotten, which at worst costs one more run.
+ */
+export class UndeliveredStarts {
+  private static readonly MAX = 100;
+  private readonly keys = new Map<string, string>();
 
-  constructor(private readonly config: Config) {}
+  keyFor(asked: string): string {
+    const key = this.keys.get(asked) ?? randomUUID();
+    this.keys.delete(asked);
+    this.keys.set(asked, key);
+    if (this.keys.size > UndeliveredStarts.MAX) this.keys.delete(this.keys.keys().next().value!);
+    return key;
+  }
+
+  delivered(asked: string, key: string): void {
+    if (this.keys.get(asked) === key) this.keys.delete(asked);
+  }
+}
+
+export interface ClientOptions {
+  baseUrl: string;
+  /** The credential headers, asked for again on every request. */
+  headers: () => Record<string, string>;
+  /** What to say when the API does not accept them. */
+  refusedMessage: string;
+}
+
+export class VideoLensClient {
+  constructor(
+    private readonly options: ClientOptions,
+    private readonly undelivered = new UndeliveredStarts(),
+  ) {}
 
   async createRun(input: { filePath?: string; url?: string; includeMedia?: boolean }): Promise<StartedRun> {
     const form = new FormData();
@@ -102,18 +128,12 @@ export class VideoLensClient {
       throw new VideoLensApiError("Either file_path or url is required.");
     }
 
-    const asked = JSON.stringify([source, !!input.includeMedia]);
-    const key = this.undelivered.get(asked) ?? randomUUID();
-    this.undelivered.set(asked, key);
+    const asked = createHash("sha256").update(JSON.stringify([source, !!input.includeMedia])).digest("hex");
+    const key = this.undelivered.keyFor(asked);
     form.set("idempotency_key", key);
 
     const run = await this.startWithRetries(form);
-    return {
-      ...run,
-      delivered: () => {
-        if (this.undelivered.get(asked) === key) this.undelivered.delete(asked);
-      },
-    };
+    return { ...run, delivered: () => this.undelivered.delivered(asked, key) };
   }
 
   /** Safe to repeat only because `form` carries an idempotency key. */
@@ -168,11 +188,11 @@ export class VideoLensClient {
   }
 
   private async request<T>(action: string, path: string, init: RequestInit = {}): Promise<T> {
-    const headers = { "X-Api-Key": this.config.videolensApiKey };
+    const headers = this.options.headers();
 
     // Redirects are refused: fetch would repeat the key header to wherever
     // the redirect points.
-    const response = await fetch(`${this.config.baseUrl}${path}`, { ...init, headers, redirect: "manual" }).catch(() => {
+    const response = await fetch(`${this.options.baseUrl}${path}`, { ...init, headers, redirect: "manual" }).catch(() => {
       throw new RetryableError(`Couldn't ${action}: VideoLens didn't answer. Check the connection, then try again.`);
     });
     if (response.status >= 300 && response.status < 400) {
@@ -193,12 +213,7 @@ export class VideoLensClient {
   private async reason(response: Response, action: string): Promise<string> {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
     const detail = body?.detail;
-    if (response.status === 401) {
-      return (
-        "VideoLens didn't accept the API key in VIDEOLENS_API_KEY. Create a new one in the VideoLens web app's " +
-        "account settings, put it in this server's \"env\" block, then restart the server."
-      );
-    }
+    if (response.status === 401) return this.options.refusedMessage;
     if (typeof detail === "string" && detail.trim()) return detail.trim();
     return `VideoLens couldn't ${action} (error ${response.status}).`;
   }

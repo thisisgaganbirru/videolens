@@ -456,6 +456,10 @@ PAID_SAVED_RUNS_GRACE_DAYS=30
 PAID_SAVED_RUN_MAX_BYTES=2097152
 # Days a deleted account can be restored before the worker removes it.
 ACCOUNT_DELETION_HOLD_DAYS=30
+
+# Backend only: shared with the online MCP service (docs/mcp-online.md, which
+# also lists that service's own variables). Blank = the online MCP is off.
+MCP_SERVICE_SECRET=
 ```
 
 Do not set the local Windows `FFMPEG_LOCATION` value in production. The
@@ -1033,3 +1037,4 @@ The release is complete when:
 - 2026-11-26 · Claude (apk-supabase-config agent) · Frontend variables: the APK takes its backend and Supabase values from literal workflow inputs per lane, not Railway; changing an environment's Supabase project means updating both
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-27 · Claude (MCP online thread) · `MCP_SERVICE_SECRET` for the online MCP service

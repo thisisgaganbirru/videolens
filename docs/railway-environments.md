@@ -14,6 +14,7 @@ Project `videolens` (`7ad439b2-a26e-4e54-9233-f2c54afdece5`), two environments:
 | Frontend | `videolens-frontend-dev.up.railway.app` | `videolens-frontend-production.up.railway.app` |
 | Worker | no domain (not HTTP-facing) | no domain |
 | Redis | managed, private network | managed, private network |
+| MCP | not created yet (`mcp-online.md`) | not created yet |
 
 `production` was created 2026-08-29 by forking `dev`, which copies service config and every variable without anyone reading them. Both environments run the same four services with `sleepApplication: true`.
 
@@ -78,7 +79,9 @@ Forking copies variables verbatim, which is right for secrets and wrong for anyt
 - `NEXT_PUBLIC_API_BASE_URL` on the frontend service — baked into the build (see below), so a stale value ships inside the image.
 - `ALLOWED_ORIGINS` on the backend service — a stale value fails CORS preflight for the new frontend, which `fetch` cannot distinguish from an offline server, so the app just says it cannot reach the server. See `backend/cors.md`.
 
-Both were corrected for `production` on 2026-08-29.
+- `MCP_PUBLIC_URL`, `AUTH_ISSUER`, `VIDEOLENS_API_BASE_URL` and `MCP_SERVICE_SECRET` on the MCP service, once it exists. The secret must differ per environment.
+
+The first two were corrected for `production` on 2026-08-29.
 
 ## The frontend image is environment-specific
 
@@ -123,3 +126,4 @@ in each environment. Check it in the dashboard before promoting.
 - 2026-11-20 · Claude (CI agent) · the security scan's frontend image now gets a `.invalid` placeholder URL, because Docker builds do not see `CI=true`; listed every build path and its URL source
 - 2026-11-26 · ci-separation agent · nightly scan attaches to `dev`'s head once `dev` is the default branch (scans `main` via `ref: main`); `main`'s gate is its own ruleset requiring `production-required`
 - 2026-11-26 · ci-separation agent · the `dev` gate check is `dev-required` (renamed from `required`)
+- 2026-12-27 · Claude (MCP online thread) · the MCP service (planned) and its per-environment variables

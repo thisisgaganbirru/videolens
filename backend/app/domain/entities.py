@@ -334,11 +334,22 @@ class ReleaseIndex(BaseModel):
 
 class AuthMethod(str, Enum):
     """How the caller proved who they are. `require_person` in the API layer
-    accepts only TOKEN: an API key may run analyses but never manage keys."""
+    accepts only TOKEN: an API key or the online MCP server may run analyses
+    but never manage keys, billing or the account."""
 
     ANONYMOUS = "anonymous"
     TOKEN = "token"
     API_KEY = "api_key"
+    # The online MCP server, for a person who connected it (docs/mcp-online.md).
+    MCP = "mcp"
+
+
+@dataclass(frozen=True)
+class McpCaller:
+    """The person the online MCP server says it is calling for."""
+
+    subject: str
+    email: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -346,8 +357,9 @@ class Principal:
     """Who is calling, and on whose behalf.
 
     `subject` identifies the caller: `client:<X-Client-ID>` (anonymous),
-    `user:<sub>` (a signed-in person's identity-provider subject) or
-    `key:<key_id>` (an API key). `account_id` is set for a signed-in person
+    `user:<sub>` (a signed-in person's identity-provider subject),
+    `key:<key_id>` (an API key) or `mcp:<account_id>` (the online MCP server
+    on that account's behalf). `account_id` is set for a signed-in person
     and, for an API key, is the account that owns the key's workspace, so
     quota is per person however many keys they mint.
     """
@@ -358,6 +370,12 @@ class Principal:
     account_id: Optional[str] = None
     workspace_id: Optional[str] = None
     email: Optional[str] = None
+
+    @property
+    def is_agent(self) -> bool:
+        """An assistant or script acting for an account. Its runs always stay
+        inside the plan's daily runs (docs/backend/free-runs.md, "API keys")."""
+        return self.method in (AuthMethod.API_KEY, AuthMethod.MCP)
 
     @property
     def owner_id(self) -> str:

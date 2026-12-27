@@ -75,6 +75,9 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 - `error-messaging.md` — how a failure becomes a sentence on screen and where
   the operator's half of it goes. Spans backend and frontend, so it is filed
   here rather than under either.
+- `mcp.md`: the MCP server's tools and the version people install.
+- `mcp-online.md`: the same server online, for Claude's custom connectors: sign-in,
+  the approval page, and the setup order on Railway and Supabase.
 - `railway-environments.md` — the two Railway environments, which branch
   feeds each, how `Wait for CI` gates deploys, and the three ways a deploy
   silently does not happen. Read before changing a trigger branch.

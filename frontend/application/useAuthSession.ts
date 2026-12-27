@@ -6,6 +6,7 @@ import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
 import { authSession } from "@/infrastructure/container";
 import { forgetAccountRuns } from "@/application/historySync";
 import { goToMainTab } from "@/application/useMainTab";
+import { resumeConnection } from "@/application/useAppConnection";
 
 /* The signed-in state as React sees it, and the emailed-code sign-in flow
    (auth phase 2). See docs/frontend/auth-sign-in.md.
@@ -318,6 +319,8 @@ export function useGoogleReturnLanding(): void {
   useEffect(() => {
     if (!result || handled.current === result.id) return;
     handled.current = result.id;
+    /* Signed in on the way to connecting an app: back to that page. */
+    if (result.ok && resumeConnection()) return;
     goToMainTab("account");
   }, [result]);
 }
