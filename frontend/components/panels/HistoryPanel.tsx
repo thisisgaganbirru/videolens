@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { AudioLines, ChevronDown, Play, Trash2, X } from "lucide-react";
+import { AudioLines, ChevronDown, Search, Trash2, X } from "lucide-react";
 import { HISTORY_LIMIT, removeFromDevice, useRunHistory, type HistoryEntry } from "@/application/useRunHistory";
 import {
   deleteAllSavedRuns,
@@ -21,7 +21,6 @@ import { formatLongDay } from "@/components/format";
 import {
   HISTORY_FILTERS,
   buildHistory,
-  hasNothingToPlay,
   isAudio,
   isLandscape,
   platformLabel,
@@ -159,7 +158,7 @@ function HistoryBody({
       <div className="history-empty">
         <p className="history-empty-title">No runs yet.</p>
         <p className="history-empty-body">
-          Analyze a link or a file and it will wait here, so you can read its notes again later.
+          Analyze a link or a file, and its notes and transcript will appear here to read again later.
         </p>
         <button type="button" className="btn btn-primary" onClick={onAnalyze}>
           Analyze a video
@@ -224,6 +223,7 @@ function HistoryGrid({
           <label htmlFor={searchId} className="sr-only">
             Search your runs
           </label>
+          <Search className="search-icon" aria-hidden="true" />
           <input
             id={searchId}
             type="search"
@@ -576,7 +576,7 @@ function SavedHistory({
           <p className="history-empty-body">
             {saved.mode === "window"
               ? "Nothing was saved to your account while Plus was active."
-              : "Every run you finish is saved here, and shows up in History on any device where you sign in."}
+              : "The notes and transcript of every run you finish will appear here, on any device where you sign in."}
           </p>
           {saved.mode === "saving" ? (
             <button type="button" className="btn btn-primary" onClick={onAnalyze}>
@@ -732,6 +732,7 @@ function GhostPosters({ count }: { count: number }) {
           <span className="poster">
             <span className="poster-thumb history-ghost-thumb" />
             <span className="poster-title history-ghost-line" />
+            <span className="poster-summary history-ghost-line" />
             <span className="poster-date history-ghost-line history-ghost-line--short" />
           </span>
         </li>
@@ -749,11 +750,12 @@ function SavedLoading() {
       <section className="history-group history-ghost" aria-hidden="true">
         <span className="history-group-label history-ghost-label" />
         <ul className="poster-grid">
-          {[0, 1, 2, 3, 4].map((n) => (
+          {[0, 1, 2, 3, 4, 5].map((n) => (
             <li key={n} className="poster-item">
               <span className="poster">
                 <span className="poster-thumb history-ghost-thumb" />
                 <span className="poster-title history-ghost-line" />
+                <span className="poster-summary history-ghost-line" />
                 <span className="poster-date history-ghost-line history-ghost-line--short" />
               </span>
             </li>
@@ -785,7 +787,8 @@ function Poster({
   const chip = platformLabel(run);
   const badge = posterBadge(run);
   const date = posterDate(run.created_at, now);
-  const Glyph = isAudio(run) ? AudioLines : Play;
+  const summary = run.summary_snippet?.trim();
+  const summaryId = useId();
 
   return (
     <li
@@ -798,6 +801,7 @@ function Poster({
         className="poster"
         data-run-status={run.expired ? "expired" : run.status}
         aria-label={posterLabel(run, now)}
+        aria-describedby={summary ? summaryId : undefined}
         aria-busy={busy || undefined}
         onClick={onOpen}
       >
@@ -812,11 +816,9 @@ function Poster({
             <img className="poster-img" src={run.thumbnail_url} alt="" decoding="async" draggable={false} />
           )}
           {chip && <span className="poster-chip">{chip}</span>}
-          {!hasNothingToPlay(run) && (
-            <span className="poster-play">
-              <Glyph className="poster-glyph" data-glyph={isAudio(run) ? "audio" : "play"} />
-            </span>
-          )}
+          {/* No play disc: the card opens the notes, not the video. Audio has
+              no picture, so its waveform stands in for one. */}
+          {isAudio(run) && !run.thumbnail_url && <AudioLines className="poster-glyph" />}
           {badge && (
             <span className="poster-badge" data-kind={badge.kind}>
               {badge.text}
@@ -826,6 +828,11 @@ function Poster({
         <span className="poster-title" data-fallback={run.title?.trim() ? undefined : ""}>
           {posterTitle(run)}
         </span>
+        {summary && (
+          <span id={summaryId} className="poster-summary">
+            {summary}
+          </span>
+        )}
         {date && <span className="poster-date">{busy ? "Opening…" : date}</span>}
       </button>
       {onDelete ? (

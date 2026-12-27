@@ -223,3 +223,4 @@ finishes while saving, and after a restore.
 - 2026-11-20 · Claude (frontend agent) · "Remove this browser's copies" for local copies of saved runs; a saved run on Analyze is cleared on sign-out
 - 2026-11-21 · Claude (frontend agent) · "Remove this browser's copies" covers copies of the saved runs listed (loaded pages); a copy of a run on an unloaded page cannot be told from a pre-Plus run locally, so Privacy now says "the saved runs listed there" (see run-history.md)
 - 2026-11-21 · Claude (frontend agent) · sign-out keeps this browser's copies of account runs, hidden until that account signs in here again (run-history.md)
+- 2026-12-27 · Claude (project thread) · saved cards show the summary line and a quieter bin; "No saved runs yet." is centered and reworded (run-history.md, "Smaller posters")
