@@ -501,6 +501,8 @@ NEXT_PUBLIC_NOINDEX=1
 # Optional sign-in (auth phase 2). Blank either one to disable sign-in.
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# optional; only where the online MCP server runs (docs/mcp-online.md)
+NEXT_PUBLIC_MCP_URL=https://<mcp-domain>/mcp
 ```
 
 The two Supabase values are public (the publishable key is meant for the

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AllowedApp } from "@/domain/ports";
 import { authSession } from "@/infrastructure/container";
 
@@ -9,7 +9,8 @@ import { authSession } from "@/infrastructure/container";
    connected". Only what the sign-in service confirms counts: a VideoLens API
    key says nothing about an app being connected. */
 
-export type ConnectedApp = AllowedApp;
+/** `ids`: every approval behind the one line shown. */
+export type ConnectedApp = { name: string; allowedAt: string; ids: string[] };
 
 /** An answer slower than this is dropped, so a page someone is already
  *  reading does not change under them. */
@@ -21,12 +22,14 @@ const NONE: ConnectedApp[] = [];
  *  same name can hold several approvals: the newest (listed first) stays. */
 function byName(allowed: AllowedApp[]): ConnectedApp[] {
   const apps = new Map<string, ConnectedApp>();
-  for (const { name, allowedAt } of allowed) {
-    if (Number.isNaN(Date.parse(allowedAt))) continue;
+  for (const { id, name, allowedAt } of allowed) {
+    if (!id || Number.isNaN(Date.parse(allowedAt))) continue;
     const said = name.trim().slice(0, 40) || "An app";
     /* Claude Code adds the server's name to its own. */
     const shown = /^claude code\b/i.test(said) ? "Claude Code" : said;
-    if (!apps.has(shown)) apps.set(shown, { name: shown, allowedAt });
+    const known = apps.get(shown);
+    if (known) known.ids.push(id);
+    else apps.set(shown, { name: shown, allowedAt, ids: [id] });
   }
   return [...apps.values()];
 }
@@ -41,20 +44,24 @@ export function appNames(apps: ConnectedApp[]): string {
  * for nobody signed in: the pages then read as they do with nothing
  * connected. Asked again when the person comes back to the tab, which is how
  * they return from connecting in the app.
+ *
+ * `disconnect` takes back every approval under that name and resolves to
+ * whether all of them went; if not, the app stays listed.
  */
-export function useConnectedApps(userId: string | null): ConnectedApp[] {
+export function useConnectedApps(userId: string | null) {
   const [answer, setAnswer] = useState<{ userId: string; apps: ConnectedApp[] } | null>(null);
+  /** The newest question asked; an answer to an older one is dropped. */
+  const latest = useRef(0);
 
   useEffect(() => {
     if (!userId) return;
-    let latest = 0;
     const ask = () => {
-      const mine = ++latest;
+      const mine = ++latest.current;
       const asked = Date.now();
       authSession
         .allowedApps()
         .then((allowed) => {
-          if (mine !== latest || Date.now() - asked > ANSWER_WAIT_MS) return;
+          if (mine !== latest.current || Date.now() - asked > ANSWER_WAIT_MS) return;
           setAnswer({ userId, apps: byName(allowed) });
         })
         .catch(() => {
@@ -67,10 +74,22 @@ export function useConnectedApps(userId: string | null): ConnectedApp[] {
     ask();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      latest = -1;
+      latest.current += 1;
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId]);
 
-  return answer && answer.userId === userId ? answer.apps : NONE;
+  const disconnect = useCallback(async (app: ConnectedApp): Promise<boolean> => {
+    try {
+      for (const id of app.ids) await authSession.disallowApp(id);
+    } catch {
+      return false;
+    }
+    /* A list asked for before this would still name the app. */
+    latest.current += 1;
+    setAnswer((now) => now && { ...now, apps: now.apps.filter(({ name }) => name !== app.name) });
+    return true;
+  }, []);
+
+  return { apps: answer && answer.userId === userId ? answer.apps : NONE, disconnect };
 }
