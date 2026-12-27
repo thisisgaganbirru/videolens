@@ -68,7 +68,7 @@ Other errors keep the plain `{"detail"}` shape.
 - **No IP** (no forwarded header and no socket peer) means no IP backstop, rather than one shared bucket. The IP is the `X-Forwarded-For` entry the deployment's own proxy wrote for the client (`TRUSTED_PROXY_HOPS` from the right, 2 on Railway, see `cost-abuse-protection.md`), never the client-supplied first entry - a forged header used to reset this counter per request. Until 2026-11-07 the default of 1 picked Railway's per-request edge hop instead, so this backstop did not hold on Railway.
 - **Token:** `<token_urlsafe(16)>.<base64url(HMAC-SHA256(secret, id))>`, checked with `hmac.compare_digest`. It is stateless, and any replica with the same secret verifies it.
 - **Secret:** if `DEVICE_TOKEN_SECRET` is blank in local mode, a random key is generated per process and a warning is logged. If it is blank in distributed mode (`REDIS_URL` set) while the allowance is on, the API refuses to start, because replicas would reject each other's tokens. `docker-compose.yml` sets a local-only placeholder for this reason. Rotating the secret re-issues every device a token, so anonymous counts effectively reset.
-- **MCP is unaffected:** BYOK is mandatory there, so every MCP call carries a key and skips this check entirely.
+- **MCP** runs carry a VideoLens API key, so they are account runs: see "API keys" below.
 - **Seam for paid plans:** `_admit` is the single place that decides whether a caller may start a run on the shared key. The signed-in account allowance lives there (below); a paid plan check belongs there too.
 
 ## Signed-in free runs (account scope)
@@ -77,7 +77,7 @@ Owner decision 2026-11-13: a signed-in account gets free shared-key runs tied to
 
 - **Who:** `principal.authenticated` with an `account_id`: a Supabase session (`AuthMethod.TOKEN`) or an account API key (`API_KEY`, counted against the key's workspace owner, so ten keys are not ten allowances). Resolved by the existing `IdentifyCallerUseCase`; there is no second verifier.
 - **Instead of, not on top of:** such a caller is admitted against the account counter only. No device token is required, the device counter is not touched, and the device answer is never consulted. Anonymous callers are exactly as before.
-- **BYOK:** exempt, as for devices. **`DAILY_RUN_CAP` and the per-IP / per-account rate limits** still apply to everyone, unchanged, in the same order (account check, then daily cap).
+- **BYOK:** exempt, as for devices, except with an API key (next section). **`DAILY_RUN_CAP` and the per-IP / per-account rate limits** still apply to everyone, unchanged, in the same order (account check, then daily cap).
 - **No IP backstop for account runs** (decision, 2026-11-13): the account counter is the limit. The IP backstop exists because a fresh device id costs nothing (clear storage); a fresh account costs a Supabase sign-up, and the account has a stable id across devices and networks. Applying `FREE_RUNS_PER_IP` would also lock signed-in people behind shared networks out of runs they were granted. The account runs are not counted into the IP counter either.
 - **Off switch:** `FREE_RUNS_PER_ACCOUNT_DAILY <= 0` turns the account allowance off; signed-in callers then fall back to the device rule (token, `FREE_RUNS_PER_DEVICE`, IP backstop). The two settings are independent: `FREE_RUNS_PER_DEVICE <= 0` removes the device limit but leaves signed-in callers on their daily account allowance. The old `FREE_RUNS_PER_ACCOUNT_MONTHLY` is ignored (settings ignore unknown variables), so a deployment that set it to 0 to switch the allowance off must set `FREE_RUNS_PER_ACCOUNT_DAILY=0` instead.
 - **No account store** (distributed with blank `DATABASE_URL`): principals carry no `account_id`, so everyone is on the device rule.
@@ -91,6 +91,27 @@ Owner decision 2026-11-13: a signed-in account gets free shared-key runs tied to
 - **Deploy order:** apply `0003_account_free_runs` before deploying this code. Applied on `videolens-dev` 2026-11-13 (rendered offline, run via the Supabase connector; `alembic_version` = `0003_account_free_runs`, RLS on both tables, policy and grants for `videolens_api` only). Not yet applied to production. Without the tables every signed-in run without a key fails at admission (a 500), and `GET /api/free-runs` with a bearer fails too.
 - **`0005_account_daily_free_runs`** (2026-11-14, not applied anywhere yet): `ALTER TABLE account_free_runs ALTER COLUMN period TYPE VARCHAR(10)` and the same on `account_free_run_holds`. Widening a varchar is catalog-only on Postgres (no rewrite, no index rebuild, a brief lock); RLS, the `videolens_api_all` policies (`USING (true)`, no column named) and the grants belong to the table and are untouched. It sits after `0004_billing`, so a database at 0003 (dev) needs 0004 too (`alembic upgrade 0003_account_free_runs:0005_account_daily_free_runs --sql`; 0004 is harmless with billing off). Apply it **before** deploying the daily code: on Postgres a 10-char key does not fit varchar(7), so every signed-in free run would fail at admission. Downgrade deletes the daily rows and holds first, then narrows back to varchar(7).
 - **Bypass:** a new account is a fresh 10. That costs a Supabase sign-up per 10 runs; on `videolens-dev` sign-up requires a confirmed email ("Confirm email" on, anonymous sign-ins off, read in the dashboard 2026-11-13), so each fresh 10 costs a working inbox. Check the same on the production project before launch. `DAILY_RUN_CAP` still bounds total spend.
+
+## API keys (the MCP server, scripts)
+
+Owner decision 2026-12-27: MCP use belongs to an account and stays inside its
+plan. So a run made with a VideoLens API key (`AuthMethod.API_KEY`) differs
+from one made in a signed-in session in two ways (`CreateRunUseCase._admit`):
+
+- **It always counts**, also with `X-Gemini-Api-Key`: on the account's daily
+  row, shared with the app, against 10 (free) or `PAID_RUNS_PER_DAY` (Plus).
+  Otherwise any Gemini key would lift the limit. In the app an own-key run is
+  still not counted.
+- **Past the limit it is refused on every plan**, 402 `free_runs_used`, never a
+  billed extra run. The messages are the app's without the Gemini key advice.
+
+A counted own-key run is handed back like any other (failed download, duration
+cap), and also when its key expired in the queue or a worker shutdown ended it,
+since it cannot be retried (`ProcessRunUseCase`). With the account allowance off
+(`FREE_RUNS_PER_ACCOUNT_DAILY <= 0`) a free account's own-key run is not counted.
+
+Tests: `test_create_run.py`, `test_billing.py`, `test_byok_expired_key.py` and
+`test_shutdown_retry.py` (names containing `api_key`), `test_identify_caller.py`.
 
 ## The paid plan (docs/backend/billing.md)
 
@@ -155,3 +176,4 @@ The purpose is to stop casual overuse of the shared key, not to authenticate any
 - 2026-11-20 · Claude (backend agent) · tests: the Redis path over a fake client, and the job function's refund/retry/timeout
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-27 · claude (project thread) · API key runs always count, own Gemini key or not, and never become extra runs

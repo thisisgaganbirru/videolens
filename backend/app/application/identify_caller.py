@@ -46,6 +46,13 @@ TOO_MANY_FAILED_CREDENTIALS_MESSAGE = (
     "Too many sign-in attempts that didn't work from this network. Wait a few minutes and try again."
 )
 
+MCP_NEEDS_A_KEY_MESSAGE = (
+    "The VideoLens MCP server needs a VideoLens account. Sign in on the VideoLens website, create an API key under "
+    "Account, and set it as VIDEOLENS_API_KEY in this server's settings, then restart the server."
+)
+# What the MCP server called itself before it required an API key.
+_MCP_CLIENT_ID_PREFIX = "mcp:"
+
 
 def _bearer(authorization: str) -> str:
     """The credential after the `Bearer` scheme, or "". The scheme name is
@@ -92,6 +99,10 @@ class IdentifyCallerUseCase:
             except AuthenticationError:
                 await self._record_failure(client_ip)
                 raise
+        if client_id.startswith(_MCP_CLIENT_ID_PREFIX):
+            # An MCP server from before it required a key. A wayfinder, not a
+            # guard: the id is self-reported, as for every anonymous caller.
+            raise AuthenticationError(MCP_NEEDS_A_KEY_MESSAGE)
         if not self._allow_anonymous:
             raise AuthenticationError("Sign in is required.")
         return self.from_client_id(client_id)

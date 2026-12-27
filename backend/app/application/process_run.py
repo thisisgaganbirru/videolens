@@ -523,13 +523,15 @@ class ProcessRunUseCase:
         ):
             # Still queued: the key expired before any worker took the job.
             # Processing: an earlier attempt started it, then its worker died.
-            # An own-key run took no free run, so settling below is a no-op.
+            # The person got nothing and the shared key spent nothing, so a
+            # run counted for an API key goes back (others hold none).
+            refund = True
             exc = OwnKeyUnavailableError(started=run.status is RunStatus.PROCESSING)
             self._log_failure(run_id, exc)
             await self._runs.set_error(run_id, str(exc))
         else:
             return False
-        await self._settle_free_run(run_id, refund=refund, reason="had already been marked failed")
+        await self._settle_free_run(run_id, refund=refund, reason="was dropped before it started")
         # Never refunded here: an earlier attempt of this run may have
         # reached Gemini before its worker died, and nothing records that.
         await settle_spend_hold(run_id, refund=False, spend_cap=self._spend_cap, reason="")
@@ -592,6 +594,9 @@ class ProcessRunUseCase:
         # True when a checkpoint finds the stale-run check already failed the
         # run: the person got nothing, so a free run it holds goes back.
         refund_ended_elsewhere = False
+        # True when a worker shutdown failed an own-key run, which cannot be
+        # retried: a run counted for an API key goes back.
+        refund_interrupted = False
         # The daily cap bounds Gemini spend, so its unit goes back whenever
         # the run ends without reaching Gemini at all (any failure before
         # analysis, not only the rejections above). Not on cancellation: a
@@ -795,6 +800,7 @@ class ProcessRunUseCase:
                     pass
             else:
                 cancelled = True
+                refund_interrupted = _is_shutdown(deadline)
                 # Without this the run sits in PROCESSING until its TTL
                 # expires, days later, with nothing to explain it.
                 try:
@@ -818,7 +824,7 @@ class ProcessRunUseCase:
                 if reached.value:
                     await settle_spend_hold(run_id, refund=False, spend_cap=self._spend_cap, reason="")
             else:
-                await self._settle_free_run(run_id, refund=rejected_before_analysis or refund_ended_elsewhere)
+                await self._settle_free_run(run_id, refund=rejected_before_analysis or refund_ended_elsewhere or refund_interrupted)
                 await settle_spend_hold(
                     run_id,
                     refund=not reached.value and not cancelled,

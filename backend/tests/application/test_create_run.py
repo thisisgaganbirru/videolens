@@ -392,6 +392,28 @@ class AccountFreeRunAdmissionTests(unittest.IsolatedAsyncioTestCase):
             await self._run(use_case, principal=AGENT)
         self.assertEqual(self.accounts.used("acct-1"), 2)
 
+    async def test_an_api_keys_run_counts_even_on_its_own_gemini_key(self) -> None:
+        use_case = self._make(limit=2)
+        await self._run(use_case, principal=PERSON)
+        run = await self._run(use_case, principal=AGENT, key="user-key")
+        self.assertIn(run.run_id, self.accounts.held)
+        for key in ("user-key", None):
+            with self.assertRaises(FreeRunsExhaustedError) as caught:
+                await self._run(use_case, principal=AGENT, key=key)
+            error = caught.exception
+            self.assertEqual((error.limit, error.used, error.scope, error.period), (2, 2, "account", "day"))
+            # The app's message, less the Gemini key that would not help here.
+            self.assertEqual(str(error), "You have used today's free runs. Come back tomorrow.")
+        self.assertEqual(len(self.queue.enqueued), 2)
+        # The person's own key in the app is exempt, as before.
+        await self._run(use_case, principal=PERSON, key="user-key")
+        self.assertEqual(self.accounts.used("acct-1"), 2)
+
+    async def test_an_api_key_with_its_own_gemini_key_needs_no_device_token_when_the_allowance_is_off(self) -> None:
+        use_case = self._make(enabled=False)
+        await self._run(use_case, principal=AGENT, key="user-key")
+        self.assertEqual(self.accounts.consume_calls, 0)
+
     async def test_own_key_is_exempt(self) -> None:
         use_case = self._make()
         await self._run(use_case, key="user-key")
