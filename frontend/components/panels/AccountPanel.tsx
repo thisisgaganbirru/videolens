@@ -1473,6 +1473,10 @@ function InformationGroup() {
         Information
       </h2>
       <div className="key-card acct-card">
+        <Link href="/mcp" prefetch={false} className="acct-row">
+          <span className="acct-row-title">Connect your AI app</span>
+          <ChevronRight aria-hidden="true" />
+        </Link>
         <Link href="/privacy" prefetch={false} className="acct-row">
           <span className="acct-row-title">Privacy policy</span>
           <ChevronRight aria-hidden="true" />

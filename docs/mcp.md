@@ -8,6 +8,7 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - `mcp/src/client.ts` — `VideoLensClient`, a thin REST client over `POST /api/runs` / `GET /api/runs` / `GET /api/runs/{run_id}` / `GET /api/runs/{run_id}/media` / `GET /api/instagram/accounts/{username}/reels` — the same endpoints `frontend/infrastructure/runsGateway.ts` calls, different transport.
 - `mcp/src/poll.ts` — `pollUntilFinished`, polls a run every 5s up to `VIDEOLENS_POLL_TIMEOUT_SECONDS` (default 600s, matching the backend's `WORKER_JOB_TIMEOUT_SECONDS` default).
 - `mcp/src/clientId.ts` — `getOrCreateClientId`, persists a random `mcp:<uuid>` to `~/.videolens/client_id` on first run.
+- `mcp/src/mediaFile.ts`: `readMediaFile`, the check every local file passes before it is sent.
 - `.mcp.json` (repo root) — auto-registers this repo's local build for contributors; references `${GEMINI_API_KEY}`, never a literal value.
 
 **Why BYOK is mandatory here, unlike the web app's optional BYOK panel**: agent-driven traffic can loop or batch far more easily than a human clicking upload once, so there's no shared-quota fallback — every `analyze_video` call requires the caller's own Gemini key.
@@ -24,7 +25,11 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 **Keeping the keys in**: a malformed key stops the server at start with a message that names the setting and not the value (`fetch` would otherwise quote it in an error the model sees). The API address must be https, except on localhost, and redirects are refused, because `fetch` would repeat the key headers to the new address.
 
-**`~/.videolens/client_id` is not a secret**: it only scopes what `list_recent_runs` returns, the same non-authorizing role `X-Client-ID` plays for the web app's `localStorage`-backed identity. Stored in plaintext deliberately — hashing an identifier that isn't protecting anything adds no security value.
+**Local files**: the model chooses `file_path`, and text in a video or caption can talk a model into naming a private file. So only a regular `.mp3`, `.mp4` or `.mov` of at most 500 MB (the API's largest limit) whose first bytes are those of audio or video is read and sent; links are resolved before the check. Anything else is refused on this machine. It does not stop a private *video* from being named: that is what the client's own approval prompt and the tool description are for.
+
+**Results are untrusted**: a transcript or on-screen text is a stranger's words, so `analyze_video`'s description tells the model to treat the result as data, like the other tools' do. That lowers the risk of prompt injection and does not remove it.
+
+**`~/.videolens/client_id` is private**: without a VideoLens key it is all the API asks for to read this machine's runs from the last hour. The folder is 0700 and the file 0600, corrected on every start; Windows ignores those modes and relies on the user profile being private. It is plaintext because the server has to send it.
 
 **Known issues**:
 - `list_recent_runs` only sees the last hour: the backend forgets a run `RUN_TTL_SECONDS` (default 3600) after its last write (`docs/backend/run-storage.md`).
@@ -32,7 +37,7 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - `analyze_video` uploads local files by reading them into memory (`readFile` + `Blob`) before sending — fine for the existing `MAX_FILE_SIZE_MB` ceiling, would need streaming if that limit ever grows substantially.
 - Sleep-on-idle caveat noted in `DEPLOYMENT.md`: if pointed at the Railway `dev` backend, the `videolens-worker` service's scale-to-zero behavior is unverified for non-HTTP (arq) wake-up — an `analyze_video` call could stall waiting for a sleeping worker to wake. Untested until a real deploy happens.
 
-**Tests**: `npm test` in `mcp/` runs `mcp/test/server.test.mjs`: the built server over stdio against a stub API. Not in CI yet.
+**Tests**: `npm test` in `mcp/` runs `mcp/test/server.test.mjs`: the built server over stdio against a stub API. CI runs it on every PR that touches `mcp/` and on promotions into `main`, with an `npm audit` for high and critical findings (a warning into `dev`, enforced into `main`); Dependabot covers the packages.
 
 ## Changelog
 - 2026-12-26 · Claude (MCP branch agent) · merged `dev` into `feature/mcp-server` (everything outside the MCP files taken from `dev`), `mcp/` un-ignored on this branch, recorded the one-hour run retention and the missing API key support; no MCP code changed
@@ -42,3 +47,5 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-26 · Claude (MCP branch agent) · refusals show the API's own sentence instead of its JSON, a refused VideoLens key says what to do, and `list_instagram_reels` takes a pasted profile link (all from a ten-case live test on dev)
 - 2026-12-26 · Claude (MCP branch agent) · ready for `dev`: the "parked" notes removed from `CLAUDE.md`, `README.md`, `.gitignore` and the docs
 - 2026-12-27 · claude (project thread) · `analyze_video` returns `duration_seconds`; the reel list says it has no lengths (from a live test inside Claude Code)
+- 2026-12-27 · Claude (security check) · local files are checked to be audio or video before upload, `analyze_video` marks its result as untrusted, `client_id` is readable by its owner only, `mcp/` has a CI job, a package audit and a Dependabot entry
+- 2026-12-27 · claude (project thread) · added the public connect page at `/mcp` (`frontend/connect-page.md`); update it when install or tools change

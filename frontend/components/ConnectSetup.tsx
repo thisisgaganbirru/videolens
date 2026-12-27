@@ -1,0 +1,356 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+import { AppIcon } from "@/components/ConnectIcons";
+
+/* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
+ * theme: custom (app/tokens.css)
+ * states: code: default · copied · copy blocked (text selected instead);
+ *         tabs: default · hover · focus-visible · selected;
+ *         VideoLens key: left out · included
+ *
+ * The interactive half of the connect page. The visitor never types a key
+ * here: the snippets carry placeholders, and the keys go straight into the AI
+ * app's own config. `apiBaseUrl` is this build's own API address, so the dev site hands
+ * out dev's address and production its own. */
+
+export function CodeBlock({ code, label }: { code: string; label: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "blocked">("idle");
+  const codeRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (state !== "copied") return;
+    const handle = window.setTimeout(() => setState("idle"), 1600);
+    return () => window.clearTimeout(handle);
+  }, [state]);
+
+  const copy = () => {
+    const blocked = () => {
+      setState("blocked");
+      const selection = window.getSelection();
+      if (codeRef.current && selection) selection.selectAllChildren(codeRef.current);
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(() => setState("copied"), blocked);
+    else blocked();
+  };
+
+  return (
+    <div className="connect-code">
+      <div className="connect-code__bar">
+        <span className="connect-code__label">{label}</span>
+        <button type="button" className="connect-copy" onClick={copy} aria-label={`Copy: ${label}`}>
+          {state === "copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          {state === "copied" ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="connect-code__text">
+        <code ref={codeRef}>{code}</code>
+      </pre>
+      <p role="status" className={state === "blocked" ? "connect-code__note" : "sr-only"}>
+        {state === "copied" && "Copied to the clipboard."}
+        {state === "blocked" && "Copying is blocked here. The text is selected, so copy it by hand."}
+      </p>
+    </div>
+  );
+}
+
+type Client = "claude-code" | "claude-desktop" | "cursor" | "codex" | "other";
+
+const CLIENTS: { id: Client; label: string; how: string }[] = [
+  { id: "claude-code", label: "Claude Code", how: "Terminal" },
+  { id: "claude-desktop", label: "Claude Desktop", how: "Settings file" },
+  { id: "cursor", label: "Cursor", how: "Settings file" },
+  { id: "codex", label: "Codex", how: "Settings file" },
+  { id: "other", label: "Other apps", how: "Any local MCP app" },
+];
+
+/* Which app is chosen, shared by the app buttons at the top and foot of the
+   page and by the tabs they jump to. */
+const ClientContext = createContext<{ active: Client; choose: (client: Client) => void }>({
+  active: "claude-code",
+  choose: () => {},
+});
+
+export function ConnectProvider({ children }: { children: ReactNode }) {
+  const [active, setActive] = useState<Client>("claude-code");
+  return <ClientContext value={{ active, choose: setActive }}>{children}</ClientContext>;
+}
+
+/** One link per app: picks its tab and jumps to the steps. */
+export function AppButtons({ label }: { label: string }) {
+  const { choose } = useContext(ClientContext);
+  return (
+    <nav className="connect-apps" aria-label={label}>
+      {CLIENTS.map((client) => (
+        <a key={client.id} href="#connect" className="connect-jump" onClick={() => choose(client.id)}>
+          <span className="connect-jump__icon">
+            <AppIcon app={client.id} />
+          </span>
+          <span className="connect-jump__text">
+            {client.label}
+            <span className="connect-jump__how">{client.how}</span>
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/* The install step prints the path as a quoted, escaped string, which is valid
+   as it stands in JSON, TOML and a shell. So the placeholder has no quotes. */
+const PATH = "PATH_FROM_STEP_1";
+
+type Options = { withKey: boolean; apiBaseUrl: string };
+
+function settings({ withKey, apiBaseUrl }: Options): [string, string][] {
+  return [
+    ["GEMINI_API_KEY", "YOUR_GEMINI_KEY"],
+    ...(withKey ? ([["VIDEOLENS_API_KEY", "YOUR_VIDEOLENS_KEY"]] as [string, string][]) : []),
+    ["VIDEOLENS_API_BASE_URL", apiBaseUrl],
+  ];
+}
+
+/* No `--` before `node`: PowerShell drops it when `claude` is npm's .ps1
+   wrapper. `--scope` sits between the last --env and the name because --env
+   takes every value that follows it. */
+function claudeCodeCommand(options: Options) {
+  const env = settings(options).map(([name, value]) => `--env ${name}=${value}`);
+  return `claude mcp add ${env.join(" ")} --scope user videolens node ${PATH}`;
+}
+
+function jsonConfig(options: Options, withType: boolean) {
+  const env = settings(options).map(([name, value]) => `        "${name}": "${value}"`);
+  return `{
+  "mcpServers": {
+    "videolens": {
+${withType ? '      "type": "stdio",\n' : ""}      "command": "node",
+      "args": [${PATH}],
+      "env": {
+${env.join(",\n")}
+      }
+    }
+  }
+}`;
+}
+
+/* Codex stops a tool after 60 seconds by default and a run can take longer;
+   660 is just over the server's own 600-second wait (mcp/src/poll.ts). */
+function codexConfig(options: Options) {
+  const env = settings(options).map(([name, value]) => `${name} = "${value}"`);
+  return `[mcp_servers.videolens]
+command = "node"
+args = [${PATH}]
+tool_timeout_sec = 660
+
+[mcp_servers.videolens.env]
+${env.join("\n")}`;
+}
+
+const MERGE_NOTE = (
+  <>
+    If the file already lists other servers, add only the <code className="acct-inline-code">videolens</code> part
+    inside <code className="acct-inline-code">mcpServers</code>.
+  </>
+);
+
+const FILL_IN = "Swap in the path from step 1 and your key.";
+
+/** Step 2, the only one that differs between apps. */
+function addStep(client: Client, options: Options): ReactNode {
+  switch (client) {
+    case "claude-code":
+      return (
+        <>
+          <p className="connect-text">
+            Swap in the path from step 1 and run this. Leave the key placeholder as it is, so your key does not end up
+            in the terminal&apos;s history.
+          </p>
+          <CodeBlock label="Terminal" code={claudeCodeCommand(options)} />
+          <p className="connect-text">
+            With Claude Code closed, open <code className="acct-inline-code">.claude.json</code> in your home folder and
+            put your key in place of <code className="acct-inline-code">YOUR_GEMINI_KEY</code>
+            {options.withKey && (
+              <>
+                , and your VideoLens key in place of <code className="acct-inline-code">YOUR_VIDEOLENS_KEY</code>
+              </>
+            )}
+            .
+          </p>
+        </>
+      );
+    case "claude-desktop":
+      return (
+        <>
+          <p className="connect-text">
+            Open Settings, then Developer, then Edit Config, and put this in the file. {FILL_IN} {MERGE_NOTE}
+          </p>
+          <CodeBlock label="claude_desktop_config.json" code={jsonConfig(options, false)} />
+        </>
+      );
+    case "cursor":
+      return (
+        <>
+          <p className="connect-text">
+            Put this in <code className="acct-inline-code">.cursor/mcp.json</code> in your home folder. {FILL_IN}{" "}
+            {MERGE_NOTE}
+          </p>
+          <CodeBlock label="~/.cursor/mcp.json" code={jsonConfig(options, true)} />
+        </>
+      );
+    case "codex":
+      return (
+        <>
+          <p className="connect-text">
+            Add this to <code className="acct-inline-code">.codex/config.toml</code> in your home folder. {FILL_IN} Keep
+            the timeout line: without it Codex gives up after a minute, and a video can take longer.
+          </p>
+          <CodeBlock label="~/.codex/config.toml" code={codexConfig(options)} />
+        </>
+      );
+    case "other":
+      return (
+        <>
+          <p className="connect-text">
+            Most apps that run local MCP servers take these settings in a JSON file. Your app&apos;s help will say which
+            one. {FILL_IN}
+          </p>
+          <CodeBlock label="MCP settings" code={jsonConfig(options, true)} />
+        </>
+      );
+  }
+}
+
+function startStep(client: Client): ReactNode {
+  switch (client) {
+    case "claude-code":
+      return (
+        <>
+          Start Claude Code and type <code className="acct-inline-code">/mcp</code> to see videolens connected. Then
+          paste a video link and ask.
+        </>
+      );
+    case "claude-desktop":
+      return "Quit Claude Desktop completely, open it again, then paste a video link and ask.";
+    case "cursor":
+      return "Restart Cursor, then paste a video link in the chat and ask.";
+    case "codex":
+      return "Restart Codex, then paste a video link and ask.";
+    case "other":
+      return "Restart the app, then paste a video link and ask.";
+  }
+}
+
+type TabsProps<T extends string> = {
+  prefix: string;
+  label: string;
+  tabs: { id: T; label: string }[];
+  active: T;
+  onChoose: (id: T) => void;
+  render: (id: T) => ReactNode;
+};
+
+/** Pill tabs (roving tabindex, arrows, Home/End). They wrap on a phone. */
+export function PillTabs<T extends string>({ prefix, label, tabs, active, onChoose, render }: TabsProps<T>) {
+  const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = tabs.findIndex((tab) => tab.id === active);
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    onChoose(tabs[next].id);
+    refs.current[tabs[next].id]?.focus();
+  };
+
+  return (
+    <>
+      <div className="connect-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            ref={(node) => {
+              refs.current[tab.id] = node;
+            }}
+            type="button"
+            role="tab"
+            id={`${prefix}-tab-${tab.id}`}
+            className="connect-app"
+            aria-selected={active === tab.id}
+            aria-controls={`${prefix}-panel-${tab.id}`}
+            tabIndex={active === tab.id ? 0 : -1}
+            onClick={() => onChoose(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {tabs.map((tab) => (
+        <div
+          key={tab.id}
+          role="tabpanel"
+          id={`${prefix}-panel-${tab.id}`}
+          aria-labelledby={`${prefix}-tab-${tab.id}`}
+          hidden={active !== tab.id}
+        >
+          {render(tab.id)}
+        </div>
+      ))}
+    </>
+  );
+}
+
+const INSTALL = `git clone https://github.com/thisisgaganbirru/videolens.git
+cd videolens/mcp
+npm install
+npm run build
+node -p "JSON.stringify(require('path').resolve('dist/index.js'))"`;
+
+export function ClientSetup({ apiBaseUrl }: { apiBaseUrl: string }) {
+  const { active, choose } = useContext(ClientContext);
+  const [withKey, setWithKey] = useState(false);
+
+  return (
+    <PillTabs
+      prefix="connect"
+      label="Your AI app"
+      tabs={CLIENTS}
+      active={active}
+      onChoose={choose}
+      render={(client) => (
+        <ol className="connect-steps">
+          <li className="connect-step">
+            <h3 className="connect-step__title">Install it</h3>
+            <div className="connect-step__body">
+              <p className="connect-text">Run these in a terminal, one line at a time.</p>
+              <CodeBlock label="Terminal" code={INSTALL} />
+              <p className="connect-text">The last line prints a path in quotes. Copy it, quotes included.</p>
+            </div>
+          </li>
+          <li className="connect-step">
+            <h3 className="connect-step__title">
+              {client === "other" ? "Add it to your app" : `Add it to ${CLIENTS.find((c) => c.id === client)?.label}`}
+            </h3>
+            <div className="connect-step__body">
+              {addStep(client, { withKey, apiBaseUrl })}
+              <label className="connect-option">
+                <input type="checkbox" checked={withKey} onChange={(event) => setWithKey(event.target.checked)} />
+                <span>Add a VideoLens API key, to list an Instagram account&apos;s reels</span>
+              </label>
+            </div>
+          </li>
+          <li className="connect-step">
+            <h3 className="connect-step__title">Ask away</h3>
+            <div className="connect-step__body">
+              <p className="connect-text">{startStep(client)}</p>
+            </div>
+          </li>
+        </ol>
+      )}
+    />
+  );
+}

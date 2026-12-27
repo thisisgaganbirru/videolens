@@ -530,9 +530,10 @@ Two things keep this open rather than resolved:
    follow-up in `docs/container-workflows.md` — deliberately not built in the
    same pass as the rule.
 
-### `mcp/` has no CI job
+### `mcp/` has no CI job (resolved 2026-12-27)
 
-Nothing in CI builds it or runs its tests; `npm test` in `mcp/` does both.
+The `mcp` job in `reusable-application-checks.yml` builds it, runs its tests
+and audits its packages.
 
 ### Branch protection
 
@@ -839,3 +840,4 @@ Re-verify before fixing; do not treat the line numbers as authoritative.
 - 2026-11-26 · orchestrator follow-up · "Branch protection" records the applied state instead of the intended one: rulesets 28180966 (dev) and 28180968 (main) replace the deleted 26660378, default branch `dev`, `dev` environment limited to `dev`, all read back from the API; tag ruleset 28181012 on `refs/tags/v*` blocks deletion and update (creation allowed)
 - 2026-11-26 · Claude (docs agent) · switch-over step 4: the hotfix block is resolved; the first promotion (2.3.1, PR #162, 8453b00) moved `main` to `production-required`, so hotfix PRs into `main` can merge again. Commit hygiene: `main` has `scripts/commit-hygiene.sh` since the 2.3.0 promotion (PR #154, 28cb9ad), so the "until the first promotion" note is resolved
 - 2026-12-26 · Claude (MCP branch agent) · the `mcp/` entries updated for its PR into `dev`: no longer parked, has tests, still no CI job or ESLint
+- 2026-12-27 · Claude (security check) · `mcp/` has a CI job

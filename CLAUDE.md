@@ -38,8 +38,7 @@ Full stack: `cp backend/.env.example backend/.env && docker compose up --build`
 ## Things the code does not tell you
 
 - `mcp/` is the MCP server for AI agents (`docs/mcp.md`; Node 22+,
-  `npm ci && npm test` in `mcp/`). It has no CI job yet, so run its tests
-  yourself. `feat/paid-tier-integration` is parked on its unmerged branch on
+  `npm ci && npm test` in `mcp/`; CI runs both when `mcp/` changes). `feat/paid-tier-integration` is parked on its unmerged branch on
   purpose; do not recreate it here.
 - History lives in the browser (IndexedDB) for everyone. The server
   forgets a run `RUN_TTL_SECONDS` (1 hour) after its last write. The one

@@ -77,9 +77,11 @@ environment, since neither value is ever committed here.
 - No `.env` file anywhere in this server — the Gemini key lives only in
   `process.env`, injected by the calling MCP client. See the credential
   handling note in `CONTRIBUTING.md`/`CLAUDE.md` if you're touching this.
-- The local client ID is not a secret; it only scopes `list_recent_runs`,
-  the same role `X-Client-ID` plays for the web app's `localStorage`-backed
-  identity. Nothing here is hashed because nothing here needs to be.
+- Without `VIDEOLENS_API_KEY`, the local client ID is all it takes to read this
+  machine's runs from the last hour, so `~/.videolens` is readable by your own
+  account only.
+- `file_path` takes real MP3, MP4 and MOV files up to 500 MB. Anything else is
+  refused before it leaves your computer.
 - BYOK is mandatory (not optional) specifically for agent traffic — see
   `mem/20260813-mcp-server-design.md` for why the shared-quota fallback
   used by the web app's BYOK panel was deliberately not carried over here.
