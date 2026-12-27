@@ -202,9 +202,11 @@ h3 {
      narrow column". The page runs the nav's whole content width, logo edge
      to the nav's right edge, like the landing (128 to 1312 at 1440). The
      end margin is written out so the scroller's scrollbar is never counted
-     as sideways overflow. The two-column sections are under "Privacy,
+     as sideways overflow. History is the same width, so its filter bar ends
+     where the nav does. The two-column sections are under "Privacy,
      Terms" further down. */
-  .legal-page {
+  .legal-page,
+  .history {
     width: var(--frame-content);
     max-width: none;
     margin-inline: 0 calc(100% - var(--frame-content));

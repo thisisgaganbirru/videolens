@@ -638,6 +638,12 @@ controls, the column counts, the play disc and the remove button.
 - **Empty states** are centered, and "No runs yet." says that notes and the
   transcript will appear there.
 
+- **Width.** `.history` is `--frame-content` wide, like the legal pages, so
+  the toolbar ends where the nav does beside a classic scrollbar.
+- **"Show all runs"** moves focus to the "All" pill, because the button
+  itself disappears. Not to the search field, which would open a phone's
+  keyboard over the runs.
+
 Checked with made-up runs at nine widths, text sizes up to 200%, both themes
 and the Plus page. Not checked: Safari, the installed app, real runs.
 

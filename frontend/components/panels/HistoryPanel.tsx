@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronDown, Search, Trash2, X } from "lucide-react";
 import { HISTORY_LIMIT, removeFromDevice, useRunHistory, type HistoryEntry } from "@/application/useRunHistory";
 import {
@@ -179,6 +179,7 @@ function HistoryGrid({
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<HistorySort>("newest");
+  const allFilter = useRef<HTMLButtonElement>(null);
   const searchId = useId();
   const sortId = useId();
 
@@ -200,6 +201,10 @@ function HistoryGrid({
   const clear = () => {
     setFilter("all");
     setQuery("");
+    /* The button that was pressed goes away with the message, so focus moves
+       to the filter now in force. Not the search field: on a phone that would
+       open the keyboard over the runs just asked for. */
+    allFilter.current?.focus();
   };
   const removal = useDeviceRemoval();
 
@@ -210,6 +215,7 @@ function HistoryGrid({
           {HISTORY_FILTERS.map((option) => (
             <button
               key={option.id}
+              ref={option.id === "all" ? allFilter : undefined}
               type="button"
               className="filter-pill"
               aria-pressed={filter === option.id}
