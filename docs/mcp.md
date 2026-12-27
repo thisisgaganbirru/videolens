@@ -19,7 +19,7 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 **Frames and slides**: `analyze_video` returns text only unless `include_media` is true. Then the API keeps the pictures (`backend/run-media.md`), the result carries `run_id`, and `get_run_media` returns them as MCP images, each after a line with its time or slide number. Two steps, so an agent spends image tokens only when it needs to look. The API it talks to must have the media call: an older one ignores `include_media` and answers 404.
 
-**Lengths**: `analyze_video` returns `duration_seconds`, read by the API from the run; it is left out when unknown (a post of images only). `list_instagram_reels` cannot give one, because Instagram's API has no length for a reel, and its description says so. Before this, Claude guessed lengths from transcript timestamps.
+**Lengths**: `analyze_video` returns `duration_seconds`, read by the API from the run; it is left out when unknown (a post of images only). For a YouTube link it is an estimate in whole seconds (`backend/youtube-links.md`), and the tool description says so. `list_instagram_reels` cannot give one, because Instagram's API has no length for a reel, and its description says so. Before this, Claude guessed lengths from transcript timestamps.
 
 **Credential handling**: `GEMINI_API_KEY` is read once from `process.env` at server startup — supplied via the calling MCP client's `env` config block, never as a tool-call argument (which would put it in the model's context on every call) and never written to any file. This matches how every major MCP server (GitHub's, Slack's, Sentry's, Anthropic's own reference servers) handles credentials — it's the protocol's designated mechanism, not a project-specific choice.
 
@@ -49,3 +49,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-27 · claude (project thread) · `analyze_video` returns `duration_seconds`; the reel list says it has no lengths (from a live test inside Claude Code)
 - 2026-12-27 · Claude (security check) · local files are checked to be audio or video before upload, `analyze_video` marks its result as untrusted, `client_id` is readable by its owner only, `mcp/` has a CI job, a package audit and a Dependabot entry
 - 2026-12-27 · claude (project thread) · added the public connect page at `/mcp` (`frontend/connect-page.md`); update it when install or tools change
+- 2026-12-27 · claude (project thread) · the description says a YouTube length is approximate; Claude had presented one as exact

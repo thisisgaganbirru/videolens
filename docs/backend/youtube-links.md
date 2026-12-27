@@ -19,7 +19,7 @@ the Gemini free tier, and its price and limits may change.
    one for the whole video and one cut at the run's limit. More tokens whole than
    cut means the video is longer than the limit, whatever the model's rate is, and
    the run is refused with the usual message before any spend (the free run and
-   the daily cap unit go back). The length shown is an estimate, at 103 tokens a
+   the daily cap unit go back). The length shown is an estimate in whole seconds, at 103 tokens a
    second (gemini-3.6-flash, measured 2026-12-27).
 2. **Long-run slot** and the ended-elsewhere check, as for a download.
 3. **Title, channel, poster** from YouTube's oEmbed and image host, through
@@ -58,3 +58,4 @@ and no frames.
 
 - 2026-12-27 · claude (project thread) · created: YouTube videos analyzed from their address, length measured by token count, download as fallback, `YOUTUBE_LINKS`
 - 2026-12-27 · claude (project thread) · a 401 counts as a refused own key whatever its reason: a key that stopped working was reported as YouTube blocking the download
+- 2026-12-27 · claude (project thread) · the estimated length is recorded in whole seconds
