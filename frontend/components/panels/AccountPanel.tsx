@@ -782,7 +782,7 @@ function SignedIn({
   ownKeyTokens: OwnKeyTokens | null;
 }) {
   const { account, problem, loading, reload } = useAccount(userId);
-  const connectedApps = useConnectedApps(userId);
+  const { apps: connectedApps } = useConnectedApps(userId);
   /* The deletion hold (2026-11-14): `/api/me` says so, or any other read for
      this person was answered 410 first (the API client hears them all). */
   const hold = useAccountHold(userId);

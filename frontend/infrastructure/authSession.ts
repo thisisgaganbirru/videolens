@@ -100,6 +100,10 @@ export class NullAuthSession implements AuthSession {
     return [];
   }
 
+  async disallowApp(): Promise<void> {
+    throw new AuthFlowError("unavailable", "sign-in is not configured");
+  }
+
   subscribe(): () => void {
     return () => {};
   }
@@ -592,7 +596,16 @@ export class SupabaseAuthSession implements AuthSession {
     const { oauth } = (await this.ready()).auth;
     const grants = await oauthAnswer(() => oauth.listGrants());
     if (!Array.isArray(grants)) throw new AuthFlowError("unknown", "unexpected answer");
-    return grants.map((grant) => ({ name: grant.client?.name ?? "", allowedAt: grant.granted_at }));
+    return grants.map(({ client, granted_at }) => ({
+      id: client?.id ?? "",
+      name: client?.name ?? "",
+      allowedAt: granted_at,
+    }));
+  }
+
+  async disallowApp(id: string): Promise<void> {
+    const { oauth } = (await this.ready()).auth;
+    await oauthAnswer(() => oauth.revokeGrant({ clientId: id }));
   }
 
   subscribe(listener: () => void): () => void {
