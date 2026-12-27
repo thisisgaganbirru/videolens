@@ -190,8 +190,7 @@ h3 {
      1440). With no classic scrollbar this is exactly `margin-inline: auto`. */
   .intake-layout,
   .key-page,
-  .releases,
-  .consent-page {
+  .releases {
     --frame-column: min(var(--frame-measure, var(--column-width)), var(--frame-content));
     --frame-start: calc((var(--frame-content) - var(--frame-column)) / 2);
     width: var(--frame-column);
@@ -2518,19 +2517,16 @@ h3 {
   /* The centred page column. The title's cap line sits ~32px under the nav
      on a phone and ~64px at 1280, as the boards measure. */
   .key-page,
-  .releases,
-  .consent-page {
+  .releases {
     /* Their own width, on the same nav-centred line as Analyze
        (2026-12-27; width and centring are set in the SHELL block). With `margin-inline: auto` they sat 7px left of Analyze at
        1440, centred in the scroller's box, which the scrollbar narrows. */
     --frame-measure: 43.5rem;
   }
   /* Privacy, Terms and Contact run the nav's full content width
-     (2026-12-27; width and position are set in the SHELL block). The app
-     consent page (/oauth/consent) keeps this clamp: it has no Back link. */
+     (2026-12-27; width and position are set in the SHELL block). */
   .key-page,
   .releases,
-  .consent-page,
   .legal-page {
     padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
     padding-bottom: var(--space-xl);
@@ -2779,15 +2775,6 @@ h3 {
     margin-top: 0.5rem;
   }
   /* `/oauth/consent`: what a connected app may do. */
-  .connect-can {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0.75rem 0 0;
-    padding-left: 1.25rem;
-    list-style: disc;
-    line-height: 1.5;
-    color: var(--color-ink);
-  }
   .acct-strong {
     font-weight: 600;
     color: var(--color-ink);

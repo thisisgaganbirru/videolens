@@ -21,7 +21,7 @@ The person's token never goes past the MCP service. It was issued for that servi
 - `mcp/src/online/assertion.ts` and `backend/app/infrastructure/auth/mcp_assertions.py`: the two ends of the statement, `vl_mcp_<payload>.<HMAC-SHA256>`, good for 60 seconds, signed with `MCP_SERVICE_SECRET`.
 - `mcp/Dockerfile`, `mcp/railway.json`: the Railway service.
 - `backend/supabase/mcp_token_audience.sql`: the Supabase hook, below.
-- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page. Its column is `.consent-page` (globals.css): 43.5rem centred on the nav like Gemini key, with the clamp() top padding; not `.legal-page`, which runs full width with a short top padding for the Back link.
+- `frontend/app/oauth/consent/page.tsx`, `components/ConnectApp.tsx`, `application/useAppConnection.ts`, `application/appConnection.ts`: the approval page. One centred card with its own sheet, `frontend/app/oauth/consent/consent.css`; no menu, tab bar or site footer, because it is one decision. At 37.5rem and below it is a full page under a VideoLens bar, with no card and the content centred in the height left. Whether it opens in a pop-up, a sheet or the browser is Claude's choice, not ours. Claude's mark shows only after the return address has been checked, which needs a signed-in person, so the signed-out page shows a plain plug instead.
 
 ## Rules it enforces
 
@@ -67,7 +67,7 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 
 ## Known limits
 
-- **Not checked live**: that Supabase keeps `client_id` in the hook when a token is refreshed, and whether six frames or slides (up to 200 KB each) fit Claude's limit of about 150,000 characters for one answer.
+- **Not checked live**: that Supabase keeps `client_id` in the hook when a token is refreshed. Checked on dev on 2026-12-27 from Claude: connecting, listing reels, one 9-second reel with its six frames, recent runs, and that it counted one daily run and no paid extra.
 - **No list of connected apps** in Account. Removing the connector in Claude is the only way out today. Supabase has the calls for one (`auth.oauth.listGrants`, `revokeGrant`).
 - Retry memory is per process. After a redeploy, "call again" for a video still being analyzed starts a new run.
 - Supabase's OAuth server is in beta.
@@ -81,3 +81,7 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 ## Changelog
 - 2026-12-27 · Claude (MCP online thread) · first version: the online server, the API's MCP statement, the approval page, the audience hook, the Railway build files
 - 2026-12-27 · frontend agent · approval page moved off `.legal-page` onto its own `.consent-page` column (43.5rem, nav-centred, clamp() top padding): measured 372-1068 at 1440 and 16-374 at 390, the same as Gemini key; Privacy unchanged
+- 2026-12-27 · Claude (MCP online thread) · approval page redesigned at the owner's request: a centred card in place of the full site frame; first live test on dev recorded
+- 2026-12-27 · Claude (MCP online thread) · owner: on a phone the approval page is an ordinary full page, not a floating card; the expired notice no longer links to the website
+- 2026-12-27 · Claude (MCP online thread) · owner compared it with Figma's connect page: marks joined by a dotted arrow, the sign-in form without its own title (`SignInCard plain`), full-width buttons on a phone with Connect first; content centred top to bottom on phones too
+- 2026-12-27 · Claude (UX audit thread) · merged into the UX audit branch: this page's own card and sheet replace the short-lived `.consent-page` column, whose styles are removed from globals.css

@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { AtSign, Clapperboard, FileText, Plug, SquareTerminal, UserRoundSearch } from "lucide-react";
+import type { ConnectingApp } from "@/application/appConnection";
 import { useAppConnection, type AppConnectionState } from "@/application/useAppConnection";
 import { recoverSession, signOut, useAuthUser } from "@/application/useAuthSession";
+import { BrandMark } from "@/components/AppNav";
+import { AppIcon } from "@/components/ConnectIcons";
 import { SignInCard } from "@/components/panels/AccountPanel";
 
 /* Hallmark · component: connect an app · genre: editorial · theme: tokens.css
@@ -36,7 +40,7 @@ export default function ConnectApp() {
   const { enabled, ready, user, unconfirmed } = useAuthUser();
   const { state, answer } = useAppConnection(user?.id ?? null);
 
-  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} />;
+  if (state.step === "refused") return <Notice {...REFUSED[state.reason]} leave={state.reason !== "expired"} />;
   if (!enabled) return <Notice title="Sign-in isn't available right now" text="Try again later." />;
   if (!ready) return <Working text="Loading…" />;
   if (unconfirmed) {
@@ -51,12 +55,10 @@ export default function ConnectApp() {
   if (!user) {
     return (
       <>
-        <header className="view-head">
-          <h1 className="view-title">Sign in to connect</h1>
-          <p className="legal-meta">An AI app wants to use your VideoLens account. Sign in first, then you decide.</p>
-        </header>
+        <Marks app="unchecked" />
+        <Heading title="Sign in to connect" text="An AI app wants to use your VideoLens account. Sign in or create one, then you decide." />
         <div className="acct-page">
-          <SignInCard runInProgress={false} />
+          <SignInCard runInProgress={false} plain />
         </div>
       </>
     );
@@ -66,88 +68,142 @@ export default function ConnectApp() {
 
   const claude = state.app === "claude";
   return (
-    <>
-      <header className="view-head">
-        <h1 className="view-title">{claude ? "Connect Claude to VideoLens?" : "Connect an app on this computer?"}</h1>
-        <p className="legal-meta">
-          As <strong className="acct-strong">{user.email ?? "your account"}</strong>. Access goes to{" "}
-          <strong className="acct-strong">{state.host}</strong>.
+    <section className="consent-card">
+      <Marks app={state.app} />
+      <Heading title={claude ? "Connect Claude to VideoLens?" : "Connect an app on this computer?"} />
+      <div className="consent-account">
+        <span className="consent-email">{user.email ?? "Your account"}</span>
+        <button type="button" className="acct-link" aria-label="Switch account" onClick={() => void signOut()}>
+          Switch
+        </button>
+      </div>
+      <h2 className="sr-only">What it can do</h2>
+      <ul className="consent-can">
+        <li>
+          <Clapperboard aria-hidden="true" />
+          <span>
+            Analyze videos you ask about
+            <small>Uses your daily runs, never a paid extra run</small>
+          </span>
+        </li>
+        <li>
+          <FileText aria-hidden="true" />
+          <span>See the results of videos it analyzed in the last hour</span>
+        </li>
+        <li>
+          <UserRoundSearch aria-hidden="true" />
+          <span>List reels from public Instagram business and creator accounts</span>
+        </li>
+        <li>
+          <AtSign aria-hidden="true" />
+          <span>See your email address</span>
+        </li>
+      </ul>
+      <p className="consent-cannot">
+        It can&rsquo;t see your saved history, change your plan, make API keys or delete your account.
+      </p>
+      {!claude && (
+        <p className="consent-warning">
+          The app calls itself {state.appName ? <>&ldquo;{state.appName}&rdquo;</> : "an unnamed app"}, and VideoLens can&rsquo;t check that.
+          Connect only if you started this yourself just now, for example from Claude Code.
         </p>
-      </header>
-      <section className="key-card">
-        <h2 className="acct-card-title">What it can do</h2>
-        <ul className="connect-can">
-          <li>Analyze videos you ask about. Each one uses a run from your daily limit, and never a paid extra run.</li>
-          <li>See the results of videos it analyzed in the last hour.</li>
-          <li>List the reels of public Instagram business and creator accounts.</li>
-          <li>See your email address.</li>
-        </ul>
-        <p className="key-help">
-          Through VideoLens it can&rsquo;t see your saved history, change your plan, make API keys or delete your account.
+      )}
+      {state.error && (
+        <p role="alert" className="error-note consent-error">
+          {state.error}
         </p>
-        {!claude && (
-          <p className="pending-note acct-guard">
-            The app calls itself {state.appName ? <>&ldquo;{state.appName}&rdquo;</> : "an unnamed app"}, and VideoLens can&rsquo;t check that.
-            Connect only if you started this yourself just now, for example from Claude Code.
-          </p>
+      )}
+      <div className="consent-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          aria-disabled={state.answering || undefined}
+          onClick={() => void answer(true)}
+        >
+          Connect
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-pill"
+          aria-disabled={state.answering || undefined}
+          onClick={() => void answer(false)}
+        >
+          Cancel
+        </button>
+      </div>
+      <p role="status" className="consent-goes">
+        {state.answering ? (
+          "One moment…"
+        ) : (
+          <>
+            Access goes to <strong>{state.host}</strong>
+          </>
         )}
-        {state.error && (
-          <p role="alert" className="error-note key-error">
-            {state.error}
-          </p>
-        )}
-        <div className="key-actions">
-          <button
-            type="button"
-            className="btn btn-primary btn-pill"
-            aria-disabled={state.answering || undefined}
-            onClick={() => void answer(true)}
-          >
-            Connect
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-pill"
-            aria-disabled={state.answering || undefined}
-            onClick={() => void answer(false)}
-          >
-            Cancel
-          </button>
-          <p role="status" className="key-status-slot">
-            {state.answering && <span className="key-status">One moment…</span>}
-          </p>
-        </div>
-        <div className="acct-links">
-          <button type="button" className="acct-link" onClick={() => void signOut()}>
-            Use a different account
-          </button>
-        </div>
-      </section>
-    </>
+      </p>
+    </section>
+  );
+}
+
+/** Both sides of the connection. The request can only be checked once someone
+ *  is signed in, so until then ("unchecked") the asking side is a plain plug:
+ *  nothing here should vouch for who is asking. With no `app`, only VideoLens. */
+function Marks({ app }: { app?: ConnectingApp | "unchecked" }) {
+  return (
+    <div className="consent-marks" aria-hidden="true">
+      {app && (
+        <>
+          <span className="consent-mark" data-mark={app}>
+            {app === "claude" ? <AppIcon app="claude-desktop" /> : app === "unchecked" ? <Plug /> : <SquareTerminal />}
+          </span>
+          <svg className="consent-arrow" viewBox="0 0 64 12" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+            <path d="M1 6h58" strokeDasharray="0.5 5" />
+            <path d="m57 1.5 5 4.5-5 4.5" strokeLinejoin="round" />
+          </svg>
+        </>
+      )}
+      <span className="consent-mark" data-mark="videolens">
+        <BrandMark />
+      </span>
+    </div>
+  );
+}
+
+function Heading({ title, text }: { title: string; text?: string }) {
+  return (
+    <header className="consent-head">
+      <h1 className="consent-title">{title}</h1>
+      {text && <p className="consent-text">{text}</p>}
+    </header>
   );
 }
 
 function Working({ text }: { text: string }) {
   return (
-    <p role="status" className="legal-meta">
-      {text}
-    </p>
+    <>
+      <Marks />
+      <p role="status" className="consent-text consent-head">
+        {text}
+      </p>
+    </>
   );
 }
 
-function Notice({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+/** `leave` offers the website. Off when the way on is back in the app. */
+function Notice({ title, text, leave = true, children }: { title: string; text: string; leave?: boolean; children?: React.ReactNode }) {
   return (
-    <>
-      <header className="view-head">
-        <h1 className="view-title">{title}</h1>
-        <p className="legal-meta">{text}</p>
-      </header>
-      <div className="key-actions">
-        {children}
-        <Link href="/app" className="btn btn-secondary btn-pill">
-          Go to VideoLens
-        </Link>
-      </div>
-    </>
+    <section className="consent-card">
+      <Marks />
+      <Heading title={title} text={text} />
+      {(leave || children) && (
+        <div className="consent-actions">
+          {children}
+          {leave && (
+            <Link href="/app" className="btn btn-secondary btn-pill">
+              Go to VideoLens
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
