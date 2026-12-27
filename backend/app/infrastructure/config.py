@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # only, no extra call. "off": no links (the notes' markers are still
     # removed).
     resource_links: Literal["off", "search", "verified"] = "verified"
+    # How a YouTube link is analyzed (docs/backend/youtube-links.md).
+    # "gemini": Gemini opens the public video itself, and the download is the
+    # fallback. "download": always download, as before.
+    youtube_links: Literal["gemini", "download"] = "gemini"
     # At most this many resources a run are looked up; the rest get search
     # links. Bounds the grounded queries (billed per query) and the checks.
     resource_links_max: int = Field(default=10, ge=0, le=25)

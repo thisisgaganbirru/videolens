@@ -50,6 +50,7 @@ from .infrastructure.health.probes import (
     UrlDownloadProbe,
 )
 from .infrastructure.media.service import MediaService
+from .infrastructure.media.youtube import YoutubeLinks
 from .infrastructure.persistence.account_deleter import InMemoryAccountDeleter, SqlAccountDeleter
 from .infrastructure.persistence.account_directory import InMemoryAccountDirectory, SqlAccountDirectory
 from .infrastructure.persistence.account_free_runs import InMemoryAccountFreeRuns, SqlAccountFreeRuns
@@ -256,6 +257,8 @@ class Container:
             history=self.saved_history,
             # A run that never reaches Gemini hands its daily cap unit back.
             spend_cap=self.spend_cap,
+            # YouTube videos are read by Gemini from their address.
+            youtube=YoutubeLinks(settings) if settings.youtube_links == "gemini" else None,
         )
         self.job_queue = RunQueue(
             settings, local_runner=self.process_run_use_case.execute, key_vault=self.key_vault
