@@ -668,6 +668,12 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                 onBackToHistory={fromHistory ? backToHistory : undefined}
                 mediaKind={mediaKind}
                 freeRunRefunded={freeRunRefunded}
+                onSignIn={
+                  showAccount && authUser.ready && !authUser.user
+                    ? () => goToMainTab("account", { push: true })
+                    : undefined
+                }
+                maxDurationSeconds={mediaLimits.limits.maxDurationSeconds}
               />
             </div>
           )}
