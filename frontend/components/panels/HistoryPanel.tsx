@@ -336,18 +336,19 @@ function isUnfinished(run: HistoryEntry): boolean {
   return run.status === "queued" || run.status === "processing";
 }
 
-/** The run that gets the large card: the newest finished one, while the page
- *  shows everything newest first. Runs still going (there can be several) and
+/** The run that gets the large card: the one that finished last, while the
+ *  page shows everything newest first. The start time stands in where this
+ *  browser did not see a run finish, and decides between equals. Runs still going (there can be several) and
  *  failed ones stay below it, and one takes the card only when it finishes
  *  (owner, 2026-12-27). Under a filter or a search the matches are what was
  *  asked for, so there is no large card. */
 function latestOf(groups: HistoryGroup<HistoryEntry>[], view: ReturnType<typeof useHistoryView>): HistoryEntry | null {
   if (view.narrowed || view.sort !== "newest") return null;
-  for (const group of groups) {
-    const finished = group.runs.find((run) => run.status === "complete");
-    if (finished) return finished;
-  }
-  return null;
+  const time = (run: HistoryEntry) => new Date(run.finished_at ?? run.created_at).getTime() || 0;
+  return groups
+    .flatMap((group) => group.runs)
+    .filter((run) => run.status === "complete")
+    .reduce<HistoryEntry | null>((best, run) => (best && time(best) >= time(run) ? best : run), null);
 }
 
 /** The runs under the large card: one unbroken grid (each card has its date;
@@ -657,10 +658,13 @@ function SavedHistory({
     if (toSave) void addNewlySaved();
   }, [toSave]);
 
-  const savedGroups = useMemo(
-    () => buildHistory([...going, ...listed.map(savedEntry)], { filter, query, sort, now }),
-    [going, listed, filter, query, sort, now]
-  );
+  /* The account's list has no finish time; this browser knows it for the
+     runs it saw finish. */
+  const finishedAt = useMemo(() => new Map((local.runs ?? []).map((run) => [run.run_id, run.finished_at])), [local.runs]);
+  const savedGroups = useMemo(() => {
+    const saves = listed.map((item) => ({ ...savedEntry(item), finished_at: finishedAt.get(item.run_id) }));
+    return buildHistory([...going, ...saves], { filter, query, sort, now });
+  }, [going, listed, finishedAt, filter, query, sort, now]);
   const latest = latestOf(savedGroups, view);
   const savedShown = savedGroups.reduce((n, group) => n + group.runs.length, 0);
 
@@ -1079,7 +1083,7 @@ function RemoveButton({ run, onDelete, onRemove }: Pick<RunCardProps, "run" | "o
   );
 }
 
-/** The newest finished run, large: the picture, more of the summary, one action. The
+/** The last finished run, large: the picture, more of the summary, one action. The
  *  whole card presses that action (its ::after covers the card). */
 function LatestRun({ run, now, onOpen, onDelete, onRemove, busy = false }: RunCardProps) {
   const titleId = useId();

@@ -156,6 +156,8 @@ export class IndexedDbHistoryStore implements HistoryStore {
        Gemini key (owner decision 2026-11-27). The server sends them for every
        run; a shared-key or imported run (byok not true) keeps none. */
     if (merged.byok !== true) merged.usage = null;
+    /* A run finishes once: reading it again later does not move the time. */
+    if (existing?.status === "complete") merged.finished_at = existing.finished_at ?? null;
     store.put(merged);
 
     /* The cap, inside the same transaction so two tabs writing at once cannot

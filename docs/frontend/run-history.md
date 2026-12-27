@@ -381,7 +381,7 @@ view offer "Back to History", which is `goToMainTab("history")`.
 The owner's choice from drawn options. Both Histories (this browser's runs
 and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
 
-- **`LatestRun`**: the newest finished run on a large card with its picture, title,
+- **`LatestRun`**: the run that finished last, on a large card with its picture, title,
   summary and one "Open notes" button. The whole card presses that button
   (its `::after` covers the card, so `.btn`'s own `:active` transform is off
   there: it would pull the cover away mid-press). Only while everything is
@@ -389,6 +389,10 @@ and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
   the runs. Runs still going (there can be several) and failed ones stay
   below; a run takes the card only when it finishes (owner, 2026-12-27), so
   the card is never empty and never leaves while something is processing.
+  "Last" is `finished_at`, the time this browser saw the run finish. Runs it
+  learns of together share one time, and then (as for older records and
+  another device's saved runs, which have none) the start time decides. The
+  runs below stay in start order.
 - **Runs still going** (`useFollowUnfinished`, `followUnfinished`): while
   History is on screen it asks the server about each of them every 5 seconds or slower
   (not while the tab is hidden), because Analyze watches one run at most and
@@ -725,3 +729,4 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)
 - 2026-12-27 · Claude (project thread) · the filter bar is plain tabs, no card and no green (owner)
 - 2026-12-27 · Claude (project thread) · the large card keeps the newest finished run while others are processing; History follows unfinished runs by itself; shorter line under the title when signed in (owner)
+- 2026-12-27 · Claude (project thread) · the large card goes by finish time (`finished_at`), not start time (owner)
