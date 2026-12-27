@@ -7,6 +7,8 @@ import { accountEntryFrom } from "@/application/useAccountEntry";
 import BottomTabBar from "@/components/BottomTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import CapabilityNotice from "@/components/CapabilityNotice";
+import Link from "next/link";
+import { isPlainLeftClick } from "@/components/navClick";
 import FreeRunsBanner, { FreeRunsSignInLink } from "@/components/FreeRunsBanner";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 import type { FreeRunsBanner as FreeRunsBannerState } from "@/application/useFreeRuns";
@@ -33,7 +35,7 @@ import { useBilling } from "@/application/useBilling";
 import { formatPrice, formatTokenCounts } from "@/components/format";
 import { useOwnKeyTokens } from "@/application/useOwnKeyTokens";
 import { useSharedUrl, type SharedUrl } from "@/application/useSharedUrl";
-import { canonicalizeAppPath, goToMainTab, useMainTab, type MainTab } from "@/application/useMainTab";
+import { canonicalizeAppPath, goToMainTab, mainTabHref, useMainTab, type MainTab } from "@/application/useMainTab";
 import type { RunSourceKind, SavedRunSummary } from "@/domain/entities";
 import { platformName } from "@/domain/platforms";
 import { useRememberPlan, useRememberRunsSpent } from "@/application/useLayoutHints";
@@ -617,6 +619,27 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     ? "Your video is deleted from our servers when the run finishes. The result is saved to your account until you delete it."
                     : "Your video is deleted from our servers when the run finishes. The result is kept for up to an hour, then deleted."}
                 </p>
+                {/* The Gemini key page is not in the menu (2026-12-27), so this
+                    is the way to it for anyone without the Account page: no
+                    sign-in is needed to use a key. A signed-in person has it
+                    on Account; the `data-session` stamp hides it there before
+                    the first paint. Out of runs, the card offers it itself. */}
+                {!blockedShown && (!storedSessionHint || (capabilitiesSettled && !showAccount)) && (
+                  <p className="intake-own-key" data-always={(capabilitiesSettled && !showAccount) || undefined}>
+                    <Link
+                      className="text-link"
+                      href={mainTabHref("api-key")}
+                      prefetch={false}
+                      onClick={(event) => {
+                        if (!isPlainLeftClick(event)) return;
+                        event.preventDefault();
+                        goToMainTab("api-key", { push: true });
+                      }}
+                    >
+                      {mediaLimits.hasKey ? "Change or remove your Gemini key" : "Use your own Gemini key"}
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -817,8 +840,6 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             complimentary={complimentary}
             checkoutReturn={checkoutReturn}
             limits={mediaLimits}
-            savedHistory={savedHistory.mode}
-            savedUntil={savedHistory.status?.expires_at ?? null}
             ownKeyTokens={ownKeyTokens}
           />
         </main>
