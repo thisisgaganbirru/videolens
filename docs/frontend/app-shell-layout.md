@@ -20,7 +20,7 @@ shells").
 - `frontend/app/layout.tsx` — `<html>`/`<body>`, the pre-paint theme script, and the `.viewport` flex column the shell sits in.
 - `frontend/app/tokens.css` — palette, type, space, shape, motion tokens.
 - `frontend/app/globals.css` — the shared class vocabulary (`.shell`, `.nav`, `.nav-tab`, `.view-scroll`, `.view-head`/`.view-title`, …).
-- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the "‹ Back" link above the title of Account, Gemini key, Releases (installed app) and Privacy, Terms, Contact (every shell), and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
+- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the "‹ Back" link above the title of Account, Gemini key (installed app) and Privacy, Terms, Contact, Releases (every shell), and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
 
 ## Structure
 
@@ -128,7 +128,7 @@ confined to the phone-width app shell: the rule is "same chrome on every route
 
 ### App-shell Back link (2026-11-01)
 
-**Refinement 10:** Privacy and Terms now show the link in the web shell too (`<AppBackLink everywhere />`); API key and Releases stay app-only. See `legal-offline-routes.md`.
+**Refinement 10:** Privacy and Terms now show the link in the web shell too (`<AppBackLink everywhere />`); API key stays app-only. Releases joined them on 2026-12-27 (owner), once the footer became its way in; its footer link pushes a history entry on Android too, so Back returns to the view it was opened from. See `legal-offline-routes.md`.
 
 The Phase 4 crumb/back bar stays **removed in the web shell** (desktop and
 phone browser). In the **app shell only** (`html[data-shell="app"]`), API key,
@@ -1220,3 +1220,4 @@ Nothing is pushed to the browser history, and the result stays in History.
 - 2026-12-27 · Claude (project thread) · fixed the tab freezing on the way from another page into `/app`: `useDocumentTitle` takes the site name from `SITE_NAME` and compares with the title as read back
 - 2026-12-27 · Claude (project thread) · pressing Analyze while a result, the sample or a failed run shows opens New analysis (`selectTab` in `HomeScreen.tsx`)
 - 2026-12-27 · Claude (project thread) · Releases moved from the top bar and phone menu to the footer (Max); five footer links stay on one row at 320px (gap `clamp(12px, 4cqi, 24px)`) and wrap with enlarged text
+- 2026-12-27 · Claude (project thread) · Releases shows the Back link on the web too, in the same place as Privacy, Terms and Contact (Max)

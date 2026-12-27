@@ -2926,20 +2926,20 @@ h3 {
     min-width: 0;
   }
   /* Releases runs the nav's full content width, one line per version
-     (owner, 2026-12-27). Less padding than its siblings, so today's seven
-     versions fit a 726px-high window without scrolling. */
+     (owner, 2026-12-27). Less space at the bottom than its siblings, so today's
+     seven versions fit a 720px-high window without scrolling. */
   .releases {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 2.75rem);
+    padding-bottom: 1.5rem;
   }
-  /* Privacy, Terms and Contact open with the Back link, so their top
+  /* Privacy, Terms, Contact and Releases open with the Back link, so their top
      padding is small (owner, 2026-12-27: the link floated in empty space
      under the nav): 24px from the nav's line to the word at every width,
-     then the title. Gemini key and Releases open with it in the installed
-     app only, and get the same there. */
+     then the title. Gemini key opens with it in the installed app only, and
+     gets the same there. */
   .legal-page,
-  :root[data-shell="app"] .key-page,
-  :root[data-shell="app"] .releases {
+  .releases,
+  :root[data-shell="app"] .key-page {
     padding-top: 1.25rem;
   }
 
