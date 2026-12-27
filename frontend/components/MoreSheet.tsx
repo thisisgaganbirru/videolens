@@ -2,7 +2,7 @@
 
 import type { MouseEvent, Ref } from "react";
 import Link from "next/link";
-import { ChevronRight, FileText, KeyRound, Shield, SunMoon, Tag, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, KeyRound, Mail, Shield, SunMoon, Tag, type LucideIcon } from "lucide-react";
 import { isPlainLeftClick } from "@/components/navClick";
 import { mainTabHref, type MainTab, type SelectTab } from "@/application/useMainTab";
 import type { ThemePreference } from "@/components/theme";
@@ -20,8 +20,8 @@ import type { ThemePreference } from "@/components/theme";
  * would only ever duplicate it.
  */
 
-/** Which legal route this is, when it is one — so its row can be marked current. */
-export type LegalRoute = "privacy" | "terms";
+/** Which `LegalShell` route this is, when it is one — so its row can be marked current. */
+export type LegalRoute = "privacy" | "terms" | "contact";
 
 /**
  * One row. Three kinds, because the sheet holds three kinds of thing: a tab
@@ -55,6 +55,7 @@ export const MORE_SHEET_GROUPS: MoreSheetRow[][] = [
   [
     { kind: "route", route: "privacy", href: "/privacy", label: "Privacy", icon: Shield },
     { kind: "route", route: "terms", href: "/terms", label: "Terms", icon: FileText },
+    { kind: "route", route: "contact", href: "/contact", label: "Contact", icon: Mail },
   ],
 ];
 

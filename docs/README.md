@@ -57,7 +57,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `release-notes.md` | The Releases tab |
 | `android-update-check.md` | The native update check and `UpdatePrompt` |
 | `share-intake.md` | A link handed to the app from outside it (Android share intent, web share target) |
-| `legal-offline-routes.md` | `/privacy`, `/terms`, `/offline` |
+| `legal-offline-routes.md` | `/privacy`, `/terms`, `/contact`, `/offline` |
 | `web-manifest.md` | `manifest.ts` |
 | `security-headers.md` | The CSP (web header, hash-based meta in both builds), the other security headers, Android backup rules |
 | `seo-and-discovery.md` | Per-page metadata, canonicals, sitemap.xml, robots.txt, the social preview image, favicon.ico, the noindex switch, and the 2026-11-12 launch-checklist audit |

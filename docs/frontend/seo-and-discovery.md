@@ -13,7 +13,7 @@ does not re-derive what was already there).
 | `app/layout.tsx` `metadata` | `metadataBase`, the title template (`%s · VideoLens AI`), site description, `application-name`, icons (favicon.ico first, then the PNGs, apple-touch-icon), Open Graph and Twitter card pointing at `/og.png`, and a `noindex` robots meta when `SITE_NOINDEX`. |
 | `app/page.tsx`, `app/app/page.tsx`, `app/privacy/page.tsx`, `app/terms/page.tsx` | Per-page `title`, `description` and `alternates.canonical`. The landing uses `title.absolute` so the home tab reads "VideoLens AI · Turn any short video into clean notes" instead of a templated string. `/app` is the canonical for every `?view=`. |
 | `app/offline/page.tsx` | `noindex, nofollow`: the service worker's fallback document is not a search result. `not-found.tsx` relies on the `noindex` Next writes on its own. |
-| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/mcp`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
+| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/mcp`, `/contact`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
 | `app/robots.ts` | `/robots.txt`: allow all, `Disallow: /offline`, `Sitemap:` line. With `SITE_NOINDEX`, `Disallow: /` instead. |
 | `next.config.mjs` | Adds `X-Robots-Tag: noindex, nofollow` to every response when `NEXT_PUBLIC_NOINDEX=1` (covers images, the manifest and sitemap.xml itself, which a meta tag cannot). |
 | `public/og.png` | The social preview, 1200×630, 29 KB. Rendered from an HTML board using the site's own self-hosted Hanken Grotesk and Newsreader files, then quantised to 255 colours. One site-level image on purpose: the four public pages are one product. |
@@ -82,7 +82,7 @@ build and APK; moving it out of `public/` is an open suggestion.
 | # | Item | State before | Action |
 |---|---|---|---|
 | 1 | sitemap + robots.txt | missing | added (`app/sitemap.ts`, `app/robots.ts`) |
-| 2 | privacy policy page | `/privacy` exists | per-page title/description/canonical added. **The "Contact" clause is still a placeholder** ("Before public release, replace this section with the verified operator contact address"); only the owner can fill it |
+| 2 | privacy policy page | `/privacy` exists | per-page title/description/canonical added. **There is still no contact address**: the Contact clause and `/contact` say so until `CONTACT_EMAIL` in `components/contactAddress.ts` is set; only the owner can fill it |
 | 3 | terms page | `/terms` exists | per-page title/description/canonical added |
 | 4 | cookie consent banner | none | **deliberately not added.** The site sets no cookies and runs no trackers; storage is localStorage/IndexedDB for the app's own function (theme, shell, BYOK key, History, device token), which needs no consent banner. A banner here would claim a data practice the site does not have. Revisit only if analytics (19) is adopted |
 | 5 | secrets off the frontend | already so | verified: the only `NEXT_PUBLIC_*` values are the API origin, the version string and now the site origin/noindex flag. The Gemini BYOK key is the user's own, stored client-side by design, never in the bundle |
@@ -115,3 +115,4 @@ build and APK; moving it out of `public/` is an open suggestion.
 
 - 2026-11-12 · launch-checklist session · created: site origin module, sitemap, robots, per-page metadata, Open Graph/Twitter card and `og.png`, `favicon.ico`, icon compression, noindex switch, the 19-item audit table and Lighthouse baseline
 - 2026-12-27 · claude (project thread) · `/mcp` added to the sitemap, with its own title, description and canonical
+- 2026-12-27 · claude (project thread) · `/contact` added to the sitemap, with its own title, description and canonical

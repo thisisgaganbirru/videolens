@@ -80,7 +80,7 @@ pre-paint theme / shell / redirect / splash scripts), `manifest.ts`, CSS
 | `/` | Landing page; the installed app and legacy `/?view=…` links are redirected to `/app` before paint |
 | `/app` | The tool, `RoutedHomeScreen` in a `<Suspense>` whose fallback is a real Analyze shell; plus `Splash` and `Welcome` when installed |
 | `/mcp` | `app/mcp/page.tsx`, `ConnectSetup` |
-| `/privacy`, `/terms` | `LegalShell` |
+| `/privacy`, `/terms`, `/contact` | `LegalShell` |
 | `/offline` | Service-worker fallback; plain `<a>` links on purpose |
 | not found | 404 with the shared chrome; the Capacitor head script sends unknown paths here |
 
@@ -89,7 +89,7 @@ one tab (and the sole caller of `useCapabilities`). The chrome is two shells
 picked before first paint by `<html data-shell>` (`shell.ts`): `web` is
 `AppNav` with four tabs plus `SiteFooter`; `app` (installed, phone width) is
 `AppNav` brand-only, `BottomTabBar` (Analyze, History, Account when sign-in is available, More) and `MoreSheet`
-(API key, Releases, Privacy, Terms, theme). Both are always rendered; CSS
+(API key, Releases, Privacy, Terms, Contact, theme). Both are always rendered; CSS
 hides one. `panels/` holds one component per tab; `UploadForm`,
 `RunStatusView`, `ResultsView`, the notices and `UpdatePrompt` are
 presentational; `history.ts`, `releases.ts`, `takeaway.ts`, `format.ts`,

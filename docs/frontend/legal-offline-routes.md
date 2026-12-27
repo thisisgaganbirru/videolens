@@ -10,6 +10,8 @@ The three standalone pages that render *outside* the app shell: `/privacy`,
 - `frontend/components/ThemeToggle.tsx` — the theme button, rendered inside `AppNav`, so it is literally the same control on every route rather than a lookalike. Exports `toggleTheme()` too.
 - `frontend/app/privacy/page.tsx` — privacy copy only.
 - `frontend/app/terms/page.tsx` — terms copy only.
+- `frontend/app/contact/page.tsx` — the Contact page, in the same `LegalShell` frame. See "Contact address" below.
+- `frontend/components/contactAddress.ts` — `CONTACT_EMAIL`, the one place the contact address is set. `ContactLink.tsx` renders it as a mail link.
 - `frontend/app/offline/page.tsx` — offline fallback, served by the service worker. Carries the same chrome, rendered directly rather than via `LegalShell` (see below).
 - `frontend/sw/sw.template.js` — **the service worker source**. Decides which route a failed navigation actually resolves to; see "What the service worker serves offline".
 - `frontend/scripts/build-sw.mjs` — generates the served worker from that template after every build.
@@ -18,6 +20,20 @@ The three standalone pages that render *outside* the app shell: `/privacy`,
 
 All three are **server components**; `ThemeToggle` is the only `"use client"`
 island. All routes are statically prerendered.
+
+## Contact address (`/contact` and Privacy's Contact section)
+
+`CONTACT_EMAIL` is `null` until the owner has an official domain and an inbox
+someone reads. While it is `null`, both pages say there is no address yet and
+show no link. **To go live, set it to the address**; both pages then show a mail
+link and nothing else has to change. This is a launch blocker for the store
+listing (`seo-and-discovery.md`).
+
+It is an address, not a form: a form needs an inbox to deliver to and spam
+protection, and there is neither yet. The page is linked from the footer and the
+More sheet. Account's Information group has no contact row until the address is
+real. `/contact` is not in the service worker's offline list, since writing to
+us needs a connection anyway; offline it falls back to `/offline`, like `/mcp`.
 
 ## Chrome is the app's chrome — not a standalone-route variant
 
@@ -869,3 +885,4 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 2026-11-14 · frontend agent · Privacy: new "Saved runs on the paid plan" section (draft), Information retained and History point to it, account deletion described as a 30-day hold that completes within 30 days, billing records removed when deletion completes; Terms "Paid plan": restore comes back on the free plan, saved runs' retention; Contact placeholder and draft markers kept; effective date and terms key unchanged (flagged)
 - 2026-11-14 · frontend agent · Privacy and Terms effective date bumped to November 14, 2026 (paid saved runs, 30-day hold); terms key `videolens-media-terms-v4` (v3 retired, everyone re-confirms once). Draft markers and placeholder contact unchanged
 - 2026-12-26 · Claude (run media) · Privacy, Information retained: pictures an API client asks for are kept for the same hour. Effective date and terms key unchanged (owner to decide)
+- 2026-12-27 · claude (project thread) · new `/contact` page in `LegalShell` (its `effective` prop is now `subtitle`), linked from the footer and the More sheet; Privacy's Contact placeholder replaced; both read `CONTACT_EMAIL`, still unset
