@@ -92,7 +92,13 @@ session.
 - The code is **exactly 6 digits** (owner, 2026-11-22; it accepted 6 to 8
   while `videolens-dev` sent 8). `CODE_LENGTH = 6` in `useAuthSession.ts`;
   the field keeps `inputmode="numeric"` and `autocomplete="one-time-code"`,
-  has `maxLength={6}` and placeholder `123456`. Typed or pasted text is
+  has `maxLength={6}` and **no placeholder** (the grey `123456` it had until
+  2026-12-27 could look like a code already filled in). What to type is in
+  the label ("Code from the email") and the intro the field is described by,
+  "Enter the 6-digit code sent to … It expires in 10 minutes." (the
+  "6-digit" was added the same day: nothing on the code step said six
+  digits once the placeholder went; this shows on `/oauth/consent` too).
+  Typed or pasted text is
   reduced to digits and cut to six (`cleanCode`); the field's own `onPaste`
   does this before `maxLength` could truncate a paste such as
   "Your code: 123456". Verify with anything but six digits says "Enter the
@@ -714,8 +720,8 @@ before). The old "An account also unlocks…" line, and On this device and
 Information, are not on it (they stay on the signed-in and unavailable
 pages). `SignInCard` has a `page` variant that draws the h1 and the line
 itself, because only it knows the step: on the code step the one h1 is
-"Check your email" and the line is "Enter the code sent to … It expires in
-10 minutes." (the code field's label is screen-reader only there, like the
+"Check your email" and the line is "Enter the 6-digit code sent to … It
+expires in 10 minutes." (the code field's label is screen-reader only there, like the
 email field's). No card. The default and `plain` (`/oauth/consent`)
 output is unchanged, byte for byte (checked).
 
@@ -768,7 +774,27 @@ output is unchanged, byte for byte (checked).
   false (signed in, deleted, unavailable, unconfirmed) or null while the
   capability report or session is pending. Null keeps the pre-paint guess
   (the page draws its heading; the form keeps its place, hidden and
-  `inert`, with a screen-reader "Loading…"). Written in a layout effect,
+  `inert`, with a screen-reader "Loading…"). If the wait passes 500ms,
+  static shapes in `--color-tint` (the forest well below 60rem) stand
+  exactly where the Google button, the email field and "Continue with
+  email" are: the buttons' own `::before` (`inset: 0`, Google's reaching
+  over its 1px outline) and the input itself with its colours made
+  transparent, so the boxes are the controls' boxes and nothing moves when
+  the form takes over. "or" and the terms note stay blank; no words, no
+  Google mark. CSS only, under `.acct-auth .acct-sign-in[data-pending]`
+  (globals.css, SIGN-IN PAGE): `animation: acct-shape-in 0s 500ms both`, a
+  zero-length hidden-to-visible step whose hold is the delay, which the
+  global reduced-motion rule leaves alone (it shortens durations only).
+  500ms, not 250ms: an ordinary dev load is pending 310-450ms (the local
+  `/api/capabilities` answers in about 330-400ms), and 250ms made the
+  shapes blink on normal loads. Measured 2026-12-27 at 320, 390 and
+  1529x726 (light and dark): control boxes identical pending and loaded
+  (1529: Google, email and button at x 172.5, y 246.08 / 352.08 / 412.08,
+  400x48; 390: x 20, y 359.13 / 465.13 / 525.13, 350x48; 320: x 20, y
+  245.03 / 351.03 / 411.03, 280x48); pixels inside each box are the tint
+  and 1.5px outside are the page; Tab skips the form; the form's
+  innerText and accessibility snapshot are empty while pending; a fast
+  answer (pending 70-450ms) never shows a shape. Written in a layout effect,
   so the page and its chrome change in one commit; removed on unmount
   (another tab, Terms, Privacy). Hydration-safe (`useSyncExternalStore`,
   server snapshot false) and Strict-Mode-safe (the pre-paint value is kept
@@ -1033,3 +1059,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · frontend agent · the `data-session` stamp also routes: it runs before the landing redirect, which sends `/` to `/app` when a session is stored; `useStoredSessionHint()` also re-reads on `storage` and `pageshow` and drives the brand link (see landing-page.md)
 - 2026-12-27 · frontend agent · full-screen sign-in page for signed-out Account (no menu/footer/dock; wall of pictures from 60rem, forest green below), `data-sign-in-page` pre-paint stamp + `useSignInPageFrame`, `SignInCard` `page` variant, Terms/Privacy as client-side links, light system-bar icons on the green
 - 2026-12-27 · frontend agent · `.acct-auth-sub` gets `text-wrap: balance`, so "Get 10 free runs a day. No password needed." breaks as two even lines on phones (320–390) instead of leaving "needed." alone; one line from 430 and on desktop, unchanged. Google sign-in: Google passes the name and profile picture link to Supabase, which keeps them in `auth.users`/`auth.identities` (`full_name`, `name`, `avatar_url`, `picture`); the app uses none of them and our server does not save them; disclosed on Privacy, "Signing in" (see legal-offline-routes.md)
+- 2026-12-27 · frontend agent · code field has no placeholder (grey `123456` read as a filled-in code); code-step intro now says "Enter the 6-digit code sent to …" (also on `/oauth/consent`); while the sign-in page is pending, static `--color-tint` shapes appear after 500ms (CSS `animation-delay`, no motion) in the exact boxes of the Google button, email field and email button; form stays hidden and inert

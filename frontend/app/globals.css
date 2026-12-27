@@ -6817,9 +6817,55 @@ h3 {
   color: var(--color-ink-2);
 }
 /* The reads are pending: the form holds its place, unseen (inert in the
-   markup). */
+   markup, so nothing in it can be focused, read out or found).
+   If the wait passes 500ms, quiet static shapes stand where the Google
+   button, the email field and the email button will be: the controls'
+   own boxes, so the real form takes over with nothing moving. The words,
+   the Google mark, "or" and the terms note stay hidden. The beat is a
+   zero-length step held by animation-delay, which the reduced-motion rule
+   leaves alone (it only shortens durations): nothing moves either way, and
+   a fast answer never shows the shapes. Fill: the quiet-panel tint, which
+   the forest page below 60rem re-points to its darker well. */
 .acct-auth .acct-sign-in[data-pending] {
   visibility: hidden;
+}
+.acct-auth .acct-sign-in[data-pending] .acct-google,
+.acct-auth .acct-sign-in[data-pending] .acct-send-code {
+  position: relative;
+}
+.acct-auth .acct-sign-in[data-pending] .acct-google::before,
+.acct-auth .acct-sign-in[data-pending] .acct-send-code::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-tint);
+  animation: acct-shape-in 0s 500ms both;
+}
+/* The Google button is outlined: reach over its border to its outer edge. */
+.acct-auth .acct-sign-in[data-pending] .acct-google::before {
+  inset: calc(-1 * var(--rule-w));
+}
+/* An input has no ::before: the field itself shows, emptied of colour. */
+.acct-auth .acct-sign-in[data-pending] .acct-field {
+  border-color: transparent;
+  background: var(--color-tint);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  box-shadow: none;
+  animation: acct-shape-in 0s 500ms both;
+}
+.acct-auth .acct-sign-in[data-pending] .acct-field::placeholder {
+  color: transparent;
+}
+@keyframes acct-shape-in {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 .acct-auth .acct-continue-row {
   margin: 1.25rem 0 0;
