@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
+import { AppIcon } from "@/components/ConnectIcons";
 
 /* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
  * theme: custom (app/tokens.css)
@@ -56,12 +57,12 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
 
 type Client = "claude-code" | "claude-desktop" | "cursor" | "codex" | "other";
 
-const CLIENTS: { id: Client; label: string }[] = [
-  { id: "claude-code", label: "Claude Code" },
-  { id: "claude-desktop", label: "Claude Desktop" },
-  { id: "cursor", label: "Cursor" },
-  { id: "codex", label: "Codex" },
-  { id: "other", label: "Other apps" },
+const CLIENTS: { id: Client; label: string; how: string }[] = [
+  { id: "claude-code", label: "Claude Code", how: "Terminal" },
+  { id: "claude-desktop", label: "Claude Desktop", how: "Settings file" },
+  { id: "cursor", label: "Cursor", how: "Settings file" },
+  { id: "codex", label: "Codex", how: "Settings file" },
+  { id: "other", label: "Other apps", how: "Any local MCP app" },
 ];
 
 /* Which app is chosen, shared by the app buttons at the top and foot of the
@@ -82,8 +83,14 @@ export function AppButtons({ label }: { label: string }) {
   return (
     <nav className="connect-apps" aria-label={label}>
       {CLIENTS.map((client) => (
-        <a key={client.id} href="#connect" className="connect-app" onClick={() => choose(client.id)}>
-          {client.label}
+        <a key={client.id} href="#connect" className="connect-jump" onClick={() => choose(client.id)}>
+          <span className="connect-jump__icon">
+            <AppIcon app={client.id} />
+          </span>
+          <span className="connect-jump__text">
+            {client.label}
+            <span className="connect-jump__how">{client.how}</span>
+          </span>
         </a>
       ))}
     </nav>

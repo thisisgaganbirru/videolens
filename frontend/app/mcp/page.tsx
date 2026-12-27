@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import ConnectExamples, { Chat } from "@/components/ConnectExamples";
+import { BrandMark } from "@/components/AppNav";
+import ConnectExamples from "@/components/ConnectExamples";
+import { HeroCarousel, HeroReel } from "@/components/ConnectHeroArt";
 import { AppButtons, ClientSetup, ConnectProvider } from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
@@ -10,7 +12,7 @@ import { API_BASE_URL } from "@/infrastructure/apiBase";
 import "./connect.css";
 
 /* Hallmark · theme: editorial (tokens.css) · macrostructure: product page
- * sections: hero + example chat · connect (tabs, three steps) · examples ·
+ * sections: centred hero, an example each side · connect (tabs, three steps) · examples ·
  *           what it can do · questions · closing band
  *
  * `/mcp`: what the MCP server in `mcp/` is for and how to connect it. It
@@ -116,24 +118,25 @@ export default function ConnectPage() {
           <div className="connect">
             <div className="connect-hero">
               <div className="connect-intro">
-                <p className="eyebrow">VideoLens MCP</p>
+                <p className="connect-badge">
+                  <BrandMark />
+                  videolens <span>MCP</span>
+                </p>
                 <h1 id="connect-title" className="connect-title">
-                  Let your AI watch the video.
+                  Let your AI watch the <mark>video</mark>
                 </h1>
                 <p className="connect-lede">
-                  Connect VideoLens to the AI app you already use. Paste a link, ask your question, and it works from
-                  what was said and shown.
+                  Connect VideoLens to Claude, Cursor or Codex. Paste a link and ask: it answers from what was said and
+                  what was on screen.
                 </p>
+              </div>
+              <HeroReel />
+              <HeroCarousel />
+              <div className="connect-choose">
+                <p className="connect-choose__label">Connect your AI</p>
                 <AppButtons label="Choose your AI app" />
                 <p className="connect-fine">Free to connect. Runs on your computer with your own Gemini key.</p>
               </div>
-              <Chat ask="What is this reel really selling, and how? [link]" tools={["analyze_video"]}>
-                <p>
-                  A meal-prep course, but it never says so. For 40 seconds it teaches one real trick, then the text on
-                  screen changes to “week 2 is where it gets easy”.
-                </p>
-                <p>That line is the pitch: it tells you there is a program without asking you to buy it.</p>
-              </Chat>
             </div>
 
             <section id="connect" className="connect-block" aria-labelledby="connect-steps-title">

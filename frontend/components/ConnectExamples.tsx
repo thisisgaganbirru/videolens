@@ -8,7 +8,7 @@ import { PillTabs } from "@/components/ConnectSetup";
  * Written for the page, not real runs, and labelled "Example". Each uses only
  * tools the server has, by their real names, and names no real account. */
 
-export function Chat({ ask, tools, children }: { ask: string; tools: string[]; children: ReactNode }) {
+function Chat({ ask, tools, children }: { ask: string; tools: string[]; children: ReactNode }) {
   return (
     <figure className="chat">
       <figcaption className="chat__label">Example</figcaption>

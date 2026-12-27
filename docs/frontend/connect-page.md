@@ -1,7 +1,7 @@
 # Connect page (`/mcp`)
 
 Public page that explains how to connect the MCP server (`docs/mcp.md`) to an
-AI app. In order: hero with an example chat and a button per app, connect
+AI app. In order: centred hero with an example on each side and a button per app, connect
 (tabs per app, three steps), example chats, what it can do, questions, closing
 band with the app buttons again. The owner asked for the shape of Kittl's MCP
 page (2026-12-27); the look and words are ours.
@@ -11,6 +11,8 @@ page (2026-12-27); the look and words are ours.
 - `frontend/app/mcp/connect.css`: the page's own styles, on the shared tokens.
 - `frontend/components/ConnectSetup.tsx`: `ConnectProvider` (which app is chosen), `AppButtons` (pick a tab and jump to `#connect`), `ClientSetup` (the three steps and all snippets), `PillTabs`, `CodeBlock`.
 - `frontend/components/ConnectExamples.tsx`: `Chat` and the example tabs. Written for the page and labelled "Example"; only real tool names, no real accounts.
+- `frontend/components/ConnectHeroArt.tsx`: the two hero examples, drawn in SVG and CSS so no real person's video is used.
+- `frontend/components/ConnectIcons.tsx`: app marks from Simple Icons, one colour; Codex and Other use plain glyphs.
 
 **Reached from** the footer ("MCP") and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
 
@@ -31,3 +33,4 @@ page (2026-12-27); the look and words are ours.
 - 2026-12-27 · claude (project thread) · created: page, footer and Account links, sitemap entry
 - 2026-12-27 · claude (project thread) · Claude Code step keeps keys off the command line
 - 2026-12-27 · claude (project thread) · rebuilt as a product page after owner feedback: hero, app buttons, example chats, abilities, questions
+- 2026-12-27 · claude (project thread) · hero laid out as in the screenshot the owner sent: centred headline, an example each side, app buttons with icons in one row
