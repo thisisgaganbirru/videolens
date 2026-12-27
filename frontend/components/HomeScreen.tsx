@@ -867,7 +867,10 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
       {/* Both shells' chrome is always rendered; `<html data-shell>` decides
           which shows (footer in a browser tab and a wide installed window,
           dock in a phone-width installed app). */}
-      <SiteFooter />
+      <SiteFooter
+        current={activeTab === "releases" ? "releases" : undefined}
+        onSelectReleases={() => selectTab("releases")}
+      />
       <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and

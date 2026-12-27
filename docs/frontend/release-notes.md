@@ -1,6 +1,8 @@
 # Release notes / version log panel
 
-Shows the "Releases" tab: one line per released version, newest first. The
+Shows the "Releases" view (`/app?view=releases`): one line per released
+version, newest first. Reached from the footer, or the More sheet in the
+installed app; not in the menu since 2026-12-27. The
 current layout is "One line per version" below.
 
 **Why this comes from our own backend, not GitHub and not a static file**: the
@@ -244,3 +246,4 @@ knows its version.
 - 2026-11-14 · frontend agent · error string "Could not load the releases." (UX fix spec batch a)
 - 2026-11-14 · frontend agent · UX fix spec batch e: Releases lede says what the list holds and where the notes open
 - 2026-12-27 · cloud session · one line per version instead of a card per build (owner's pick, option D): `releaseNotes.ts`, `listVersions`, whole-row links, full content width; the version sentence only says "latest" when it is
+- 2026-12-27 · Claude (project thread) · reached from the footer, no longer in the menu (Max)

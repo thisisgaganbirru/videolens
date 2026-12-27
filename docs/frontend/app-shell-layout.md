@@ -70,7 +70,7 @@ History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** e
 De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
-**Footer** is a compact bar — "VideoLens AI" left, MCP, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+**Footer** is a compact bar — "VideoLens AI" left, MCP, Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
 Below 32rem in the web shell it **ends the page and scrolls with it** (since 2026-12-27, owner: "the footer is also sticking"; it was `position: sticky; bottom: 0`). On a page shorter than the screen `margin-top: auto` and the shell's `min-height: 100%` keep it on the bottom edge. Its paper fill and the bottom safe-area padding stay. From 32rem nothing changed: nav and footer fixed, the middle scrolls.
 
 ## Responsive model
@@ -965,11 +965,17 @@ expired", result the result title (or "Result"); "History", "Gemini key",
 ## Phone menu order (UX fix spec 6.1, 2026-11-14)
 
 **2026-12-27 (owner): Gemini key is not in the menu**, top bar or phone.
-`navTabs` leaves `api-key` out, so the bar reads Analyze, History, Releases
-and the phone menu Analyze, History, Account, Releases, with the gap now
-above Releases. The view, its address and the More sheet row in the
-installed app are unchanged. It is reached from Account, and signed out from
-the link under the Analyze card. The list below is the earlier one.
+It is reached from Account, and signed out from the link under the Analyze
+card.
+
+**2026-12-27 (owner): Releases is not in the menu either**, "not something a
+user needs". It is a footer link after MCP on every page with a footer.
+`navTabs` leaves both out (`OFF_MENU`), so the bar reads Analyze, History and
+the phone menu Analyze, History, Account; `MENU_ORDER` and
+`.menu-item--minor-first` are gone. The views, their addresses and the More
+sheet rows in the installed app are unchanged. On `/app` the footer link
+switches in place (`onSelectReleases`), elsewhere it is a client-side link.
+The list below is the earlier one.
 
 - `.menu-panel` rows are picked from `navTabs(showAccount)` in the order
   Analyze, History, Account (when offered), Gemini key, Releases (`menuTabs` in
@@ -1213,3 +1219,4 @@ Nothing is pushed to the browser history, and the result stays in History.
 - 2026-12-27 · Claude (project thread) · text is selectable on the website (Max); off only on controls, menus and in the installed app; highlight inverts on the green bands
 - 2026-12-27 · Claude (project thread) · fixed the tab freezing on the way from another page into `/app`: `useDocumentTitle` takes the site name from `SITE_NAME` and compares with the title as read back
 - 2026-12-27 · Claude (project thread) · pressing Analyze while a result, the sample or a failed run shows opens New analysis (`selectTab` in `HomeScreen.tsx`)
+- 2026-12-27 · Claude (project thread) · Releases moved from the top bar and phone menu to the footer (Max); five footer links stay on one row at 320px (gap `clamp(12px, 4cqi, 24px)`) and wrap with enlarged text

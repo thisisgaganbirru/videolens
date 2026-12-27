@@ -83,7 +83,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | ID | Steps | Expected |
 |---|---|---|
 | APP-01 | Open `/app`. | Analyze view; the nav shows Analyze active; `document.title` is "VideoLens AI". |
-| APP-02 | Click History, API key, Releases in the top bar. | URL becomes `/app?view=history`, `?view=api-key`, `?view=releases`; the view and the active nav item match; no full reload. |
+| APP-02 | Click History in the top bar, Releases in the footer; open `/app?view=api-key`. | URL becomes `/app?view=history`, `?view=api-key`, `?view=releases`; the view and the active nav item match; no full reload. |
 | APP-03 | Click Analyze from another tab. | URL becomes `/app` (no `?view=`). |
 | APP-04 | Load each `/app?view=…` URL cold. | The right view renders with the right nav item active. |
 | APP-05 | `/app?view=nonsense`. | Falls back to Analyze (or a clear state), no crash, no console error. |
@@ -91,7 +91,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | APP-07 | Browser Back/Forward across Analyze → History → API key → Releases. | Each press restores the previous view and the nav highlight; no tab is skipped or duplicated; the scroll position of the content band is sensible. |
 | APP-08 | Reload on each view. | Same view, same URL. |
 | APP-09 | Brand logo in the top bar. | A link to `/` (landing) in a browser tab. |
-| APP-10 | The nav "Releases" view. | Loads release notes, or a clear offline/error message; never blank. |
+| APP-10 | The footer's "Releases" view. | Loads release notes, or a clear offline/error message; never blank. |
 
 ## 3. Chrome: top bar, footer, scrolling frame
 

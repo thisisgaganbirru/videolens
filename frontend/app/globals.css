@@ -591,12 +591,6 @@ h3 {
   .menu-item:not([aria-current="page"]):active {
     background: var(--color-tint);
   }
-  /* The minor row (Releases): extra space above it so the
-     menu reads as two groups (UX fix spec 6.1). After `.menu-item`, whose
-     `all: unset` would otherwise clear it. */
-  .menu-item--minor-first {
-    margin-top: var(--space-md);
-  }
 
   /* `.icon-action` is the results view's copy/share button — not part of the
      bar, kept on its own rule so restyling the bar can't move it. */
@@ -4573,9 +4567,17 @@ h3 {
     font-size: 0.875rem;
     color: var(--color-muted);
   }
+  /* Five links since 2026-12-27. The gap narrows with the screen so they
+     stay on one row at 320px, and they wrap when the text is enlarged. */
+  /* No taller than the links on a shared row; on its own row (phones) this
+     keeps the name off the hairline. */
+  .foot > span {
+    padding-block: 10px;
+  }
   .foot-legal {
     display: flex;
-    gap: min(var(--space-md), 24px);
+    flex-wrap: wrap;
+    gap: 0 clamp(12px, 4cqi, 24px);
   }
   .foot-legal a {
     display: inline-flex;
