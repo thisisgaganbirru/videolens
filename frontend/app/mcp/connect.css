@@ -1,0 +1,180 @@
+/* The connect page (/mcp). Column, heads and card are the shared ones
+ * (.legal-page, .legal-heading, .key-card, .tab); this file adds only the code
+ * block, the step rhythm and the lists. Tokens only. */
+
+.connect-lede {
+  margin: var(--space-xs) 0 0;
+  max-width: var(--measure);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.connect-section {
+  margin-top: 2.5rem;
+}
+.connect-text,
+.connect-list {
+  margin: var(--space-xs) 0 0;
+  max-width: var(--measure);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--color-ink-2);
+}
+.connect-list {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+.connect-list li + li {
+  margin-top: 0.5rem;
+}
+
+.connect-code {
+  margin-top: var(--space-sm);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-tint);
+  overflow: hidden;
+}
+.connect-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding-left: 1rem;
+  border-bottom: var(--rule-w) solid var(--color-border-strong);
+}
+.connect-code__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+.connect-copy {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.connect-copy svg {
+  width: 1rem;
+  height: 1rem;
+}
+.connect-copy:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+  border-radius: var(--radius-control);
+}
+@media (hover: hover) {
+  .connect-copy:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+/* Wraps rather than scrolls sideways, so a long command is readable on a
+   phone. Copy takes the original text, without the visual breaks. */
+.connect-code__text {
+  margin: 0;
+  padding: 0.875rem 1rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.connect-code__text code {
+  font: inherit;
+}
+.connect-code__note {
+  margin: 0;
+  padding: 0 1rem 0.875rem;
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+}
+
+/* Four names do not fit one phone row, so they wrap rather than hide the last
+   one off the edge; the row rule only makes sense on a single line. */
+.connect-tabs {
+  gap: 0 1.5rem;
+  flex-wrap: wrap;
+}
+@media (max-width: 29.99rem) {
+  .connect-tabs {
+    background-image: none;
+  }
+}
+.connect-card .connect-text {
+  margin-top: var(--space-sm);
+  font-size: 1rem;
+}
+.connect-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-top: var(--space-xs);
+  cursor: pointer;
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+}
+.connect-option input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+}
+
+.connect-asks {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2xs);
+}
+.connect-asks li {
+  padding: 0.875rem 1rem;
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+
+.connect-tools {
+  margin: var(--space-sm) 0 0;
+  border-top: var(--rule-w) solid var(--color-border-strong);
+}
+.connect-tools > div {
+  display: grid;
+  gap: 0.125rem 1.5rem;
+  padding-block: 0.875rem;
+  border-bottom: var(--rule-w) solid var(--color-border-strong);
+}
+.connect-tools dt {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--color-ink);
+}
+.connect-tools dd {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+@media (min-width: 40rem) {
+  .connect-tools > div {
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+  }
+}

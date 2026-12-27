@@ -13,7 +13,7 @@ does not re-derive what was already there).
 | `app/layout.tsx` `metadata` | `metadataBase`, the title template (`%s · VideoLens AI`), site description, `application-name`, icons (favicon.ico first, then the PNGs, apple-touch-icon), Open Graph and Twitter card pointing at `/og.png`, and a `noindex` robots meta when `SITE_NOINDEX`. |
 | `app/page.tsx`, `app/app/page.tsx`, `app/privacy/page.tsx`, `app/terms/page.tsx` | Per-page `title`, `description` and `alternates.canonical`. The landing uses `title.absolute` so the home tab reads "VideoLens AI · Turn any short video into clean notes" instead of a templated string. `/app` is the canonical for every `?view=`. |
 | `app/offline/page.tsx` | `noindex, nofollow`: the service worker's fallback document is not a search result. `not-found.tsx` relies on the `noindex` Next writes on its own. |
-| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
+| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/mcp`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
 | `app/robots.ts` | `/robots.txt`: allow all, `Disallow: /offline`, `Sitemap:` line. With `SITE_NOINDEX`, `Disallow: /` instead. |
 | `next.config.mjs` | Adds `X-Robots-Tag: noindex, nofollow` to every response when `NEXT_PUBLIC_NOINDEX=1` (covers images, the manifest and sitemap.xml itself, which a meta tag cannot). |
 | `public/og.png` | The social preview, 1200×630, 29 KB. Rendered from an HTML board using the site's own self-hosted Hanken Grotesk and Newsreader files, then quantised to 255 colours. One site-level image on purpose: the four public pages are one product. |
@@ -114,3 +114,4 @@ build and APK; moving it out of `public/` is an open suggestion.
 ## Changelog
 
 - 2026-11-12 · launch-checklist session · created: site origin module, sitemap, robots, per-page metadata, Open Graph/Twitter card and `og.png`, `favicon.ico`, icon compression, noindex switch, the 19-item audit table and Lighthouse baseline
+- 2026-12-27 · claude (project thread) · `/mcp` added to the sitemap, with its own title, description and canonical

@@ -8,12 +8,15 @@ import type { LegalRoute } from "@/components/MoreSheet";
  * Plain <a>, not next/link: /offline renders this from the service-worker
  * cache with the network down, where a client-side navigation cannot resolve.
  */
-export default function SiteFooter({ current }: { current?: LegalRoute }) {
+export default function SiteFooter({ current }: { current?: LegalRoute | "mcp" }) {
   return (
     <div className="page-end">
       <footer className="foot">
         <span>VideoLens AI</span>
-        <nav className="foot-legal" aria-label="Legal">
+        <nav className="foot-legal" aria-label="Footer">
+          <a href="/mcp" aria-current={current === "mcp" ? "page" : undefined}>
+            MCP
+          </a>
           <a href="/privacy" aria-current={current === "privacy" ? "page" : undefined}>
             Privacy
           </a>
