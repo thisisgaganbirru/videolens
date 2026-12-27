@@ -92,6 +92,24 @@ class RunSchedulingError(Exception):
     """The run could not be queued for analysis after being accepted."""
 
 
+class RunStartInProgressError(Exception):
+    """The same start (same idempotency key) is still being accepted, so
+    there is no run to hand back yet. Asking again shortly finds it."""
+
+    retry_after_seconds = 2
+
+    def __init__(self) -> None:
+        super().__init__("This analysis is already being started. Try again in a moment.")
+
+
+class IdempotencyKeyReusedError(Exception):
+    """An idempotency key came back with a different source or options. A
+    client bug: a new analysis needs a new key."""
+
+    def __init__(self) -> None:
+        super().__init__("That idempotency key was already used for a different analysis. Use a new one.")
+
+
 class RunNotFoundError(Exception):
     """No run exists for the given id and owner."""
 

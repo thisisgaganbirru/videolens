@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 import logging
 import os
 import uuid
@@ -16,6 +18,7 @@ from ..domain.entities import (
     PlanStanding,
     Principal,
     Run,
+    RunStart,
     SpendClaim,
 )
 from ..domain.entitlements import MediaLimits
@@ -23,11 +26,13 @@ from ..domain.errors import (
     DeviceTokenInvalidError,
     ExtraRunsCapReachedError,
     FreeRunsExhaustedError,
+    IdempotencyKeyReusedError,
     InvalidSourceError,
     LongRunInProgressError,
     MediaValidationError,
     QuotaExceededError,
     RunSchedulingError,
+    RunStartInProgressError,
     TermsNotAcceptedError,
 )
 from ..domain.policies import is_well_formed_source_url, seconds_until_next_utc_day
@@ -42,6 +47,7 @@ from ..domain.ports import (
     MediaProcessor,
     ObjectStore,
     RunRepository,
+    RunStarts,
     SpendCap,
     UploadedFile,
 )
@@ -111,6 +117,12 @@ class _ExtraRunHold:
         return None
 
 
+def _fingerprint(file: UploadedFile | None, source_url: str | None, include_media: bool) -> str:
+    """What a start asks for, hashed: a file name can carry personal
+    information and a link can be private."""
+    source = [source_url] if file is None else [file.filename, file.size]
+    return hashlib.sha256(json.dumps([source, include_media]).encode()).hexdigest()
+
 
 class CreateRunUseCase:
     """Accepts a media source (file or URL), applies the intake business
@@ -138,6 +150,7 @@ class CreateRunUseCase:
         entitlements: EntitlementResolver | None = None,
         long_runs: LongRunGuard | None = None,
         billing: BillingPlans | None = None,
+        starts: RunStarts | None = None,
     ) -> None:
         self._runs = runs
         self._media = media
@@ -156,6 +169,8 @@ class CreateRunUseCase:
         self._long_runs = long_runs
         # None (tests, older wiring) or disabled = nobody is on the paid plan.
         self._billing = billing
+        # None (tests, older wiring) = idempotency keys are ignored.
+        self._starts = starts
 
     async def execute(
         self,
@@ -168,7 +183,12 @@ class CreateRunUseCase:
         device_token: str | None = None,
         client_ip: str = "",
         include_media: bool = False,
+        idempotency_key: str | None = None,
     ) -> Run:
+        """A start repeated by the same caller with the same
+        `idempotency_key` returns the run the first one made: nothing is
+        counted, billed or queued again. A start that was refused frees its
+        key (docs/backend/run-intake.md, "Retried starts")."""
         if not accept_terms:
             raise TermsNotAcceptedError("Accept the media-use terms before analysis.")
 
@@ -182,6 +202,82 @@ class CreateRunUseCase:
             # Before any counter is touched: a malformed link costs nothing.
             raise InvalidSourceError("That link doesn't look right. Paste the full http:// or https:// address.")
 
+        async def start() -> Run:
+            return await self._start(
+                run_id=run_id,
+                principal=principal,
+                file=file,
+                source_url=source_url,
+                gemini_api_key=gemini_api_key,
+                device_token=device_token,
+                client_ip=client_ip,
+                include_media=include_media,
+            )
+
+        key = (idempotency_key or "").strip()
+        if not key or self._starts is None:
+            return await start()
+
+        claim = RunStart(run_id=run_id, fingerprint=_fingerprint(file, source_url, include_media))
+        # Before any counter: a retry must cost nothing, and must find its
+        # run even when that run was the caller's last one for today.
+        earlier = await self._claim_start(principal.subject, key, claim)
+        if earlier is not None:
+            if file is not None:
+                await file.close()
+            return earlier
+        try:
+            run = await start()
+        except BaseException:
+            # Refused, failed or cancelled: no run exists, so the same key may
+            # try again. Shielded so a second cancel cannot leave it held.
+            await asyncio.shield(self._release_start(principal.subject, key, claim))
+            raise
+        try:
+            await self._starts.mark_queued(principal.subject, key, claim)
+        except Exception:
+            # The run is queued and fine; only a retry would notice.
+            logger.exception("Could not remember the start of run %s", run_id)
+        return run
+
+    async def _claim_start(self, owner_id: str, key: str, claim: RunStart) -> Run | None:
+        """The run this key already started, or None once `claim` holds it."""
+        assert self._starts is not None
+        for _ in range(2):
+            held = await self._starts.claim(owner_id, key, claim)
+            if held is None:
+                return None
+            if held.fingerprint != claim.fingerprint:
+                raise IdempotencyKeyReusedError()
+            if not held.queued:
+                raise RunStartInProgressError()
+            run = await self._runs.get(held.run_id)
+            if run is not None:
+                return run
+            # Its run is already forgotten, so there is nothing to hand back.
+            await self._starts.release(owner_id, key, held)
+        raise RunStartInProgressError()
+
+    async def _release_start(self, owner_id: str, key: str, claim: RunStart) -> None:
+        """Bookkeeping only: it must not replace the refusal's own error."""
+        assert self._starts is not None
+        try:
+            await self._starts.release(owner_id, key, claim)
+        except Exception:
+            logger.exception("Could not free the start key of run %s", claim.run_id)
+
+    async def _start(
+        self,
+        *,
+        run_id: str,
+        principal: Principal,
+        file: UploadedFile | None,
+        source_url: str | None,
+        gemini_api_key: str | None,
+        device_token: str | None,
+        client_ip: str,
+        include_media: bool,
+    ) -> Run:
         # The paid plan (a subscription or complimentary Plus) decides the
         # counter, the media limits and the daily cap below, with or
         # without the caller's own key.

@@ -16,6 +16,8 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 **Servers from before 2026-12-27** sent no VideoLens key unless one was set, and a client id starting `mcp:`. The API answers those with a 401 that says to add a key (`IdentifyCallerUseCase`). That id is self-reported, so this guides honest installs and is not a barrier: anonymous API use with an own Gemini key stays open, because the web app needs it.
 
+**Retries do not start a second run** (`backend/run-intake.md`, "Retried starts"). `VideoLensClient.createRun` sends an `idempotency_key`, and repeats a start up to twice when no answer came or the API says it is still being accepted. The key is kept until the outcome has gone back to the assistant, so calling `analyze_video` again after an error, a poll timeout or a cancelled call (what a client that times out sends) picks up the same run. After an outcome was delivered, the same input is a new run. Files are matched by name and content. The keys are in memory, so they do not survive a restart of the server, and a client that stops waiting without cancelling is only covered while the first call is still running.
+
 **Instagram lookup**: `list_instagram_reels` looks through 5 posts by default because Meta's quota is shared by the whole product. The API's `video_url` is left out of the result: it is a signed, temporary link. Captions are strangers' text, and the tool description tells the model to treat them as data.
 
 **Frames and slides**: `analyze_video` returns text only unless `include_media` is true. Then the API keeps the pictures (`backend/run-media.md`), the result carries `run_id`, and `get_run_media` returns them as MCP images, each after a line with its time or slide number. Two steps, so an agent spends image tokens only when it needs to look. The API it talks to must have the media call: an older one ignores `include_media` and answers 404.
@@ -50,3 +52,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-27 · claude (project thread) · added the public connect page at `/mcp` (`frontend/connect-page.md`); update it when install or tools change
 - 2026-12-27 · claude (project thread) · the description says a YouTube length is approximate; Claude had presented one as exact
 - 2026-12-27 · claude (project thread) · a VideoLens key is required for every tool and the Gemini key is gone; runs count toward the account's daily runs; `clientId.ts` and `~/.videolens` removed (an existing folder can be deleted)
+- 2026-12-27 · claude (project thread) · a repeated `analyze_video` whose answer was lost picks up the same run (`idempotency_key`)

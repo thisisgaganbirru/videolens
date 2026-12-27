@@ -29,7 +29,8 @@ before(async () => {
     let sent = "";
     for await (const chunk of req) sent += chunk;
     requests.push({ url: req.url, headers: req.headers, sent });
-    const { status = 200, headers = {}, body = {} } = reply(req);
+    const { status = 200, headers = {}, body = {}, drop = false } = await reply(req);
+    if (drop) return res.destroy();
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(body));
   });
@@ -224,6 +225,101 @@ test("an analysis carries the length when the API gives one", async () => {
   duration_seconds = null;
   const images = await callTool("analyze_video", { url: "https://example.com/v" });
   assert.deepEqual(JSON.parse(images.text), RESULT);
+});
+
+const startKey = ({ sent }) => /name="idempotency_key"\r\n\r\n([\w-]{36})\r\n/.exec(sent)?.[1];
+const starts = () => requests.filter(({ sent }) => sent).map(startKey);
+
+/** One server process, several calls, each answered or cancelled. */
+async function session(steps) {
+  const child = start({ VIDEOLENS_API_KEY: KEY });
+  const send = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  const waiting = new Map();
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    waiting.get(message.id)?.(message.result);
+  });
+  let id = 0;
+  const request = (method, params) => {
+    const own = ++id;
+    send({ id: own, method, params });
+    return { id: own, result: new Promise((resolve) => waiting.set(own, resolve)) };
+  };
+  try {
+    const info = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } };
+    await request("initialize", info).result;
+    send({ method: "notifications/initialized" });
+    await steps({
+      analyze: (args) => request("tools/call", { name: "analyze_video", arguments: args }),
+      cancel: (requestId) => send({ method: "notifications/cancelled", params: { requestId } }),
+    });
+  } finally {
+    child.kill();
+  }
+}
+
+test("a start whose connection drops is sent again with the same key", async () => {
+  let drops = 1;
+  reply = (req) => (req.method === "POST" && drops-- > 0 ? { drop: true } : analysed(req));
+  const result = await callTool("analyze_video", { url: "https://example.com/v" });
+  assert.deepEqual(JSON.parse(result.text), RESULT);
+  const [first, second, ...rest] = starts();
+  assert.ok(first);
+  assert.deepEqual([second, rest], [first, []]);
+});
+
+test("a start still being accepted is asked for again", async () => {
+  let busy = 1;
+  const detail = "This analysis is already being started. Try again in a moment.";
+  reply = (req) => (req.method === "POST" && busy-- > 0 ? { status: 409, body: { detail } } : analysed(req));
+  assert.equal((await callTool("analyze_video", { url: "https://example.com/v" })).isError, false);
+  assert.equal(new Set(starts()).size, 1);
+});
+
+test("a second analysis after an answer is a new run, also after a failed one", async () => {
+  await session(async ({ analyze }) => {
+    reply = analysed;
+    await analyze({ url: "https://example.com/v" }).result;
+    reply = (req) => (req.method === "POST" ? analysed(req) : { body: { run_id: "r1", status: "failed", error: "No." } });
+    await analyze({ url: "https://example.com/v" }).result;
+    reply = analysed;
+    await analyze({ url: "https://example.com/v" }).result;
+  });
+  assert.equal(starts().length, 3);
+  assert.equal(new Set(starts()).size, 3);
+});
+
+test("calling again after a lost or cancelled answer picks up the same run", async () => {
+  await session(async ({ analyze, cancel }) => {
+    // The status check fails, so the assistant only sees an error.
+    reply = (req) => (req.method === "POST" ? analysed(req) : { status: 503, body: { detail: "Busy." } });
+    const { isError } = await analyze({ url: "https://example.com/v" }).result;
+    assert.equal(isError, true);
+
+    // The client stops waiting while the run is still being checked.
+    let polled;
+    const polling = new Promise((resolve) => (polled = resolve));
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
+    reply = (req) => {
+      if (req.method === "POST") return analysed(req);
+      polled();
+      return held.then(() => analysed(req));
+    };
+    const { id } = analyze({ url: "https://example.com/v" });
+    await polling;
+    cancel(id);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    reply = analysed;
+    await analyze({ url: "https://example.com/v", include_media: true }).result;
+    await analyze({ url: "https://example.com/v" }).result;
+  });
+  const [first, second, other, third] = starts();
+  assert.deepEqual([second, third], [first, first]);
+  assert.notEqual(other, first);
 });
 
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.from("MOVIE-BODY")]);

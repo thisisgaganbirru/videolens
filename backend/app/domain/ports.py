@@ -9,6 +9,7 @@ from .entities import (
     Account,
     AccountFreeRunClaim,
     FreeRunPeriod,
+    RunStart,
     SpendClaim,
     BillingAccount,
     BillingPrices,
@@ -55,6 +56,7 @@ class UploadedFile(Protocol):
     satisfies this structurally, without the domain importing FastAPI."""
 
     filename: str | None
+    size: int | None
 
     async def read(self, size: int = -1) -> bytes: ...
 
@@ -317,6 +319,26 @@ class JobQueue(Protocol):
     ) -> None:
         """`limits` travels with the job (never the key: that goes through
         the KeyVault), so the worker enforces what the API admitted."""
+        ...
+
+    async def close(self) -> None: ...
+
+
+class RunStarts(Protocol):
+    """Which run each idempotency key started, per owner, so a retried start
+    finds the first one instead of making a second."""
+
+    async def claim(self, owner_id: str, key: str, start: RunStart) -> RunStart | None:
+        """Atomically take the key for `start`: None when it was free, else
+        the start that already holds it (nothing is changed)."""
+        ...
+
+    async def mark_queued(self, owner_id: str, key: str, start: RunStart) -> None:
+        """The run was accepted: remember it for as long as runs are kept."""
+        ...
+
+    async def release(self, owner_id: str, key: str, start: RunStart) -> None:
+        """Free the key if `start` holds it; otherwise a no-op."""
         ...
 
     async def close(self) -> None: ...

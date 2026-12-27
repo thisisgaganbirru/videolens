@@ -701,7 +701,10 @@ export function useAnalysisRun() {
         setRetrySource(source);
         liveUrlRef.current = source.url || null;
         markAnswered();
-        setStatus(run.status);
+        /* A start repeated after a dropped connection gets its first run
+           back, which may have ended already. The first poll brings its
+           result; until then it is still "processing" on screen. */
+        setStatus(run.status === "queued" ? "queued" : "processing");
         startPolling(run.run_id, generation);
       } catch (err) {
         /* Out of free runs. Marked even if the screen moved on, and even when

@@ -609,6 +609,18 @@ class FreeRunClaim:
 
 
 @dataclass(frozen=True)
+class RunStart:
+    """One use of a caller's idempotency key on `POST /api/runs`.
+    `fingerprint` is a hash of what was asked for, so a key sent again with a
+    different source is noticed. `queued` is False while intake is still
+    working on it: until then the run may yet be refused."""
+
+    run_id: str
+    fingerprint: str
+    queued: bool = False
+
+
+@dataclass(frozen=True)
 class SpendClaim:
     """One unit taken from the shared daily cap (`DAILY_RUN_CAP`), held so
     it can be handed back if the run never reaches Gemini. `day` pins the
