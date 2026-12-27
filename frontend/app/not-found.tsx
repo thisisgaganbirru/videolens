@@ -61,7 +61,7 @@ export default function NotFound() {
             <Compass />
           </span>
           <h1 id="not-found-title" className="not-found-title">
-            This page doesn&apos;t exist.
+            This page doesn’t exist.
           </h1>
           <p className="not-found-lede">The address may be mistyped, or the page has moved.</p>
           <div className="not-found-actions">

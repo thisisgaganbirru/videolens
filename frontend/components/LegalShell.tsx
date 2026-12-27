@@ -62,12 +62,32 @@ export default function LegalShell({ title, subtitle, current, children }: Legal
   );
 }
 
-/** A single titled clause. Kept here so both routes get identical section rhythm. */
-export function LegalSection({ heading, children }: { heading: string; children: React.ReactNode }) {
+/** A single titled clause. Kept here so both routes get identical section rhythm.
+ *  `children` is one paragraph. A long clause passes `paragraphs` instead
+ *  (2026-12-27), one entry per paragraph, each its own `<p>`: children with
+ *  their own `<p>` would nest a paragraph in a paragraph, which is invalid
+ *  HTML and a hydration error. */
+export function LegalSection({
+  heading,
+  children,
+  paragraphs,
+}: {
+  heading: string;
+  children?: React.ReactNode;
+  paragraphs?: React.ReactNode[];
+}) {
   return (
     <section className="legal-section">
       <h2 className="legal-heading">{heading}</h2>
-      <p className="legal-text">{children}</p>
+      {paragraphs ? (
+        paragraphs.map((paragraph, index) => (
+          <p key={index} className="legal-text">
+            {paragraph}
+          </p>
+        ))
+      ) : (
+        <p className="legal-text">{children}</p>
+      )}
     </section>
   );
 }

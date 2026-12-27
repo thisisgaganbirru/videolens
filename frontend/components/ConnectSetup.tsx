@@ -160,7 +160,7 @@ function addStep(client: Client, apiBaseUrl: string): ReactNode {
         <>
           <p className="connect-text">
             Swap in the path from step 1 and run this. Leave the key placeholder as it is, so your key does not end up
-            in the terminal&apos;s history.
+            in the terminal’s history.
           </p>
           <CodeBlock label="Terminal" code={claudeCodeCommand(apiBaseUrl)} />
           <p className="connect-text">
@@ -202,7 +202,7 @@ function addStep(client: Client, apiBaseUrl: string): ReactNode {
       return (
         <>
           <p className="connect-text">
-            Most apps that run local MCP servers take these settings in a JSON file. Your app&apos;s help will say which
+            Most apps that run local MCP servers take these settings in a JSON file. Your app’s help will say which
             one. {FILL_IN}
           </p>
           <CodeBlock label="MCP settings" code={jsonConfig(apiBaseUrl, true)} />

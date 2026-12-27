@@ -72,7 +72,7 @@ export default function FreeRunsBanner({
   const account = scope === "account";
   const monthly = period === "month";
   const periodWord = monthly ? "this month" : "today";
-  const periodPossessive = monthly ? "this month's" : "today's";
+  const periodPossessive = monthly ? "this month’s" : "today’s";
   const unit = limit === 1 ? "run" : "runs";
   const resetText = monthly
     ? resetsAt && !Number.isNaN(Date.parse(resetsAt))
@@ -88,7 +88,7 @@ export default function FreeRunsBanner({
   );
   const spentLine = (
     <strong>
-      {limit > 0 ? `You've used ${periodPossessive} ${limit} ${unit}.` : `You've used ${periodPossessive} runs.`}
+      {limit > 0 ? `You’ve used ${periodPossessive} ${limit} ${unit}.` : `You’ve used ${periodPossessive} runs.`}
     </strong>
   );
 

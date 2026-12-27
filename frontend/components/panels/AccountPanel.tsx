@@ -290,7 +290,7 @@ function SessionUnconfirmed({ runInProgress }: { runInProgress: boolean }) {
       </h2>
       <p className="key-help">
         This device still holds your sign-in, but the sign-in service could not be reached to confirm
-        it. Check your connection and try again, or continue signed out. Your account&apos;s runs stay in
+        it. Check your connection and try again, or continue signed out. Your account’s runs stay in
         this browser, hidden from History until you sign in here again.
       </p>
       <div className="key-actions">
@@ -1801,7 +1801,7 @@ function DeleteAccountSection({
       </h3>
       <p className="key-help">
         Your account stops working now and is kept for 30 days, in case you change your mind. After
-        that it is removed for good. Its runs also leave this browser&apos;s History.
+        that it is removed for good. Its runs also leave this browser’s History.
       </p>
 
       <form
@@ -2012,7 +2012,7 @@ function HeldAccount({
       {closed ? (
         <p className="key-help">
           The 30 days to restore it have passed, so it is being removed for good. Sign out to keep using
-          VideoLens without an account. Signing out also removes its runs from this browser&apos;s History.
+          VideoLens without an account. Signing out also removes its runs from this browser’s History.
           Once it is gone, signing in with the same email starts a new one.
         </p>
       ) : (

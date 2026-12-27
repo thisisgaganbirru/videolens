@@ -121,8 +121,8 @@ function HistoryBody({
       <div className="history-empty" data-error-kind="storage" role="status">
         <p className="history-empty-title">{error.message}</p>
         <p className="history-empty-body">
-          This browser isn&apos;t letting VideoLens save anything, which private browsing often
-          does. You can still analyze videos; their results just won&apos;t be kept here
+          This browser isn’t letting VideoLens save anything, which private browsing often
+          does. You can still analyze videos; their results just won’t be kept here
           afterwards.
         </p>
         <button type="button" className="btn btn-primary" onClick={onAnalyze}>

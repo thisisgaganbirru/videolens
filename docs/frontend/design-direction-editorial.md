@@ -106,6 +106,13 @@ Use the real token names only.
 - **UI: Hanken Grotesk**, the variable file (one file covers 400–700, smaller than four statics). `--font-ui`.
 - **Headlines and reading text: Newsreader, variable (wght + opsz, roman + italic) since Phase 2.** `--font-serif`. Opt-in by class only (`.view-title` (Phase 4: API key, Releases, Privacy, Terms; History's `.history-title` shares it), `.legal-heading`, `.key-guide-title`, `.offline-title`, `.sheet-title`, `.intake-title`, `.run-title`, `.result-title`, `.prose-serif`); base `h1–h3` deliberately do **not** set a family. Phase 1 loaded a single static 400; Phase 2 moved Notes/TL;DR into the serif, and their markdown carries bold headings, `**strong**` and `*emphasis*`, which a static 400 would have faux-bolded and faux-italicised. The opsz axis is what makes the 56px headline match the boards' display cut.
 - **Serif reading measure: `--measure-serif: 36rem`**, measured in the browser at 19px: 576px ≈ 74 characters per line in Notes/TL;DR, 69 in transcript lines. 40rem measured 82 and was cut. Phone (18px, 316px column) runs ~43.
+- **Quote marks (2026-12-27): curly in every visible string** (’ “ ”), including
+  aria-labels, titles, placeholders, errors, metadata and alt text; never
+  `&apos;`. Straight quotes stay in code, commands, setup snippets, copyable
+  prompts, comments, inline boot scripts and any string compared in code.
+  Two are compared against backend text and must stay straight until the
+  backend changes too: `REFUSED_KEY_PHRASE` in `RunStatusView.tsx` (includes)
+  and `RATE_LIMITED` in `infrastructure/runsGateway.ts` (startsWith).
 - Both via `next/font/google` → self-hosted under `/_next/static/media`; `scripts/build-sw.mjs` now precaches `.woff2` so the offline page and the Capacitor export keep their type.
 
 ## Shape and spacing
@@ -158,3 +165,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-11-01 · frontend agent (Phase 5c) · added --color-band / --color-band-ink (landing closing band) with computed contrast
 - 2026-11-06 · lead (videolens-ac) · design/ untracked and gitignored before the PR into dev; noted that the boards these docs cite are local-only
 - 2026-12-27 · frontend agent · `--column-width` token (46rem, the shared narrow column)
+- 2026-12-27 · frontend agent · quote-mark rule: curly in visible text; the two backend-matched strings that stay straight

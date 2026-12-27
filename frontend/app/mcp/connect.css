@@ -730,6 +730,13 @@
   font-size: 1.125rem;
   line-height: 1.4;
   color: var(--color-ink);
+  /* The opening quote hangs into the card's padding, so the first word
+     lines up with the text above it, and so do wrapped lines (2026-12-27).
+     A negative indent, not hanging-punctuation, which only Safari has (and
+     using both would hang it twice there). 0.42em is the measured width of
+     the italic serif “ at 18px (7.15 to 7.63px with kerning), so the word
+     lands within 0.3px of the edge. */
+  text-indent: -0.42em;
 }
 
 /* ---- questions ---- */
@@ -792,6 +799,12 @@
 }
 .connect-band .connect-h2 {
   color: var(--color-band-ink);
+}
+/* The band's one way on: to the steps, where the app is chosen (2026-12-27).
+   The hero and the steps already list the five apps. */
+.connect-band__btn {
+  margin-top: var(--space-md);
+  white-space: nowrap;
 }
 
 @media (min-width: 40rem) {

@@ -14,7 +14,7 @@ import "./connect.css";
 
 /* Hallmark · theme: editorial (tokens.css) · macrostructure: product page
  * sections: centred hero, an example each side · connect (tabs, three steps) · examples ·
- *           what it can do · questions · closing band
+ *           what it can do · questions · closing band (one button to the steps)
  *
  * `/mcp`: what the MCP server in `mcp/` is for and how to connect it. It
  * describes only what works today: a server the visitor builds and runs on
@@ -130,7 +130,7 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "What does it cost?",
     a: (
       <>
-        Connecting is free. Each video counts as one of your account&apos;s daily runs, the same ones you use in the app,
+        Connecting is free. Each video counts as one of your account’s daily runs, the same ones you use in the app,
         whether you are on the free plan or Plus. When they are used up, your AI is told so, and you can go on the next
         day. It never starts a paid extra run.
       </>
@@ -150,7 +150,7 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "Where do my key and videos go?",
     a: (
       <>
-        Your key stays in your AI app&apos;s settings file and is sent only to VideoLens, so keep that file out of Git
+        Your key stays in your AI app’s settings file and is sent only to VideoLens, so keep that file out of Git
         and shared folders. If it gets out, revoke it under Account. The video is deleted when the run finishes, and the
         result is kept for about an hour. On Plus, results are also saved to your account. More in {link("/privacy", "Privacy")}.
       </>
@@ -260,7 +260,12 @@ export default function ConnectPage() {
               <h2 id="connect-band-title" className="connect-h2">
                 Got a video you keep meaning to watch?
               </h2>
-              <AppButtons label="Choose your AI app to connect" />
+              {/* One button, not a third row of the five apps (2026-12-27): the
+                  hero and the steps already offer them, and this goes to the
+                  steps, where the app is chosen. */}
+              <a href="#connect" className="btn btn-primary btn-pill connect-band__btn">
+                Connect your AI
+              </a>
             </section>
           </div>
         </ConnectProvider>

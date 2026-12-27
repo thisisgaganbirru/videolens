@@ -115,6 +115,12 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+/* Focused only when Welcome opens sideways and Start analyzing is below the
+   fold (Welcome.tsx): a starting point for the screen reader and for Tab,
+   not a control, so it draws no ring. */
+.welcome-title:focus {
+  outline: none;
+}
 .welcome-lede {
   margin: var(--space-sm) 0 0;
   font-size: 1.0625rem;

@@ -130,9 +130,18 @@ build and APK; moving it out of `public/` is an open suggestion.
   (`https://host`), which is how Next serialises `metadataBase` + `/`.
   Equivalent to the slash form for crawlers.
 
+## Contact card (2026-12-27)
+
+`/contact` has its own `socialCard` (title "Contact · VideoLens AI", image
+`/og/contact.png`, alt "Contact VideoLens AI. Questions, problems,
+feedback."). The board is in `scripts/render-og.mjs` (eyebrow "Contact",
+no chips). Neither the card nor the board mentions an email address, because
+none is set up yet.
+
 ## Changelog
 
 - 2026-11-12 · launch-checklist session · created: site origin module, sitemap, robots, per-page metadata, Open Graph/Twitter card and `og.png`, `favicon.ico`, icon compression, noindex switch, the 19-item audit table and Lighthouse baseline
 - 2026-12-27 · claude (project thread) · `/mcp` added to the sitemap, with its own title, description and canonical
 - 2026-12-27 · frontend agent · every public page has its own link preview (title, description, url, 1200x630 image with alt) through `infrastructure/socialCard.ts`; the 404 has one with no address; five images in `public/og/`; `scripts/render-og.mjs` renders them and `og.png`
 - 2026-12-27 · claude (project thread) · `/contact` added to the sitemap, with its own title, description and canonical
+- 2026-12-27 · frontend agent · `/contact` link preview: own social card and `public/og/contact.png` from `render-og.mjs`; claims no email address

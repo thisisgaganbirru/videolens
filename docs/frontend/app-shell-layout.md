@@ -1029,6 +1029,15 @@ the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
 - Checked: no sideways scroll at 390, 768, 1024 and 1440 on `/`, `/app`,
   `/mcp`, `/privacy` and `/terms`.
 
+### Gemini key and Releases on the shared line (2026-12-27)
+
+`.key-page` and `.releases` join the frame rule with `.intake-layout` and
+`.legal-page`. The rule's column is now
+`min(var(--frame-measure, var(--column-width)), var(--frame-content))`, and
+those two set `--frame-measure: 43.5rem`, so they keep their own width but are
+centred on the nav like Analyze. At 1440: Analyze 352 to 1088, Gemini key and
+Releases 372 to 1068. At 320 they span 16 to 304 with no sideways scroll.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1075,3 +1084,4 @@ the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
 - 2026-11-26 · frontend agent · Android QA run 25: More sheet rows (Gemini key, Releases) push on the native shell (`SelectTab` / `TabSwitchOptions` in `useMainTab.ts`), so hardware Back and the Back link return to the view the sheet was opened over instead of Analyze; sheet-to-sheet replaces. See "More sheet rows push"
 - 2026-12-27 · frontend agent · `--frame-content` (nav content width) for the landing and `/mcp`; `--column-width` 46rem for Analyze's intake, Privacy, Terms and the question lists, centred on the nav; Analyze moved 7px right at 1440 to sit on that centre
 - 2026-12-27 · claude (project thread) · Contact added to the footer and the More sheet; one row at 390px, and at 320px the links sit on a second row (footer 65px, no overflow)
+- 2026-12-27 · frontend agent · Gemini key and Releases centred on the same frame line as Analyze via `--frame-measure`, keeping their 43.5rem width

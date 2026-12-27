@@ -507,6 +507,40 @@ one is one line).
   connection and try again." A malformed link's 400 detail is shown as
   sent, as before.
 
+## Pasted links (2026-12-27)
+
+`submitUrl` no longer runs `new URL()` on the raw field. It calls
+`parseMediaLink` (`domain/mediaLink.ts`, pure, no imports), which returns
+`{ ok: true, url }` or `{ ok: false, reason: "empty" | "scheme" | "none" }`.
+
+- **No scheme**: `instagram.com/reel/abc` becomes `https://instagram.com/reel/abc`.
+  A bare domain needs a path, query or fragment, or a leading `www.`, so
+  `hello.world`, `e.g.`, `video.mov` and `name@example.com` are not links.
+- **Link inside text** (a share caption): the first `http(s)://` link wins,
+  then the first bare link. Trailing `. , ; : ! ? ' " ’ ” » … > ) ] }` are
+  stripped, but a closing bracket is kept when its opener is inside the link
+  (`Foo_(bar)`), and query strings and a trailing slash are kept. Leading
+  quotes and brackets are stripped.
+- **Only http and https.** A token with any other scheme (`javascript:`,
+  `file:`, `ftp:`, `data:`, `mailto:`, `localhost:8080`) is refused, never
+  rescued by prefixing `https://`. An `https://` link that appears inside other
+  text is taken as that plain link.
+- The submitted value is the link as typed (not `URL.href`), and the field is
+  set to it on submit, so the person sees what was sent.
+- Messages: "Paste a link to analyze." (empty), "Only web links (http or https)
+  can be analyzed." (other scheme), "That doesn’t look like a link. Paste a
+  public video link." (no link). They replace "Enter a valid public HTTP or
+  HTTPS URL.".
+- The backend SSRF guard is unchanged and stays the authority.
+  `infrastructure/sharedUrlSource.ts` keeps its own `https?://\S+` extractor
+  for native shares; it only prefills the field, and the submit goes through
+  `parseMediaLink`.
+
+**Owner decision 2026-12-27: the Terms box stays at the bottom of the card.**
+A move of the terms row to the top of the card was tried and reverted the same
+day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
+(link, file, terms), error placement and focus are as before.
+
 ## Changelog
 
 - 2026-11-14 · Codex · simplified idle Analyze to one centred column with a single New analysis h1 at every width, removed the marketing introduction/output panel and dead CSS, retained the allowance reservation above the title, and moved the exact retention sentence below the card
@@ -546,3 +580,5 @@ one is one line).
 - 2026-11-20 · Claude (frontend agent) · the upload cut-off message is now used only when fetch itself fails; a sign-in that could not be confirmed has its own message (run-analysis-hook.md)
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
 - 2026-12-27 · claude (project thread) · intake title row: "See a sample result" ends on the card's right edge when no free-runs strip shows (the 24px gap moved from the grid to the strip); its focus outline has real corners (`--radius-xs` did not exist)
+- 2026-12-27 · frontend agent · link field accepts a link without https:// and picks the link out of pasted text (`domain/mediaLink.ts`, `parseMediaLink`); only http/https; new link messages; field shows the cleaned link on submit
+- 2026-12-27 · frontend agent · owner decision: the Terms box stays at the bottom of the card (a move to the top was tried and reverted the same day)

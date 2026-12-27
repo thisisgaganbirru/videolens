@@ -82,6 +82,14 @@ const BOARDS = [
     lede: "What you may submit, your own Gemini key, the Plus plan, and what the results are.",
     chips: [],
   },
+  {
+    /* No email address on this card: none exists yet, and the page says so. */
+    out: "og/contact.png",
+    eyebrow: "Contact",
+    title: "Questions, problems, feedback.",
+    lede: "What to include when something goes wrong, and what you can do yourself under Account and History.",
+    chips: [],
+  },
 ];
 
 function die(message) {

@@ -220,3 +220,4 @@ back to "Connection lost".
 - 2026-11-14 · frontend agent · wording (UX fix spec batch a): "Analyze another", "Stop watching and start another", "never reached this browser", "This didn't use one of your runs."
 - 2026-11-14 · frontend agent · UX fix spec batch c: failed run draws the reason, refund line and actions above the strip (lost unchanged); phone frame compaction below 32rem; `onBackToHistory` on the expired view
 - 2026-12-27 · claude (project thread) · progress line reads "Usually under a minute." at every step ("15–45 seconds" had no measurement behind it)
+- 2026-12-27 · frontend agent · `.run-title` uses `text-wrap: balance`; failure and offline copy uses curly apostrophes

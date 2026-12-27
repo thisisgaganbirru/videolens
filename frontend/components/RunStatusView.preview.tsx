@@ -31,7 +31,7 @@ const PREVIEW_STATES: Array<{
     status: "failed",
     stage: "downloading",
     sourceKind: "url",
-    error: "The source video couldn't be downloaded — it may be private, age-restricted, or region-locked.",
+    error: "The source video couldn’t be downloaded — it may be private, age-restricted, or region-locked.",
   },
   /* The stalled state ships without the error block that accompanies it in
      HomeScreen — this harness is for the pipeline itself, and the point to
@@ -41,7 +41,7 @@ const PREVIEW_STATES: Array<{
     status: "processing",
     stage: "uploading_to_gemini",
     sourceKind: "url",
-    error: "Can't reach the server. It may be offline, or your connection dropped.",
+    error: "Can’t reach the server. It may be offline, or your connection dropped.",
     connectionLost: true,
   },
   { label: "URL complete", status: "complete", stage: "analyzing", sourceKind: "url" },

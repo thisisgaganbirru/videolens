@@ -38,6 +38,17 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - Install clones the default branch (`dev`).
 - The steps have not been followed end to end inside Claude Desktop, Cursor or Codex. Checked: the install commands (also on Windows, Git Bash), that the server connects in Claude Code there with its four tools, that Claude Code accepts the add command, that the snippets parse, and that the built server lists its four tools.
 
+## Closing band and quote hang (2026-12-27)
+
+- The closing band no longer repeats the five app buttons. It has one
+  "Connect your AI" button (`.connect-band__btn`, `href="#connect"`,
+  `white-space: nowrap`) that goes to the setup steps. The hero's app buttons
+  and the ones in the steps stay.
+- `.connect-card__ask` hangs its opening quote: `text-indent: -0.42em`. At
+  18px the “ glyph is 7.15 to 7.63px wide, so the first word lines up with the
+  card text (within 0.4px at 1440 and 320) and wrapped lines align with it.
+  Nothing clips at 320.
+
 ## Changelog
 - 2026-12-27 · claude (project thread) · created: page, footer and Account links, sitemap entry
 - 2026-12-27 · claude (project thread) · Claude Code step keeps keys off the command line
@@ -46,3 +57,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · claude (project thread) · photos in the examples, a picture on every ability card, steps and examples in two columns, centred sections
 - 2026-12-27 · frontend agent · page width is the nav's content width (hero bleed removed), questions in the shared 46rem column; own Open Graph/Twitter card and image
 - 2026-12-27 · claude (project thread) · one VideoLens key instead of a Gemini key; cost and account answers rewritten
+- 2026-12-27 · frontend agent · closing band: one "Connect your AI" button to #connect instead of the five app buttons; ask lines hang their opening quote

@@ -19,7 +19,7 @@ export const SAMPLE_ANALYSIS: VideoAnalysis = {
     "",
     "### Storage & assembly",
     "",
-    "- Let everything cool for 10 minutes before sealing containers so steam doesn't soften the vegetables.",
+    "- Let everything cool for 10 minutes before sealing containers so steam doesn’t soften the vegetables.",
     "- Keep dressing and sauces in small separate jars and pour right before eating.",
     "- Swap the sauce mid-week (tahini-lemon Mon–Wed, chili-garlic Thu–Fri) so the same base tastes different.",
   ].join("\n"),

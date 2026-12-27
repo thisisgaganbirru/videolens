@@ -40,7 +40,7 @@ import SiteFooter from "@/components/SiteFooter";
  */
 /* The service worker's fallback document, never a search result. */
 export const metadata: Metadata = {
-  title: "You're offline",
+  title: "You’re offline",
   robots: { index: false, follow: false },
 };
 
@@ -59,7 +59,7 @@ export default function OfflinePage() {
           <span className="offline-frame" aria-hidden="true">
             <WifiOff />
           </span>
-          <h1 className="offline-title">You&apos;re offline</h1>
+          <h1 className="offline-title">You’re offline</h1>
           <p className="offline-lede">
             VideoLens needs a connection to analyze new videos. Your History is still here.
           </p>

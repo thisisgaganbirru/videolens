@@ -738,3 +738,4 @@ landing's sample card.
 - 2026-12-05 · frontend agent · `MarkdownDocument.text` is always link-free and a zip-only `bundleText` (paired with `images` in the type) carries the `![Slide N]` links; `linkSlides` removed. Fixes the Android `.zip` write-failure fallback writing an `.md` with links to missing pictures
 - 2026-12-27 · claude (project thread) · the built-in sample closes when a link is shared into the app (`sample.openedWith` in `HomeScreen.tsx`) or a run is opened from History; before, it stayed up over the intake and hid the link
 - 2026-12-27 · frontend agent · tab row edge fade is a mask on the list (only the side with more, bottom 6px kept solid); scroll-edge tracking moved to `application/useScrollEdges.ts`, shared with the landing's sample card
+- 2026-12-27 · frontend agent · `.result-title` (the video title) uses `text-wrap: balance`

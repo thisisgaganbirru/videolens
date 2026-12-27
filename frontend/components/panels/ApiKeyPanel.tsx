@@ -142,7 +142,7 @@ export default function ApiKeyPanel({
       <header className="view-head">
         <h1 className="view-title">Gemini key</h1>
         <p className="view-lede">
-          Optional. VideoLens works without a key. Runs on your own Gemini key don&apos;t count
+          Optional. VideoLens works without a key. Runs on your own Gemini key don’t count
           toward your daily runs. The key is saved in this browser only.
         </p>
       </header>
@@ -206,7 +206,7 @@ export default function ApiKeyPanel({
             agreement: no checkbox, by the owner's choice. */}
         <p id={helpId} className="key-help">
           Your key is saved only on this device. VideoLens passes it to Google for your own runs
-          and never stores it. You&apos;re responsible for your key and any usage on your Google
+          and never stores it. You’re responsible for your key and any usage on your Google
           account. By saving a key you agree to the{" "}
           <a className="text-link" href="/terms">
             Terms

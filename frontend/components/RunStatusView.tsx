@@ -187,7 +187,7 @@ const FRAME_CAPTION: Record<FrameState, string> = {
   failed: "Stopped here",
   lost: "Waiting for connection",
   /* Captions route only: the download failed but the run carried on. */
-  missed: "Couldn't download",
+  missed: "Couldn’t download",
   skipped: "Skipped",
 };
 
@@ -345,7 +345,7 @@ export default function RunStatusView({
 
   const title =
     mode === "failed"
-      ? "That didn't work"
+      ? "That didn’t work"
       : mode === "lost"
         ? serverTrouble
           ? "The server is having trouble"
@@ -366,7 +366,7 @@ export default function RunStatusView({
         : mode === "queued"
           ? "Your run is in line and starts in a moment. You can leave this open."
           : captionsRoute
-            ? "We couldn't download the video, so we are using its captions only. Results may have less detail."
+            ? "We couldn’t download the video, so we are using its captions only. Results may have less detail."
             : progress.lede;
 
   /* One sentence per state change. While the connection is lost it changes
@@ -447,7 +447,7 @@ export default function RunStatusView({
               ? error || "The run stopped before it could finish."
               : serverTrouble
                 ? `The server is having trouble right now. ${countdown}`
-                : `We can't reach the server right now. ${countdown}`}
+                : `We can’t reach the server right now. ${countdown}`}
           </p>
           {/* Refinement 9 (item 8). Only when the server's re-read count is
               back to its pre-submit value. Always in the DOM on a failed run,
@@ -455,7 +455,7 @@ export default function RunStatusView({
               finishes a moment after the failure is shown). */}
           {mode === "failed" ? (
             <p className="run-refund" aria-live="polite">
-              {freeRunRefunded ? "This didn't use one of your runs." : null}
+              {freeRunRefunded ? "This didn’t use one of your runs." : null}
             </p>
           ) : null}
           <div className="run-actions">

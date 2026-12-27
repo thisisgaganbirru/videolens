@@ -50,7 +50,7 @@ export interface HistoryEntry extends RunSummary {
   slide_kinds?: SlideKind[] | null;
 }
 
-const STORAGE_MESSAGE = "History can't be saved in this browser.";
+const STORAGE_MESSAGE = "History can’t be saved in this browser.";
 const UNKNOWN_MESSAGE = "History could not be read from this browser.";
 
 /* Refinement 9 (item 10): a link run that failed before the server sent any

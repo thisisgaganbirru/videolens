@@ -15,7 +15,8 @@ which decides most of what follows.
 **`domain/`** — pure types. `entities.ts` (run, analysis, history, capability
 and free-run shapes), `errors.ts` (`ApiError` with `status`/`code`,
 `NetworkError`, `StorageUnavailableError`), `platforms.ts` (platform names
-and host → platform), `ports.ts` (the interfaces below).
+and host → platform), `mediaLink.ts` (`parseMediaLink`: the link to send from
+what was pasted in the link field), `ports.ts` (the interfaces below).
 
 **`infrastructure/`** — one adapter per external system.
 
@@ -175,3 +176,4 @@ scale into the WebView before first paint).
 - 2026-11-21 · Claude (frontend agent) · `ServerAuthState` gains `degraded`; `ServerAuthStatus.requestReport`/`setReader` (wired in `container.ts`); `CapabilitiesGateway.subscribe` and a shared in-flight read; `ANONYMOUS_OWNER` now in `domain/entities.ts`
 - 2026-11-21 · Claude (frontend agent) · `HistoryStore.update(patch, when)`, per-viewer cap, `isVisibleOwner` in domain; `removeOwnedBy` now only for account deletion
 - 2026-11-22 · frontend agent · `AuthRedirectBrowser` port + `SystemAuthBrowser` adapter (`authBrowser.ts`) for Google sign-in, injected into `buildAuthSession`; hooks `useGoogleSignIn`/`useGoogleReturnLanding`; see docs/frontend/auth-sign-in.md
+- 2026-12-27 · frontend agent · `domain/mediaLink.ts` (`parseMediaLink`), pure, used by `UploadForm`

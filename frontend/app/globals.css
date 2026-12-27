@@ -179,7 +179,8 @@ h3 {
   /* Columns that line up with the nav rather than with the scroller's
      narrower content box (2026-12-27). A narrow column takes the shared
      --column-width and is offset from the shell's content edge by half of
-     what is left, so it is centred on the nav's centre line; the landing and
+     what is left, so it is centred on the nav's centre line (Gemini key and
+     Releases keep their own 43.5rem through --frame-measure); the landing and
      MCP pages set the full --frame-content width the same way in their own
      sheets. The end margin is written out (`100%` minus the rest) so that it
      goes negative by the scrollbar's width when it has to: an implicit used
@@ -187,8 +188,10 @@ h3 {
      column as horizontal overflow (measured: 15px of sideways scroll at
      1440). With no classic scrollbar this is exactly `margin-inline: auto`. */
   .intake-layout,
-  .legal-page {
-    --frame-column: min(var(--column-width), var(--frame-content));
+  .legal-page,
+  .key-page,
+  .releases {
+    --frame-column: min(var(--frame-measure, var(--column-width)), var(--frame-content));
     --frame-start: calc((var(--frame-content) - var(--frame-column)) / 2);
     width: var(--frame-column);
     max-width: none;
@@ -1825,6 +1828,7 @@ h3 {
     line-height: 1.15;
     letter-spacing: -0.01em;
     color: var(--color-ink);
+    text-wrap: balance;
   }
   /* Refinement 11 (D-R10-2): the row wraps. At 320-360 px with large text
      the icons plus "Download .md" are wider than the card, and the pill used
@@ -2503,9 +2507,11 @@ h3 {
      on a phone and ~64px at 1280, as the boards measure. */
   .key-page,
   .releases {
-    width: 100%;
-    max-width: 43.5rem;
-    margin-inline: auto;
+    /* Their own width, on the same nav-centred line as Analyze, Privacy
+       and Terms (2026-12-27; width and centring are set in the SHELL
+       block). With `margin-inline: auto` they sat 7px left of Analyze at
+       1440, centred in the scroller's box, which the scrollbar narrows. */
+    --frame-measure: 43.5rem;
   }
   /* Privacy and Terms take the shared narrow column (--column-width, the
      intake's 46rem, 2026-12-27; width and centring are set with the intake's
@@ -3783,6 +3789,12 @@ h3 {
     line-height: 1.65;
     color: var(--color-ink-2);
   }
+  /* A clause in several paragraphs (LegalSection's `paragraphs`): a blank
+     half-line between them, well under the 1.875rem between sections, so
+     they still read as one clause. */
+  .legal-text + .legal-text {
+    margin-top: 0.75rem;
+  }
   /* A long address must wrap on a narrow phone rather than widen the page. */
   .contact-address {
     overflow-wrap: anywhere;
@@ -5057,6 +5069,7 @@ h3 {
     line-height: 1.1;
     letter-spacing: -0.01em;
     color: var(--color-ink);
+    text-wrap: balance;
   }
   .run-lede {
     margin: var(--space-xs) 0 0;

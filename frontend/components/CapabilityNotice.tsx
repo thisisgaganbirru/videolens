@@ -178,7 +178,7 @@ export default function CapabilityNotice({ report }: { report: CapabilityReport 
         </ul>
         {anyUnchecked && (
           <p className="cap-legend">
-            “Not checked” means read from this server&apos;s settings, not tested against the live
+            “Not checked” means read from this server’s settings, not tested against the live
             service.
           </p>
         )}

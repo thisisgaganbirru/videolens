@@ -865,6 +865,20 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - `/privacy`, `/terms` and the 404 each set their own link preview
   (`seo-and-discovery.md`); the 404's has no address.
 
+## Paragraphs and curly quotes (2026-12-27)
+
+- `LegalSection` takes `children` or `paragraphs?: React.ReactNode[]`; each
+  entry renders as its own `<p className="legal-text">` (never nested `<p>`).
+  `.legal-text + .legal-text` gets `margin-top: 0.75rem`.
+- Privacy "Signing in" is 6 paragraphs, Terms "Plus" is 5. No words were
+  changed: the innerText of every section, whitespace-normalised and with ’
+  read as ', has the same SHA-256 before and after (privacy
+  `4b937dd4…`, 5608 chars; terms `df7a6820…`, 2428 chars). Effective dates and
+  `videolens-media-terms-v4` are unchanged.
+- Apostrophes on both pages (and `/offline`, the 404) are now ’ instead of
+  `&apos;`.
+- `/contact` uses the shared narrow column: 352 to 1088 at 1440, like Analyze.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported privacy/terms/offline off the Midnight Glass classes
@@ -900,3 +914,4 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - 2026-12-26 · Claude (run media) · Privacy, Information retained: pictures an API client asks for are kept for the same hour. Effective date and terms key unchanged (owner to decide)
 - 2026-12-27 · frontend agent · Privacy/Terms column 46rem centred on the nav; 404 buttons share one width when stacked; own link previews for Privacy, Terms and the 404
 - 2026-12-27 · claude (project thread) · new `/contact` page in `LegalShell` (its `effective` prop is now `subtitle`), linked from the footer and the More sheet; Privacy's Contact placeholder replaced; both read `CONTACT_EMAIL`, still unset
+- 2026-12-27 · frontend agent · Privacy "Signing in" and Terms "Plus" split into paragraphs (`LegalSection` `paragraphs`), text proven unchanged; curly apostrophes

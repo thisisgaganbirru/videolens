@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import ContactLink from "@/components/ContactLink";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
 import { CONTACT_EMAIL } from "@/components/contactAddress";
 
+const DESCRIPTION = "How to get in touch about VideoLens AI: questions, problems, feedback and privacy requests.";
+
 export const metadata: Metadata = {
   title: "Contact",
-  description: "How to get in touch about VideoLens AI: questions, problems, feedback and privacy requests.",
+  description: DESCRIPTION,
   alternates: { canonical: "/contact" },
+  /* Its own card, so a shared /contact link does not preview as the home
+     page (2026-12-27). Neither the card nor its alt names an email address:
+     there is none yet. */
+  ...socialCard({
+    title: "Contact · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/contact",
+    image: "/og/contact.png",
+    alt: "Contact VideoLens AI. Questions, problems, feedback.",
+  }),
 };
 
 export default function ContactPage() {

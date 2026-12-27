@@ -11,6 +11,7 @@ import { goToMainTab, mainTabHref } from "@/application/useMainTab";
 import { FALLBACK_LIMITS, durationLabel } from "@/application/useMediaLimits";
 import { ACCOUNT_FREE_RUNS_PER_DAY, PAID_RUNS_PER_DAY } from "@/application/accountAllowance";
 import { isPlainLeftClick } from "@/components/navClick";
+import { parseMediaLink } from "@/domain/mediaLink";
 import { MEDIA_FILE_ACCEPT, readTermsAccepted, writeTermsAccepted } from "@/components/mediaTerms";
 
 /** Something the shell hands the freshly mounted intake (refinement 9): a file
@@ -98,15 +99,12 @@ function validateFile(file: File, maxFileSizeMb: number): string | null {
   return null;
 }
 
-function validateUrl(value: string): string | null {
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-    return null;
-  } catch {
-    return "Enter a valid public HTTP or HTTPS URL.";
-  }
-}
+/* What the link field says when parseMediaLink finds nothing to send. */
+const LINK_MESSAGES = {
+  empty: "Paste a link to analyze.",
+  scheme: "Only web links (http or https) can be analyzed.",
+  none: "That doesn’t look like a link. Paste a public video link.",
+} as const;
 
 /* How long the length check may hold the submit. A file the browser cannot
    decode (or a WebView that never fires either event) is not refused: the
@@ -277,25 +275,28 @@ export default function UploadForm({
   const submitUrl = (event: FormEvent) => {
     event.preventDefault();
     if (blocked) return;
-    const value = url.trim();
     /* The button stays enabled with an empty field, as drawn on Main.png: a
        greyed-out primary action gives no reason, an error on press does.
        Every check runs and every failure shows at once (refinement 6,
-       INT-04); focus goes to the first one in DOM order. */
+       INT-04); focus goes to the first one in DOM order.
+       2026-12-27: the field takes what people paste, a link without
+       https:// or a share caption with a link in it; parseMediaLink picks the
+       link out (domain/mediaLink.ts). */
+    const link = parseMediaLink(url);
     const next: FieldErrors = {};
-    if (!value) next.url = "Paste a link to analyze.";
-    else {
-      const validationError = validateUrl(value);
-      if (validationError) next.url = validationError;
-    }
+    if (!link.ok) next.url = LINK_MESSAGES[link.reason];
     if (!acceptedTerms) next.terms = TERMS_MESSAGE;
     if (next.url || next.terms) {
       showErrors(next);
       return;
     }
+    if (!link.ok) return;
+    /* The field shows the link that is sent, so nobody wonders what part of
+       a caption was analyzed. It stays there if the submit is refused. */
+    setUrl(link.url);
     clearError();
     setPendingKind("url");
-    onSubmit({ url: value });
+    onSubmit({ url: link.url });
   };
 
   const rejectUnaccepted = useCallback(() => {
