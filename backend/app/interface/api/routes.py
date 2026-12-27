@@ -8,6 +8,7 @@ from ...domain.entities import (
     ApiKey,
     BillingPrices,
     CapabilityReport,
+    InstagramReelPage,
     Price,
     Principal,
     ReleaseIndex,
@@ -20,11 +21,12 @@ from ...domain.run_facts import describe_run
 from .dependencies import (
     get_optional_signed_in_principal,
     get_principal,
+    get_run_creator,
     get_signed_in_principal,
     require_person,
     require_person_even_if_deleted,
 )
-from .rate_limiter import client_ip, limiter
+from .rate_limiter import client_ip, limiter, not_on_paid_plan, on_paid_plan
 from .schemas import (
     AccountDeletionResponse,
     AccountResponse,
@@ -43,9 +45,12 @@ from .schemas import (
     FreeRunsResponse,
     LimitsResponse,
     MediaLimitsResponse,
+    PaidLimitsResponse,
     PriceResponse,
     RunCreateResponse,
+    RunImageResponse,
     RunListResponse,
+    RunMediaResponse,
     RunStatusResponse,
     RunSummary,
     SavedHistoryResponse,
@@ -167,21 +172,30 @@ async def limits(request: Request, response: Response) -> LimitsResponse:
             max_file_size_mb=resolver.signed_in_byok.max_file_size_mb,
         ),
         # Listed whether or not billing is on: the paid plan's own numbers.
-        paid=MediaLimitsResponse(
+        paid=PaidLimitsResponse(
             max_duration_seconds=resolver.paid.max_duration_seconds,
             max_file_size_mb=resolver.paid.max_file_size_mb,
+            runs_per_day=container.billing.paid_runs_per_day,
         ),
     )
 
 
+# Runs one caller may start per hour. Exactly one of the two applies: the paid
+# plan has its own, never below everyone else's.
+_RUN_LIMIT = f"{container.settings.rate_limit_per_hour}/hour"
+_PAID_RUN_LIMIT = f"{max(container.settings.rate_limit_per_hour, container.settings.paid_rate_limit_per_hour)}/hour"
+
+
 @router.post("/api/runs", response_model=RunCreateResponse, status_code=202)
-@limiter.limit(f"{container.settings.rate_limit_per_hour}/hour")
+@limiter.limit(_RUN_LIMIT, exempt_when=on_paid_plan)
+@limiter.limit(_PAID_RUN_LIMIT, exempt_when=not_on_paid_plan)
 async def create_run(
     request: Request,
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
-    principal: Principal = Depends(get_principal),
+    include_media: bool = Form(default=False),
+    principal: Principal = Depends(get_run_creator),
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
     run = await container.create_run_use_case.execute(
@@ -192,6 +206,7 @@ async def create_run(
         gemini_api_key=gemini_api_key,
         device_token=request.headers.get("x-device-token"),
         client_ip=client_ip(request),
+        include_media=include_media,
     )
     return RunCreateResponse(run_id=run.run_id, status=run.status)
 
@@ -259,6 +274,43 @@ async def get_run(
         ),
         usage=run.usage,
     )
+
+
+@router.get("/api/runs/{run_id}/media", response_model=RunMediaResponse)
+@limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
+async def get_run_media(
+    request: Request,
+    run_id: str,
+    principal: Principal = Depends(get_principal),
+) -> RunMediaResponse:
+    """The pictures behind a finished run created with `include_media`: key
+    frames of a video, or every slide of a carousel (docs/backend/run-media.md).
+    A read: it never counts as a run."""
+    run, media = await container.get_run_media_use_case.execute(run_id, principal)
+    return RunMediaResponse(
+        run_id=run.run_id,
+        status=run.status,
+        kind=media.kind.value if media else None,
+        images=[
+            RunImageResponse(index=item.index, kind=item.kind.value, at_seconds=item.at_seconds, image=item.image)
+            for item in (media.images if media else [])
+        ],
+    )
+
+
+@router.get("/api/instagram/accounts/{username}/reels", response_model=InstagramReelPage)
+@limiter.limit(f"{container.settings.instagram_lookups_per_hour}/hour")
+async def list_account_reels(
+    request: Request,
+    username: str,
+    posts: int = Query(default=25, ge=1, le=50),
+    cursor: str | None = Query(default=None, max_length=512),
+    principal: Principal = Depends(get_signed_in_principal),
+) -> InstagramReelPage:
+    """The reels among an Instagram business or creator account's latest
+    `posts` posts (docs/backend/instagram-accounts.md). Signed in or an API
+    key only: Meta's quota is shared. Analyse one with `POST /api/runs`."""
+    return await container.list_account_reels_use_case.execute(username, posts=posts, cursor=cursor)
 
 
 @router.get("/api/me", response_model=AccountResponse)

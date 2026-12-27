@@ -8,11 +8,12 @@ from ..domain.entities import (
     MediaSlide,
     MediaVisuals,
     Run,
+    RunMedia,
     RunStatus,
     TokenUsageMeter,
     VideoAnalysis,
 )
-from ..domain.entitlements import MediaLimits, MediaTier
+from ..domain.entitlements import MediaLimits, MediaTier, duration_over_limit_message
 from ..domain.errors import (  # the two messages are re-exported for callers and tests
     BYOK_KEY_EXPIRED_MESSAGE,
     RUN_INTERRUPTED_MESSAGE,
@@ -33,8 +34,9 @@ from ..domain.ports import (
     ResourceLinker,
     RunRepository,
     SpendCap,
+    YoutubeLinks,
 )
-from ..domain.resource_links import apply_resource_links
+from ..domain.resource_links import apply_resource_links, youtube_video_id, youtube_watch_url
 from .billing import ExtraRunBilling
 from .entitlements import EntitlementResolver
 from .free_run_holds import settle_free_run_holds, settle_spend_hold
@@ -118,6 +120,7 @@ class ProcessRunUseCase:
         extra_runs: ExtraRunBilling | None = None,
         history: SavedHistory | None = None,
         spend_cap: SpendCap | None = None,
+        youtube: YoutubeLinks | None = None,
     ) -> None:
         self._runs = runs
         self._media = media
@@ -137,6 +140,9 @@ class ProcessRunUseCase:
         self._history = history
         # None (tests, older wiring) = daily cap units are never handed back.
         self._spend_cap = spend_cap
+        # None (YOUTUBE_LINKS=download, tests, older wiring) = every link is
+        # downloaded.
+        self._youtube = youtube
         # Runs this worker already settled as billed (`_bill_extra_run`), so
         # the closing `_settle_extra_run` does not settle them again.
         self._billed: set[str] = set()
@@ -202,6 +208,77 @@ class ProcessRunUseCase:
         except Exception:  # noqa: BLE001
             logger.exception("Could not write resource links into the notes")
             return result
+
+    async def _wants_media(self, run_id: str) -> bool:
+        run = await self._runs.get(run_id)
+        return run is not None and run.include_media
+
+    async def _analyze_youtube(
+        self,
+        run_id: str,
+        source_url: str,
+        gemini_api_key: str | None,
+        limits: MediaLimits | None,
+        reached: _GeminiReached,
+        usage: TokenUsageMeter,
+    ) -> bool:
+        """Let Gemini open a public YouTube video itself, with nothing
+        downloaded (docs/backend/youtube-links.md).
+
+        Returns True when the run was completed. False, having spent
+        nothing, when the link is not a YouTube video or Gemini cannot read
+        it, so the caller downloads it. Raises MediaValidationError or
+        LongRunInProgressError, before any analysis, for a video this run
+        may not have.
+        """
+        video_id = youtube_video_id(source_url) if self._youtube is not None else None
+        if video_id is None:
+            return False
+        limits_in_force = self._youtube.limits(limits)
+        cap = limits_in_force.max_duration_seconds
+        url = youtube_watch_url(video_id)
+        duration = await self._analysis.measure_link(url, cap, api_key=gemini_api_key)
+        if duration is None:
+            # Without a length the limits cannot be kept; a download has one.
+            return False
+        if duration > cap:
+            raise MediaValidationError(duration_over_limit_message(duration, limits_in_force))
+        await self._claim_long_run(run_id, limits, duration, None)
+
+        async def on_stage(stage: str) -> None:
+            await self._runs.set_stage(run_id, stage)
+
+        visuals: asyncio.Task[MediaVisuals] | None = None
+        try:
+            details = await self._youtube.details(video_id, source_url)
+            visuals = self._start_visuals(thumbnail_urls=details.thumbnail_urls)
+            await self._ensure_not_ended(run_id)
+            reached.value = True
+            context = _analysis_context(run_id, limits, duration, usage)
+            result = await self._analysis.analyze_link(
+                url,
+                cap,
+                on_stage=on_stage,
+                api_key=gemini_api_key,
+                metadata=details.metadata,
+                context=context,
+            )
+            if result is None:
+                reached.value = False
+                return False
+            await self._runs.set_source_metadata(run_id, details.metadata)
+            # An estimate, so no fractions that would pass for a measurement.
+            await self._record_duration(run_id, float(max(1, round(duration))))
+            result = await self._with_links(result, gemini_api_key, context)
+            await self._record_visuals(run_id, visuals)
+            if not await self._runs.set_result(run_id, result, usage=usage.total):
+                raise await self._ended_elsewhere(run_id)
+            await self._bill_extra_run(run_id)
+            await self._save_to_history(run_id, source_url)
+            logger.info("Run %s: YouTube video analyzed from its link", run_id)
+            return True
+        finally:
+            await self._discard_visuals(visuals)
 
     async def _analyze_captions(
         self,
@@ -314,8 +391,34 @@ class ProcessRunUseCase:
         except Exception:
             logger.exception("Could not record visuals for run %s", run_id)
 
+    async def _start_media(
+        self, run_id: str, media_path: str, duration_seconds: float | None, slides: tuple[MediaSlide, ...]
+    ) -> "asyncio.Task[RunMedia | None] | None":
+        """Make the frames or slides `/media` returns, alongside the analysis
+        and from the source file, when the caller asked for them."""
+        run = await self._runs.get(run_id)
+        if run is None or not run.include_media:
+            return None
+        return asyncio.create_task(
+            self._media.capture_media(media_path=media_path, duration_seconds=duration_seconds, slides=slides)
+        )
+
+    async def _record_media(self, run_id: str, task: "asyncio.Task[RunMedia | None] | None") -> None:
+        # Stored before the run is marked complete, so a client that sees
+        # `complete` can read them at once. Never fails the run.
+        if task is None:
+            return
+        try:
+            media = await task
+            if media is not None:
+                await self._runs.set_media(run_id, media)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Could not record the pictures for run %s", run_id)
+
     @staticmethod
-    async def _discard_visuals(task: "asyncio.Task[MediaVisuals] | None") -> None:
+    async def _discard_visuals(task: "asyncio.Task[MediaVisuals] | asyncio.Task[RunMedia | None] | None") -> None:
         """Stop an unfinished capture before the run directory it reads from
         is deleted (the failure and cancellation paths)."""
         if task is None:
@@ -476,6 +579,7 @@ class ProcessRunUseCase:
         # Empty for one media file, which keeps the single-file path.
         slides: tuple[MediaSlide, ...] = ()
         visuals: asyncio.Task[MediaVisuals] | None = None
+        pictures: asyncio.Task[RunMedia | None] | None = None
         # True only when a link run is turned away before any analysis: the
         # link could not be fetched, or it was fetched and then failed the
         # duration cap. Nothing reached Gemini, so a free run it took is
@@ -509,9 +613,27 @@ class ProcessRunUseCase:
         try:
             if source_url and not source_key:
                 await self._runs.set_stage(run_id, "downloading")
+                # A caller that asked for frames needs the file, so for them
+                # the download goes first and Gemini's own reading second.
+                wants_media = await self._wants_media(run_id)
+
+                async def read_by_gemini() -> bool:
+                    nonlocal rejected_before_analysis
+                    try:
+                        return await self._analyze_youtube(
+                            run_id, source_url, gemini_api_key, limits, reached, usage
+                        )
+                    except (MediaValidationError, LongRunInProgressError):
+                        rejected_before_analysis = True
+                        raise
+
+                if not wants_media and await read_by_gemini():
+                    return
                 try:
                     downloaded = await self._media.download_url(run_id, source_url, limits)
                 except MediaValidationError as exc:
+                    if wants_media and await read_by_gemini():
+                        return
                     # Every download route failed. Captions are served by a
                     # different pipeline on these platforms, so they are often
                     # still reachable when the media bytes are not - a real
@@ -586,6 +708,7 @@ class ProcessRunUseCase:
                 # Local-mode upload: probed at intake, so no duration here and
                 # the frame grab uses its ~1s default.
                 visuals = self._start_visuals(media_path=saved_path)
+            pictures = await self._start_media(run_id, saved_path, media_seconds, slides)
 
             # Checkpoints before the two costly steps: a long download or
             # re-encode can outlast the stale-run threshold.
@@ -624,6 +747,7 @@ class ProcessRunUseCase:
                 )
             result = await self._with_links(result, gemini_api_key, context)
             await self._record_visuals(run_id, visuals)
+            await self._record_media(run_id, pictures)
             if not await self._runs.set_result(run_id, result, usage=usage.total):
                 # The stale-run check failed it while Gemini was working. The
                 # client was already told it failed and stopped polling, so
@@ -683,6 +807,7 @@ class ProcessRunUseCase:
             await self._runs.set_error(run_id, "The analysis didn't finish. Please try again.")
         finally:
             await self._discard_visuals(visuals)
+            await self._discard_visuals(pictures)
             if resumable:
                 # The retry settles the free run, the extra run and the
                 # long-run slot, and deletes the source, exactly once, as any

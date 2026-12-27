@@ -377,6 +377,9 @@ export interface MediaLimitsTable {
   /** The paid plan's limits, which need no key; null from a server that does
    *  not report them (then the paid plan gets the other tiers' rules). */
   paid: MediaLimits | null;
+  /** The paid plan's included runs a day; null from a server that does not
+   *  report it. */
+  paidRunsPerDay: number | null;
 }
 
 /* ---- billing (2026-11-13, "Level 3, one paid plan") ----

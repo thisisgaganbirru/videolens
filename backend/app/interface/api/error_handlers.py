@@ -30,6 +30,9 @@ from ...domain.errors import (
     DeviceTokenInvalidError,
     ForbiddenError,
     FreeRunsExhaustedError,
+    InstagramAccountNotFoundError,
+    InstagramAccountsError,
+    InstagramLookupInvalidError,
     AnalysisUnavailableError,
     InvalidSourceError,
     LongRunInProgressError,
@@ -138,6 +141,21 @@ def register_error_handlers(app: FastAPI) -> None:
         status_code = next((code for kind, code in _BILLING_STATUS.items() if isinstance(exc, kind)), 503)
         return JSONResponse(status_code=status_code, content={"detail": str(exc), "code": exc.code})
 
+    async def instagram_error(request: Request, exc: Exception) -> JSONResponse:
+        assert isinstance(exc, InstagramAccountsError)
+        if exc.log_detail:
+            logger.warning("Instagram lookup failed: %s", exc.log_detail)
+        status_code = 503
+        if isinstance(exc, InstagramLookupInvalidError):
+            status_code = 400
+        elif isinstance(exc, InstagramAccountNotFoundError):
+            status_code = 404
+        return JSONResponse(
+            status_code=status_code,
+            content={"detail": str(exc), "code": exc.code},
+            headers=retry_after_headers(exc),
+        )
+
     async def webhook_signature(request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": "Invalid signature.", "code": "invalid_signature"})
 
@@ -177,6 +195,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AccountPendingDeletionError, account_pending_deletion)
     app.add_exception_handler(AccountRestoreClosedError, restore_closed)
     app.add_exception_handler(BillingError, billing_error)
+    app.add_exception_handler(InstagramAccountsError, instagram_error)
     app.add_exception_handler(WebhookSignatureError, webhook_signature)
     app.add_exception_handler(ExtraRunsCapReachedError, extra_runs_cap)
     app.add_exception_handler(SubscriptionCancelFailedError, subscription_cancel_failed)

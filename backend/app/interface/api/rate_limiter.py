@@ -47,6 +47,16 @@ def quota_key(request: Request) -> str:
     return quota_key_from_headers(request.headers.get("authorization", ""), ip)
 
 
+def on_paid_plan(request: Request) -> bool:
+    """Whether `dependencies.get_run_creator` found the caller on the paid
+    plan. False when it did not run or could not tell."""
+    return getattr(request.state, "paid_plan", False) is True
+
+
+def not_on_paid_plan(request: Request) -> bool:
+    return not on_paid_plan(request)
+
+
 # Redis-backed so the limit holds across worker processes/replicas, not just
 # in one process's memory. Falls back to in-memory storage when no Redis is
 # configured (single-process local/dev runs).

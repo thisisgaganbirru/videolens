@@ -98,12 +98,14 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with self.assertRaises(MediaValidationError) as caught:
-            await self.resolver.fetch("run-1", "https://cdn.test/clip.mp4")
+            await self.resolver.fetch("run-1", "https://cdn.test/clip.mp4?sig=s3cret")
 
         # The status code is operator detail, so it belongs in the log rather
         # than on a phone screen.
         self.assertNotIn("404", str(caught.exception))
         self.assertIn("404", caught.exception.log_detail)
+        # Signed links keep their signature out of the log.
+        self.assertNotIn("s3cret", caught.exception.log_detail)
 
     @patch("app.infrastructure.media.net.socket.getaddrinfo", return_value=PUBLIC_ADDRESS)
     @patch("app.infrastructure.media.resolvers.direct_http.urllib.request.build_opener")

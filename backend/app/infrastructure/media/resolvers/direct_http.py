@@ -109,7 +109,8 @@ class DirectHttpResolver:
         except urllib.error.HTTPError as exc:
             raise MediaValidationError(
                 "That link's server refused the download.",
-                log_detail=f"HTTP {exc.code} {exc.reason} for {url}",
+                # No query: it can carry a signature (Meta's video links do).
+                log_detail=f"HTTP {exc.code} {exc.reason} for {url.partition('?')[0]}",
             ) from exc
 
         with response:

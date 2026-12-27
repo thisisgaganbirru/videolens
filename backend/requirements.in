@@ -7,6 +7,11 @@ google-genai>=3.6.1
 slowapi>=0.1.9
 python-dotenv>=1.2.4
 yt-dlp>=2026.10.26
+# Browser impersonation for Instagram's page and API requests only
+# (media/ytdlp_net.py, InstagramImpersonateRH). Without it yt-dlp skips
+# Instagram's logged-out API and scrapes the post page, which Instagram
+# rate-limits hard for datacenter traffic.
+curl_cffi>=0.13,<0.18  # yt-dlp refuses 0.18+ (networking/_curlcffi.py)
 arq>=0.26.3
 boto3>=1.44.6
 PyJWT[crypto]>=2.9

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The Capacitor Android WebView serves the bundled Next.js export from the
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # only, no extra call. "off": no links (the notes' markers are still
     # removed).
     resource_links: Literal["off", "search", "verified"] = "verified"
+    # How a YouTube link is analyzed (docs/backend/youtube-links.md).
+    # "gemini": Gemini opens the public video itself, and the download is the
+    # fallback. "download": always download, as before.
+    youtube_links: Literal["gemini", "download"] = "gemini"
     # At most this many resources a run are looked up; the rest get search
     # links. Bounds the grounded queries (billed per query) and the checks.
     resource_links_max: int = Field(default=10, ge=0, le=25)
@@ -235,10 +239,15 @@ class Settings(BaseSettings):
     # /app?view=account&billing=success|cancel.
     billing_return_origin: str = ""
     # Shared-key runs included per UTC day on the paid plan (owner decision
-    # 2026-11-14: 30 a day; it was PAID_RUNS_PER_MONTH=100, which is no
+    # 2026-12-26: 60 a day, was 30. The older PAID_RUNS_PER_MONTH is no
     # longer read). Counted on the account's daily row, the same one the
     # free plan uses. Runs past it are extra runs, billed after success.
-    paid_runs_per_day: int = 30
+    paid_runs_per_day: int = 60
+    # Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
+    # At least PAID_RUNS_PER_DAY, so the hourly limit never stands between a paid
+    # account and its included runs. A value at or below RATE_LIMIT_PER_HOUR
+    # means RATE_LIMIT_PER_HOUR: the paid plan is never the slower one.
+    paid_rate_limit_per_hour: int = 60
     # Media limits on the paid plan, with or without the person's own key.
     # <= 0 = the SIGNED_IN_BYOK_* values; never below the standard limits.
     paid_max_duration_seconds: int = 0
@@ -261,6 +270,22 @@ class Settings(BaseSettings):
 
     github_repo: str = "thisisgaganbirru/videolens"
     github_token: str = ""
+
+    # Listing an Instagram account's reels through Meta's official API
+    # (docs/backend/instagram-accounts.md). Off unless the token and the user
+    # id are both set. SecretStr, so printing the settings never shows them.
+    instagram_graph_token: SecretStr = SecretStr("")
+    # The numeric id of our own Instagram business account, the one asking.
+    instagram_business_user_id: str = ""
+    # Optional: signs each call (appsecret_proof), so a stolen token alone is
+    # useless once "Require app secret" is on in the Meta app's settings.
+    meta_app_secret: SecretStr = SecretStr("")
+    # Lookups per account per hour. Meta's quota is shared by every caller.
+    instagram_lookups_per_hour: int = Field(default=30, ge=1)
+    # A reel from a lookup is downloaded from Meta's own link. When Meta gives
+    # none: True = yt-dlp with the reel's address, False = the run fails.
+    # Read by the worker. Links nobody looked up always use yt-dlp.
+    instagram_ytdlp_fallback: bool = True
 
     ytdlp_cookies_file: str = ""
     ytdlp_cookies_from_browser: str = ""

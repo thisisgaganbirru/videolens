@@ -162,6 +162,7 @@ class CreateRunUseCase:
         gemini_api_key: str | None,
         device_token: str | None = None,
         client_ip: str = "",
+        include_media: bool = False,
     ) -> Run:
         if not accept_terms:
             raise TermsNotAcceptedError("Accept the media-use terms before analysis.")
@@ -209,6 +210,7 @@ class CreateRunUseCase:
                 source_url=source_url,
                 gemini_api_key=gemini_api_key,
                 limits=limits,
+                include_media=include_media,
                 # Paid runs are paid for (included in the plan, or billed as
                 # an extra run), so the shared cap on free spend does not
                 # apply to them (docs/backend/billing.md). Complimentary Plus
@@ -336,6 +338,7 @@ class CreateRunUseCase:
         gemini_api_key: str | None,
         limits: MediaLimits | None = None,
         exempt_daily_cap: bool = False,
+        include_media: bool = False,
     ) -> Run:
         # BYOK runs skip the daily budget too: it exists purely to bound our
         # own Gemini spend. So do paid runs (`exempt_daily_cap`).
@@ -365,6 +368,7 @@ class CreateRunUseCase:
                 source_url=source_url,
                 gemini_api_key=gemini_api_key,
                 limits=limits,
+                include_media=include_media,
             )
         except Exception:
             if spend is not None:
@@ -400,6 +404,7 @@ class CreateRunUseCase:
         source_url: str | None,
         gemini_api_key: str | None,
         limits: MediaLimits | None,
+        include_media: bool = False,
     ) -> Run:
         saved = None
         source_key = None
@@ -432,6 +437,7 @@ class CreateRunUseCase:
                 # So the worker can save a paid account's result once the run
                 # completes (docs/backend/saved-history.md).
                 account_id=principal.account_id,
+                include_media=include_media,
             )
             await self._queue.enqueue(
                 run_id,

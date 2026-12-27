@@ -29,13 +29,6 @@ venv/
 DATABASE_URL.txt
 *.pw
 
-# The MCP server is parked on the unmerged branch feature/mcp-server on
-# purpose (CLAUDE.md); a local copy left over from that branch stays out of
-# this one. If this file is ever merged into feature/mcp-server, its tracked
-# files stay tracked (ignoring never untracks), but a new file under mcp/
-# there would need `git add -f` or a `!mcp/` line on that branch.
-mcp/
-
 # misc
 .DS_Store
 frontend/android/.gradle/

@@ -37,10 +37,9 @@ Full stack: `cp backend/.env.example backend/.env && docker compose up --build`
 
 ## Things the code does not tell you
 
-- `mcp/` and `.mcp.json` are not on `dev`/`main`. They are parked on the
-  unmerged branch `feature/mcp-server` on purpose (see
-  `docs/engineering-standards.md`). Their absence is not a bug; do not
-  recreate them here. `feat/paid-tier-integration` is parked the same way.
+- `mcp/` is the MCP server for AI agents (`docs/mcp.md`; Node 22+,
+  `npm ci && npm test` in `mcp/`; CI runs both when `mcp/` changes). `feat/paid-tier-integration` is parked on its unmerged branch on
+  purpose; do not recreate it here.
 - History lives in the browser (IndexedDB) for everyone. The server
   forgets a run `RUN_TTL_SECONDS` (1 hour) after its last write. The one
   exception (owner decision 2026-11-14, `docs/backend/saved-history.md`):

@@ -54,7 +54,7 @@ The static export (`CAPACITOR_BUILD=true`, `output: "export"`, no
 server serves `index.html` for a path it cannot find, so a request for `/app`
 would get the landing page back. The same script handles that: if the landing
 page is running at a path other than `/` or `/index.html`, and that path is one
-of `/app`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
+of `/app`, `/mcp`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
 **and** the origin is `localhost` with no port (the asset server; live reload
 on `http://localhost:3005` and `next start` never take this branch), it replaces the location with
 `<path>.html` plus the query and hash. `isAppPath()` accepts `/app.html`, and
@@ -74,7 +74,7 @@ segment has no `.`, so on the asset-server origin with native reported:
 | Path (trailing `/` ignored) | Result |
 |---|---|
 | `/`, `/index.html` | rule 2 below (to `/app`) |
-| `/app`, `/privacy`, `/terms`, `/offline` | `<path>.html` + query + hash |
+| `/app`, `/mcp`, `/privacy`, `/terms`, `/offline` | `<path>.html` + query + hash |
 | any other path whose last segment has no `.` | `/404.html` (query and hash dropped) |
 | last segment has a `.` (`/app.html`, `/404.html`, …) | nothing: the real file is running |
 
@@ -165,7 +165,7 @@ changes and brought the new pieces into the editorial system:
   | Prerender, before the reads, server unreachable, limit off | Free runs to start. No account needed. | (blank, height reserved) |
   | Signed out, device allowance known | **3 free runs a day**, no account needed. | Videos up to 3 minutes. [Sign in] for 10 a day. |
   | Signed in, account allowance | **10 free runs a day** with your account. | Videos up to N minutes. |
-  | Paid plan | **30 runs a day** on your plan. (2026-11-14; was 100 a month) | Videos up to N minutes. |
+  | Paid plan | **60 runs a day** on your plan. (2026-12-26; was 30, before that 100 a month) | Videos up to N minutes. |
   | Key saved in this browser | Runs use the Gemini key saved in this browser. | Videos up to N minutes. |
 
   "3 a day" and "10 a day" side by side make the two tiers read as two
@@ -259,4 +259,5 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-11-14 · frontend agent · daily account allowance: signed-out line two "Sign in for 10 a day.", signed-in line "10 free runs a day with your account." (period from the server's `period`); fallback and reserved height unchanged; nav label "Get 10 free runs" / short "Sign up free" kept ("Get 10 free runs a day" would not fit the measured 768-799 bar, and the hero line under it carries the period)
 - 2026-11-14 · frontend agent · paid line reads "30 runs a day on your plan." from the server's `limit`/`period` (no change in `LandingAllowance`; a missing `period` now reads as a day for paid too)
 - 2026-11-14 · frontend agent · UX fix spec batch a: key line "saved in this browser"; "Your files" says the video is deleted when the run finishes and the result is kept up to an hour; third card is "When today's runs are used" / "They come back every day. To keep going sooner, use your own Gemini key." with link "Use your own Gemini key"; meta description tail "Free runs every day, no account needed."
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-27 · Antigravity · UX audit pass: `SampleResult` now defaults to `TL;DR` (with Key takeaway + summary paragraph) to match `ResultsView`; removed unlinked "on Plus" mentions from the landing "What you get" footnote (`Your files`, `Your history`)

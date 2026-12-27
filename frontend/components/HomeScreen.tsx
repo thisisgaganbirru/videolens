@@ -569,6 +569,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   handoff={handoff}
                   onHandoffTaken={takeHandoff}
                   limits={mediaLimits.limits}
+                  paidRunsPerDay={mediaLimits.paidRunsPerDay}
                   signInForMinutes={signInForMinutes}
                 />
                 {/* Paid saved history (2026-11-14): for an account that saves

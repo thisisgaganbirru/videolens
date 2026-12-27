@@ -123,6 +123,16 @@ updates:
       # weekly bump. Remove this entry when that migration is picked up.
       - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /mcp
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      mcp-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: pip
     directory: /backend
     target-branch: dev

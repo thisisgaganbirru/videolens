@@ -22,8 +22,10 @@ from .entities import (
     ApiKeyCreated,
     Capability,
     CaptionTrack,
+    LinkDetails,
     FreeRunClaim,
     FreeRunStatus,
+    InstagramReelPage,
     MediaSlide,
     MediaVisuals,
     PendingAccountPurge,
@@ -31,6 +33,7 @@ from .entities import (
     ReleaseIndex,
     ResourceLink,
     Run,
+    RunMedia,
     RunStatus,
     SavedRun,
     SavedRunCursor,
@@ -70,6 +73,7 @@ class RunRepository(Protocol):
         media_tier: str | None = None,
         admitted_byok: bool = False,
         account_id: str | None = None,
+        include_media: bool = False,
     ) -> Run: ...
 
     async def get(self, run_id: str) -> Optional[Run]: ...
@@ -102,6 +106,16 @@ class RunRepository(Protocol):
     async def set_visuals(self, run_id: str, visuals: MediaVisuals) -> None:
         """Record the poster thumbnail and display size. Fields left None are
         left as they were."""
+        ...
+
+    async def set_media(self, run_id: str, media: RunMedia) -> None:
+        """Keep the run's pictures beside its record, for the same time.
+        A no-op when the run is gone."""
+        ...
+
+    async def get_media(self, run_id: str) -> Optional[RunMedia]:
+        """The run's pictures; None when it has none. No access check: go
+        through `GetRunMediaUseCase`."""
         ...
 
     async def set_error(self, run_id: str, error: str) -> bool:
@@ -176,6 +190,18 @@ class MediaProcessor(Protocol):
         Never raises: anything that goes wrong yields None fields."""
         ...
 
+    async def capture_media(
+        self,
+        *,
+        media_path: str,
+        duration_seconds: float | None = None,
+        slides: tuple[MediaSlide, ...] = (),
+    ) -> Optional[RunMedia]:
+        """The run's pictures: every slide of a multi-slide post, else key
+        frames spread over the video at `media_path`. None for audio. Never
+        raises: what cannot be made is left out."""
+        ...
+
 
 class SourceResolver(Protocol):
     """One route to the media behind a URL. Several may exist for the same
@@ -218,6 +244,38 @@ class AnalysisEngine(Protocol):
         api_key: str | None = None,
         context: Optional[AnalysisContext] = None,
     ) -> VideoAnalysis: ...
+
+    async def measure_link(self, url: str, max_seconds: int, api_key: str | None = None) -> Optional[float]:
+        """Roughly how long the video at `url` is, in seconds: above
+        `max_seconds` exactly when the video is longer than that. Free, and
+        nothing is analyzed. None when the engine cannot read the link."""
+        ...
+
+    async def analyze_link(
+        self,
+        url: str,
+        max_seconds: int,
+        on_stage: Optional[StageCallback] = None,
+        api_key: str | None = None,
+        metadata: Optional[SourceMetadata] = None,
+        context: Optional[AnalysisContext] = None,
+    ) -> Optional[VideoAnalysis]:
+        """`analyze_with_retry` for a video the engine opens itself. Never
+        reads past `max_seconds`. None when it refuses the link, which
+        costs nothing."""
+        ...
+
+
+class YoutubeLinks(Protocol):
+    """YouTube videos analyzed from their address, with no download."""
+
+    def limits(self, limits: Optional[MediaLimits]) -> MediaLimits:
+        """The run's own limits, or the deployment's standard ones."""
+        ...
+
+    async def details(self, video_id: str, source_url: str) -> LinkDetails:
+        """Never raises: what YouTube does not say is left out."""
+        ...
 
 
 class ResourceLinker(Protocol):
@@ -607,6 +665,16 @@ class CapabilityProbe(Protocol):
     def name(self) -> str: ...
 
     async def check(self) -> Capability: ...
+
+
+class InstagramAccounts(Protocol):
+    """Where an Instagram account's list of posts comes from. `username` and
+    `cursor` are already validated. Raises `InstagramAccountsError`s only."""
+
+    @property
+    def enabled(self) -> bool: ...
+
+    async def recent_reels(self, username: str, *, posts: int, cursor: str | None) -> InstagramReelPage: ...
 
 
 class ReleaseCatalog(Protocol):
