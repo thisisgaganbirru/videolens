@@ -2545,8 +2545,7 @@ h3 {
 
   /* The centred page column. The title's cap line sits ~32px under the nav
      on a phone and ~64px at 1280, as the boards measure. */
-  .key-page,
-  .releases {
+  .key-page {
     /* Their own width, on the same nav-centred line as Analyze
        (2026-12-27; width and centring are set in the SHELL block). With `margin-inline: auto` they sat 7px left of Analyze at
        1440, centred in the scroller's box, which the scrollbar narrows. */
@@ -2560,6 +2559,13 @@ h3 {
     padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 3.875rem);
     padding-bottom: var(--space-xl);
     min-width: 0;
+  }
+  /* Releases runs the nav's full content width, one line per version
+     (owner, 2026-12-27). Less padding than its siblings, so today's seven
+     versions fit a 726px-high window without scrolling. */
+  .releases {
+    --frame-measure: var(--frame-content);
+    padding-top: clamp(1.875rem, 1.1rem + 3.5vw, 2.75rem);
   }
   /* Privacy, Terms and Contact open with the Back link, so their top
      padding is small (owner, 2026-12-27: the link floated in empty space
@@ -2770,9 +2776,6 @@ h3 {
   @media (min-width: 40rem) {
     .key-card {
       padding: 1.75rem;
-    }
-    .release-card {
-      padding: 1.75rem 1.75rem 1.25rem;
     }
     .key-guide {
       padding: 1.5rem 1.75rem;
@@ -3776,50 +3779,39 @@ h3 {
   }
 
   /* ---- Releases ----
-     One white card per release (Releases*.png): serif version title, the
-     Latest pill on the newest, the date, then what the API can say — the
-     release name when it adds anything, and a link to the notes. */
+     One line per version (owner, 2026-12-27): serif version, what changed,
+     the date, a hairline under each. The whole row is the link. On a phone
+     the line goes under the version and its date. */
   .release-list {
     list-style: none;
-    margin: var(--space-lg) 0 0;
+    margin: 1.25rem 0 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
+    border-top: var(--rule-w) solid var(--color-rule);
   }
-  .release-card {
-    padding: 1.375rem 1.25rem 0.75rem;
-    background: var(--color-surface);
-    border: var(--rule-w) solid var(--color-rule);
-    border-radius: var(--radius-card);
-    min-width: 0;
-  }
-  .release-head {
-    display: flex;
-    flex-wrap: wrap;
+  .release-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    column-gap: 0.625rem;
-    row-gap: 0.25rem;
-  }
-  .release-title {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: 1.625rem;
-    line-height: 1.2;
+    gap: 0.25rem 1rem;
+    padding-block: 0.75rem;
+    border-bottom: var(--rule-w) solid var(--color-rule);
     color: var(--color-ink);
-    overflow-wrap: anywhere;
-    min-width: 0;
+    text-decoration: none;
   }
-  .release-latest {
-    align-self: center;
-    padding: 0.125rem 0.625rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-accent-soft);
+  .release-version {
+    font-family: var(--font-serif);
+    font-size: 1.75rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .release-list > li:first-child .release-version {
     color: var(--color-accent-strong);
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.5;
+  }
+  .release-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    line-height: 1.55;
   }
   .release-date {
     font-size: 0.875rem;
@@ -3827,34 +3819,20 @@ h3 {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .release-note {
-    margin: 0.625rem 0 0;
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    color: var(--color-ink-2);
-  }
-  .release-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    margin-top: 0.25rem;
-    font-weight: 600;
-    color: var(--color-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    text-decoration-thickness: 1px;
-    transition: color var(--dur-short) var(--ease-out);
-  }
-  .release-link svg {
-    width: 0.875rem;
-    height: 0.875rem;
-    transition: transform var(--dur-short) var(--ease-out);
-  }
-  .release-link:focus-visible {
+  .release-row:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+  @media (min-width: 48rem) {
+    .release-row {
+      grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    }
+    .release-note {
+      grid-column: 2;
+      grid-row: 1;
+      font-size: 1.125rem;
+    }
   }
 
   /* ---- Privacy, Terms, Contact (Privacy*.png, Terms*.png) ----
@@ -6259,11 +6237,13 @@ h3 {
   .key-guide-link:hover {
     color: var(--color-ink);
   }
-  .release-link:hover {
+  a.release-row:hover .release-version {
     color: var(--color-accent-strong);
   }
-  .release-link:hover svg {
-    transform: translate(2px, -2px);
+  a.release-row:hover .release-note {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
   }
   .field:hover:not(:disabled) {
     border-color: var(--color-border-strong);
