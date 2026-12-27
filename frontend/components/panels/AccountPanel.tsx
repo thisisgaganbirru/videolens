@@ -23,7 +23,7 @@ import { BrandMark } from "@/components/AppNav";
 import RouteLink from "@/components/RouteLink";
 import { isPlainLeftClick } from "@/components/navClick";
 import { goToMainTab, mainTabHref } from "@/application/useMainTab";
-import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokenCounts } from "@/components/format";
+import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokens } from "@/components/format";
 import { OWN_KEY_TOKEN_DAYS, type OwnKeyTokens } from "@/application/useOwnKeyTokens";
 import type { ApiKeySummary, BillingDetails, Capability } from "@/domain/entities";
 import type { FreeRunsBanner } from "@/application/useFreeRuns";
@@ -237,7 +237,7 @@ export default function AccountPanel({
         />
       ) : null}
       {!loading && (deleted || !available || !auth.user) && (
-        <IndexLinks hasKey={limits.hasKey} ownKeyTokens={ownKeyTokens} />
+        <IndexLinks hasKey={limits.hasKey} />
       )}
     </div>
   );
@@ -807,7 +807,7 @@ function SignedIn({
           runInProgress={runInProgress}
           onRestore={() => void restore.restore()}
         />
-        <IndexLinks hasKey={limits.hasKey} ownKeyTokens={ownKeyTokens} />
+        <IndexLinks hasKey={limits.hasKey} />
       </>
     );
   }
@@ -816,7 +816,7 @@ function SignedIn({
     return (
       <>
         <Unavailable />
-        <IndexLinks hasKey={limits.hasKey} ownKeyTokens={ownKeyTokens} />
+        <IndexLinks hasKey={limits.hasKey} />
       </>
     );
   }
@@ -878,10 +878,11 @@ function SignedIn({
              or manage, whatever billing's `enabled` says. */
           complimentary={complimentaryRead || account?.entitlement?.complimentary === true}
           limits={limits}
+          ownKeyTokens={ownKeyTokens}
         />
 
         <div className="acct-side">
-          <IndexLinks hasKey={limits.hasKey} ownKeyTokens={ownKeyTokens}>
+          <IndexLinks hasKey={limits.hasKey}>
             {/* Drawn while `/api/me` is still loading too (it is closed and
                 fetches nothing until opened), so it does not arrive late. */}
             {(account || loading) && (
@@ -966,6 +967,7 @@ function PlanCard({
   entitledPaid,
   complimentary,
   limits,
+  ownKeyTokens,
 }: {
   freeRuns: FreeRunsBanner | null;
   freeRunsPending: boolean;
@@ -977,6 +979,8 @@ function PlanCard({
   /** Complimentary Plus: paid, nothing to pay. */
   complimentary: boolean;
   limits: MediaLimitsState;
+  /** What this browser's own-key runs used, shown in place of the runs left. */
+  ownKeyTokens: OwnKeyTokens | null;
 }) {
   const actions = useBillingActions();
   const paid = complimentary || billing?.plan === "paid" || freeRuns?.plan === "paid" || entitledPaid;
@@ -1052,7 +1056,13 @@ function PlanCard({
   const offerSpace = !paid && (billing !== null || billingPending || billingFailed);
 
   return (
-    <section className="acct-plan" aria-label="Plan and usage" data-offer={offerSpace || undefined}>
+    <section
+      className="acct-plan"
+      aria-label="Plan and usage"
+      data-offer={offerSpace || undefined}
+      /* Nothing under the usage: the token counts have room to be large. */
+      data-roomy={(ownKey && !paid && !offerSpace) || undefined}
+    >
       <div className="acct-plan-head">
         <h2 className="acct-plan-name">
           {planFailed ? "Plan unavailable" : planKnown ? paid ? "Plus" : "Free account" : <PlaceholderLine />}
@@ -1085,10 +1095,10 @@ function PlanCard({
       )}
 
       <div className="acct-plan-usage" aria-busy={waiting || undefined}>
-        {ownKey || (!usage && !waiting) ? (
-          <p className="acct-plan-count acct-plan-count--words">
-            {ownKey ? "On your own Gemini key" : "Runs unavailable"}
-          </p>
+        {ownKey ? (
+          <OwnKeyUsage tokens={ownKeyTokens} />
+        ) : !usage && !waiting ? (
+          <p className="acct-plan-count acct-plan-count--words">Runs unavailable</p>
         ) : (
           <>
             <p className="acct-plan-count">
@@ -1167,6 +1177,36 @@ function PlanCard({
         {actions.handedOff && "Opened in your browser. Come back here when you’re done."}
       </p>
     </section>
+  );
+}
+
+/* With an own key there is no count of runs left, so the card shows what the
+   key used (owner, 2026-12-27): the last 7 days of this browser's own-key
+   runs that History still keeps, as tokens in and out, never a cost. Both
+   states are the same height, so nothing moves when the total is read. */
+function OwnKeyUsage({ tokens }: { tokens: OwnKeyTokens | null }) {
+  return (
+    <>
+      <div className="acct-plan-tokens">
+        {tokens ? (
+          <>
+            <p>
+              <span className="acct-plan-number">{formatTokens(tokens.input)}</span>{" "}
+              <span className="acct-plan-of">tokens in</span>
+            </p>
+            <p>
+              <span className="acct-plan-number">{formatTokens(tokens.output)}</span>{" "}
+              <span className="acct-plan-of">tokens out</span>
+            </p>
+          </>
+        ) : (
+          <p className="acct-plan-count--words">On your own Gemini key</p>
+        )}
+      </div>
+      <p className="acct-plan-window">
+        {tokens ? `Last ${OWN_KEY_TOKEN_DAYS} days in this browser` : "Tokens show here after your next run"}
+      </p>
+    </>
   );
 }
 
@@ -1401,11 +1441,9 @@ function ApiKeyManager({ enabled }: { enabled: boolean | null }) {
    alone; signed in, the API keys row (`children`) sits between them. */
 function IndexLinks({
   hasKey,
-  ownKeyTokens,
   children,
 }: {
   hasKey: boolean;
-  ownKeyTokens: OwnKeyTokens | null;
   children?: ReactNode;
 }) {
   return (
@@ -1425,15 +1463,6 @@ function IndexLinks({
           {hasKey ? "Saved in this browser" : "Optional"}
           <ArrowRight aria-hidden="true" />
         </span>
-        {/* 2026-11-27 (owner): Gemini tokens this browser's own-key runs
-            used, as input and output counts only, never a cost. Only while a
-            key is saved and History holds a counted own-key run. HomeScreen
-            reads the total before this tab opens, so it does not arrive late. */}
-        {ownKeyTokens && (
-          <span className="acct-index-note">
-            Tokens: {formatTokenCounts(ownKeyTokens.input, ownKeyTokens.output)}, last {OWN_KEY_TOKEN_DAYS} days
-          </span>
-        )}
       </Link>
       {children}
       <RouteLink href="/mcp" className="acct-index-row">

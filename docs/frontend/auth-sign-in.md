@@ -531,11 +531,17 @@ holds unless this section says otherwise.
   free account's video length), the runs left as the large number with a
   bar, the reset time, then for Plus the video length. It also holds what
   used to be the Upgrade and Billing groups, see `billing.md`. With a saved
-  Gemini key the number is replaced by "On your own Gemini key". Every line
+  Gemini key there is no such count, so the card shows the tokens that key
+  used instead (`OwnKeyUsage`, `.acct-plan-tokens`; owner, 2026-12-27):
+  "39.6K tokens in", "18.1K tokens out", "Last 7 days in this browser", "No
+  daily limit with your Gemini key". Short form from `formatTokens`. One
+  under the other when the card holds nothing else (`data-roomy`), side by
+  side with the Plus offer or a paid plan's lines. No counted run yet: "On
+  your own Gemini key" and "Tokens show here after your next run". Every line
   holds its height while its read is pending. The card keeps its own height
   when something opens beside it.
 - **Index** (`IndexLinks`): Gemini key ("Optional", or "Saved in this
-  browser"; the tokens line sits under it), API keys (a `<details>` that
+  browser"), API keys (a `<details>` that
   opens in place, fetched on the first opening only), Connect your AI app
   (`/mcp`). Deleted, held and sign-in-unavailable show the two links alone.
 - **Sign out everywhere / Delete account:** plain underlined text, each with
@@ -1020,8 +1026,9 @@ use it. Copy, final wording:
 
 ## Tokens on your key (2026-11-27)
 
-(Since 2026-12-27 a line under the Gemini key name on Account: "Tokens:
-6,400 in · 4,100 out, last 7 days".) A static row in the "On this device" group (`DeviceGroup`), right after
+(Since 2026-12-27 these counts are the large numbers in Account's plan card,
+in short form, see "Account page: plan card and large names"; the held,
+deleted and sign-in-unavailable pages no longer show them.) A static row in the "On this device" group (`DeviceGroup`), right after
 "Your Gemini key", in all four places the group renders (signed out,
 unavailable, held, signed in): title "Tokens on your key", description
 "6,400 in · 4,100 out · last 7 days, this browser only". Counts only, never
@@ -1102,3 +1109,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · frontend agent · `.acct-auth-sub` gets `text-wrap: balance`, so "Get 10 free runs a day. No password needed." breaks as two even lines on phones (320–390) instead of leaving "needed." alone; one line from 430 and on desktop, unchanged. Google sign-in: Google passes the name and profile picture link to Supabase, which keeps them in `auth.users`/`auth.identities` (`full_name`, `name`, `avatar_url`, `picture`); the app uses none of them and our server does not save them; disclosed on Privacy, "Signing in" (see legal-offline-routes.md)
 - 2026-12-27 · frontend agent · code field has no placeholder (grey `123456` read as a filled-in code); code-step intro now says "Enter the 6-digit code sent to …" (also on `/oauth/consent`); while the sign-in page is pending, static `--color-tint` shapes appear after 500ms (CSS `animation-delay`, no motion) in the exact boxes of the Google button, email field and email button; form stays hidden and inert
 - 2026-12-27 · Claude (project thread) · signed-in Account rebuilt to the owner's pick: green plan card (plan, runs, upgrade or billing) beside large names (Gemini key, API keys, Connect your AI app), Sign out everywhere and Delete account as plain text; History and Information lists removed
+- 2026-12-27 · Claude (project thread) · Account's plan card shows tokens in and out, last 7 days, while a Gemini key is saved; the small tokens line under Gemini key removed

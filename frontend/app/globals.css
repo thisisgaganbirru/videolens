@@ -3939,6 +3939,42 @@ h3 {
     font-size: 2rem;
     line-height: 1.15;
   }
+  /* On an own key: tokens in and out instead of the runs left. Side by side
+     over their words; one under the other when the card has the room. */
+  .acct-page .acct-plan-tokens {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-xs) var(--space-sm);
+    min-height: 4.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-plan-tokens > p:not(.acct-plan-count--words) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-2xs);
+  }
+  .acct-page .acct-plan-tokens .acct-plan-number {
+    font-size: 3rem;
+  }
+  @media (max-width: 23rem) {
+    .acct-page .acct-plan-tokens .acct-plan-number {
+      font-size: 2.25rem;
+    }
+  }
+  .acct-page .acct-plan-tokens .acct-plan-of {
+    padding-bottom: 0;
+    white-space: nowrap;
+  }
+  .acct-page .acct-plan-window {
+    min-height: 1.55em;
+    padding-top: var(--space-sm);
+    box-sizing: content-box;
+  }
+  .acct-page .acct-plan-window + .acct-plan-reset {
+    padding-top: 0;
+  }
   .acct-page .acct-plan-bar {
     display: block;
     height: 0.625rem;
@@ -4105,13 +4141,6 @@ h3 {
     color: var(--color-ink);
     transition: transform var(--dur-short) var(--ease-out);
   }
-  .acct-page .acct-index-note {
-    grid-column: 1 / -1;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-  }
   .acct-page .acct-index-row:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
@@ -4193,6 +4222,25 @@ h3 {
     .acct-page .acct-plan-number {
       font-size: 5.5rem;
     }
+    .acct-page .acct-plan-tokens .acct-plan-number {
+      font-size: 3.5rem;
+    }
+    .acct-page .acct-plan[data-roomy] .acct-plan-tokens {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+      justify-content: flex-end;
+      min-height: 11rem;
+    }
+    .acct-page .acct-plan[data-roomy] .acct-plan-tokens > p:not(.acct-plan-count--words) {
+      flex: none;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.875rem;
+    }
+    .acct-page .acct-plan[data-roomy] .acct-plan-tokens .acct-plan-number {
+      font-size: 5.5rem;
+    }
     /* With the Plus offer in it the card is set tighter, so a free account's
        page still fits a 726px-high window. */
     .acct-page .acct-plan[data-offer] {
@@ -4206,6 +4254,12 @@ h3 {
     }
     .acct-page .acct-plan[data-offer] .acct-plan-number {
       font-size: 4.5rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-tokens .acct-plan-number {
+      font-size: 3rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-window {
+      padding-top: var(--space-xs);
     }
     .acct-page .acct-plan[data-offer] .acct-plan-more {
       margin-top: 0.75rem;
