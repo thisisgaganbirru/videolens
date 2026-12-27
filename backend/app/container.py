@@ -64,6 +64,7 @@ from .infrastructure.persistence.billing_store import (
 from .infrastructure.persistence.database import Database
 from .infrastructure.persistence.identity_users import AlwaysPresentIdentityProviderUsers, SqlIdentityProviderUsers
 from .infrastructure.persistence.run_repository import RunStore
+from .infrastructure.persistence.run_starts import RunStartStore
 from .infrastructure.persistence.saved_run_repository import InMemorySavedRuns, SqlSavedRuns
 from .infrastructure.persistence.schema_revision import SqlSchemaRevisionReader
 from .infrastructure.releases.github_releases import GithubReleaseCatalog
@@ -84,6 +85,7 @@ class Container:
         # for the lifetime of the process - same lifecycle as the module
         # singletons this replaces).
         self.run_repository = RunStore(settings)
+        self.run_starts = RunStartStore(settings)
         # Off unless its Meta settings are set (docs/backend/instagram-accounts.md).
         self.instagram_accounts = CachedInstagramAccounts(settings, GraphInstagramAccounts(settings))
         self.media = MediaService(settings, listed_reels=self.instagram_accounts)
@@ -276,6 +278,7 @@ class Container:
             entitlements=self.entitlements,
             long_runs=self.long_runs,
             billing=self.billing,
+            starts=self.run_starts,
         )
         self.get_free_runs_use_case = GetFreeRunsUseCase(
             free_runs=self.free_runs,
@@ -334,6 +337,7 @@ class Container:
         await self.analysis_engine.drain(timeout=5.0)
         await self.key_vault.close()
         await self.run_repository.close()
+        await self.run_starts.close()
         await self.spend_cap.close()
         await self.credential_failures.close()
         await self.free_runs.close()

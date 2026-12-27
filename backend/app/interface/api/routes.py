@@ -195,6 +195,9 @@ async def create_run(
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
     include_media: bool = Form(default=False),
+    # A form field, not a header: a new request header would need the CORS
+    # allowlist, so a newer web app could not start runs on an older API.
+    idempotency_key: str | None = Form(default=None, max_length=200),
     principal: Principal = Depends(get_run_creator),
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
@@ -207,6 +210,7 @@ async def create_run(
         device_token=request.headers.get("x-device-token"),
         client_ip=client_ip(request),
         include_media=include_media,
+        idempotency_key=idempotency_key,
     )
     return RunCreateResponse(run_id=run.run_id, status=run.status)
 

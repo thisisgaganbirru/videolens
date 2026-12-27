@@ -492,6 +492,7 @@ class FakeAnalysisEngine:
 class FakeUploadedFile:
     def __init__(self, filename: str = "upload.mp4") -> None:
         self.filename = filename
+        self.size: int | None = 3
         self.closed = False
 
     async def read(self, size: int = -1) -> bytes:

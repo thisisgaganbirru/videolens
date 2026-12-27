@@ -35,7 +35,9 @@ export type AsOwner<T> = T & { owner: string | null };
 export type CreatedRun = AsOwner<RunCreateResponse> & { byok: boolean };
 
 export interface RunsGateway {
-  /** `signal` aborts the upload (cancel, or the screen going away). */
+  /** `signal` aborts the upload (cancel, or the screen going away). Calling
+   *  again with the same source after a call that got no answer returns the
+   *  run the first one started, if it did, so its status may be any. */
   createRun(source: MediaSource, signal?: AbortSignal): Promise<CreatedRun>;
   getRun(runId: string): Promise<RunStatusResponse>;
   listRuns(): Promise<AsOwner<RunListResponse>>;

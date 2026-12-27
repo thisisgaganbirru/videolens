@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Config } from "./config.js";
 import { readMediaFile } from "./mediaFile.js";
 
@@ -60,25 +62,70 @@ export interface InstagramReelPage {
   next_cursor: string | null;
 }
 
+export interface StartedRun extends RunCreateResponse {
+  /** Call once the outcome has reached the assistant: the next start of the same source is then a new run. */
+  delivered(): void;
+}
+
 export class VideoLensApiError extends Error {}
 
+/** Asking again may work: no answer arrived, or the same start is still being accepted. */
+class RetryableError extends VideoLensApiError {}
+
+const START_RETRY_DELAYS_MS = [1_000, 3_000];
+
 export class VideoLensClient {
+  /**
+   * Idempotency keys of starts whose outcome never reached the assistant (the
+   * connection dropped, or its client gave up waiting), by what was asked for.
+   * The API answers a repeated key with the run it already started, so an
+   * assistant that simply calls again does not use up a second run.
+   */
+  private readonly undelivered = new Map<string, string>();
+
   constructor(private readonly config: Config) {}
 
-  async createRun(input: { filePath?: string; url?: string; includeMedia?: boolean }): Promise<RunCreateResponse> {
+  async createRun(input: { filePath?: string; url?: string; includeMedia?: boolean }): Promise<StartedRun> {
     const form = new FormData();
     form.set("accept_terms", "true");
     if (input.includeMedia) form.set("include_media", "true");
 
+    let source: string[];
     if (input.filePath) {
       const { name, bytes } = await readMediaFile(input.filePath);
+      source = [name, createHash("sha256").update(bytes).digest("hex")];
       form.set("file", new Blob([bytes]), name);
     } else if (input.url) {
+      source = [input.url];
       form.set("url", input.url);
     } else {
       throw new VideoLensApiError("Either file_path or url is required.");
     }
 
+    const asked = JSON.stringify([source, !!input.includeMedia]);
+    const key = this.undelivered.get(asked) ?? randomUUID();
+    this.undelivered.set(asked, key);
+    form.set("idempotency_key", key);
+
+    const run = await this.startWithRetries(form);
+    return {
+      ...run,
+      delivered: () => {
+        if (this.undelivered.get(asked) === key) this.undelivered.delete(asked);
+      },
+    };
+  }
+
+  /** Safe to repeat only because `form` carries an idempotency key. */
+  private async startWithRetries(form: FormData): Promise<RunCreateResponse> {
+    for (const delay of START_RETRY_DELAYS_MS) {
+      try {
+        return await this.request<RunCreateResponse>("create run", "/api/runs", { method: "POST", body: form });
+      } catch (err) {
+        if (!(err instanceof RetryableError)) throw err;
+        await sleep(delay);
+      }
+    }
     return this.request<RunCreateResponse>("create run", "/api/runs", { method: "POST", body: form });
   }
 
@@ -125,7 +172,9 @@ export class VideoLensClient {
 
     // Redirects are refused: fetch would repeat the key header to wherever
     // the redirect points.
-    const response = await fetch(`${this.config.baseUrl}${path}`, { ...init, headers, redirect: "manual" });
+    const response = await fetch(`${this.config.baseUrl}${path}`, { ...init, headers, redirect: "manual" }).catch(() => {
+      throw new RetryableError(`Couldn't ${action}: VideoLens didn't answer. Check the connection, then try again.`);
+    });
     if (response.status >= 300 && response.status < 400) {
       throw new VideoLensApiError(
         `Failed to ${action}: the server redirected. Set VIDEOLENS_API_BASE_URL to the API's final address.`,
@@ -134,7 +183,8 @@ export class VideoLensClient {
     if (!response.ok) {
       const retryAfter = response.headers.get("retry-after");
       const wait = retryAfter && /^\d+$/.test(retryAfter) ? ` Try again in ${retryAfter} seconds.` : "";
-      throw new VideoLensApiError(`${await this.reason(response, action)}${wait}`);
+      const Refusal = response.status === 409 ? RetryableError : VideoLensApiError;
+      throw new Refusal(`${await this.reason(response, action)}${wait}`);
     }
     return (await response.json()) as T;
   }

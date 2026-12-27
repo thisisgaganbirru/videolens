@@ -55,7 +55,8 @@ read once from the process environment):
 
 Each `analyze_video` call takes one of your account's daily runs, the same ones
 the app uses. When they are used up the tool says so until the next day (UTC);
-it never starts a paid extra run. No Gemini key is needed.
+it never starts a paid extra run. If a call fails or times out before the
+analysis finishes, calling again with the same input picks up the same run. No Gemini key is needed.
 
 A key belongs to one deployment, so a key from production does not work against
 dev. Never put it in a file that git tracks. If it leaks, revoke it under

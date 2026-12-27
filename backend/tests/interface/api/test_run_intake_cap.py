@@ -14,9 +14,10 @@ from starlette.testclient import TestClient
 from app.application.create_run import CreateRunUseCase
 from app.container import container
 from app.domain.entities import SavedUpload
-from app.domain.errors import MediaValidationError
+from app.domain.errors import MediaValidationError, RunStartInProgressError
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.run_repository import RunStore
+from app.infrastructure.persistence.run_starts import RunStartStore
 from app.infrastructure.quota.daily_budget import DailyBudget
 from app.infrastructure.quota.free_run_allowance import FreeRunAllowanceStore
 from app.infrastructure.storage.s3_object_store import S3ObjectStore
@@ -72,6 +73,7 @@ class IntakeCapRouteTests(unittest.TestCase):
             free_runs=FreeRunAllowanceStore(SETTINGS),
             device_tokens=container.device_tokens,
             distributed=False,
+            starts=RunStartStore(SETTINGS),
         )
         patcher = patch.object(container, "create_run_use_case", use_case)
         patcher.start()
@@ -106,6 +108,31 @@ class IntakeCapRouteTests(unittest.TestCase):
         self.assertEqual(asyncio.run(self.budget.remaining()), 1)
         self._upload("clip.mp4")
         self.assertEqual(asyncio.run(self.budget.remaining()), 0)
+
+    def _link(self, url: str, key: str):
+        return self.client.post(
+            "/api/runs", headers=ANON, data={"accept_terms": "true", "url": url, "idempotency_key": key}
+        )
+
+    def test_a_retried_start_gets_its_run_back_with_the_cap_spent(self) -> None:
+        first = self._link("https://x.test/v", "k1")
+        again = self._link("https://x.test/v", "k1")
+        self.assertEqual((again.status_code, again.json()), (202, first.json()))
+        self.assertEqual(len(self.queue.enqueued), 1)
+        # A deliberate second analysis is a new run, so it meets the cap.
+        self.assertEqual(self._link("https://x.test/v", "k2").status_code, 503)
+
+    def test_a_reused_or_oversized_key_is_refused(self) -> None:
+        self._link("https://x.test/v", "k1")
+        reused = self._link("https://x.test/other", "k1")
+        self.assertEqual((reused.status_code, reused.json()["code"]), (422, "idempotency_key_reused"))
+        self.assertEqual(self._link("https://x.test/v", "k" * 201).status_code, 422)
+
+    def test_a_start_still_being_accepted_says_when_to_ask_again(self) -> None:
+        with patch.object(container.create_run_use_case, "execute", side_effect=RunStartInProgressError()):
+            answer = self._link("https://x.test/v", "k1")
+        self.assertEqual((answer.status_code, answer.json()["code"]), (409, "run_start_in_progress"))
+        self.assertEqual(answer.headers["Retry-After"], "2")
 
 
 if __name__ == "__main__":
