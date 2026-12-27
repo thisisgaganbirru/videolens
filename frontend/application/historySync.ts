@@ -571,6 +571,28 @@ export async function forgetAccountRuns(userId: string): Promise<void> {
   }
 }
 
+/* Runs the server holds for another sign-in than the one asking
+   (`recordGone`): asked about once per viewer, not on every round. */
+const heldElsewhere = new Set<string>();
+
+/** One round of asking the server about runs that are still going, for the
+ *  History page while it is on screen (`useFollowUnfinished`). A run it
+ *  cannot reach is left as it is for the next round. Never rejects. */
+export async function followUnfinished(runIds: string[]): Promise<void> {
+  const viewer = historyViewer();
+  await Promise.all(
+    runIds.map(async (runId) => {
+      const asked = `${viewer}|${runId}`;
+      if (heldElsewhere.has(asked) || forgotten.has(runId)) return;
+      try {
+        recordRunResponse(await runsGateway.getRun(runId));
+      } catch (err) {
+        if (isRunGone(err) && (await recordGone(runId)).kind === "other-owner") heldElsewhere.add(asked);
+      }
+    })
+  );
+}
+
 /** A run left queued/processing when the tab closed is asked about once. If
  *  the server has forgotten it (404 — past its one-hour hold), it is marked
  *  failed with a message that says so. Unreachable: left alone for later. */

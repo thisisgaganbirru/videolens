@@ -372,7 +372,7 @@ view offer "Back to History", which is `goToMainTab("history")`.
 
 ## UX fix spec, batch d (2026-11-14)
 
-- Lede: "Your last 20 runs, saved in this browser. Not synced." (`HISTORY_LIMIT`), on every state.
+- Lede: "Your last 20 runs, saved in this browser. Not synced." (`HISTORY_LIMIT`), on every state. Signed in without saved history: "Your last 20 runs on this device." (owner, 2026-12-27).
 - The empty state and the storage state's "Analyze a video" is the filled `btn btn-primary` (the one way forward); "Show all runs" and the read-failure "Try again" stay outline.
 - Measured: below the lede the populated grid is unchanged at 320, 412 and 1280 (every control, label and poster at the same offset from the lede's bottom); at 412 the lede is now one line, so the grid starts 24px higher.
 
@@ -381,13 +381,19 @@ view offer "Back to History", which is `goToMainTab("history")`.
 The owner's choice from drawn options. Both Histories (this browser's runs
 and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
 
-- **`LatestRun`**: the newest run on a large card with its picture, title,
+- **`LatestRun`**: the newest finished run on a large card with its picture, title,
   summary and one "Open notes" button. The whole card presses that button
   (its `::after` covers the card, so `.btn`'s own `:active` transform is off
   there: it would pull the cover away mid-press). Only while everything is
-  shown newest first, and only for a finished run; under a filter, a search
-  or "Oldest", or when the newest run failed or is still going, the page is
-  just the runs.
+  shown newest first; under a filter, a search or "Oldest" the page is just
+  the runs. Runs still going (there can be several) and failed ones stay
+  below; a run takes the card only when it finishes (owner, 2026-12-27), so
+  the card is never empty and never leaves while something is processing.
+- **Runs still going** (`useFollowUnfinished`, `followUnfinished`): while
+  History is on screen it asks the server about each of them every 5 seconds or slower
+  (not while the tab is hidden), because Analyze watches one run at most and
+  stops at "Stop watching". Without it a card read "Processing" until a
+  reload.
 - **`Runs`**: the rest, without the run on the card. As a **grid** they are
   one unbroken `.poster-grid` with no day headings (each card has its date).
   As a **list** (`data-layout="list"`) they are rows under the day headings,
@@ -718,3 +724,4 @@ and the Plus page. Not checked: Safari, the installed app, real runs.
 - 2026-12-27 · Claude (project thread) · the filter bar is shared (`HistoryControls`, `useHistoryView`) with the saved page, see `saved-history.md` (owner)
 - 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)
 - 2026-12-27 · Claude (project thread) · the filter bar is plain tabs, no card and no green (owner)
+- 2026-12-27 · Claude (project thread) · the large card keeps the newest finished run while others are processing; History follows unfinished runs by itself; shorter line under the title when signed in (owner)

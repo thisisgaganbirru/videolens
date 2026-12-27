@@ -504,7 +504,7 @@ and TL;DR (Home) clear of the fades where geometry allows; no chevrons at
 runs, or one opened from the account's saved runs, says "Saved to your
 account. Open it from History on any device where you sign in." Everything
 else (free, anonymous, this browser's own copy) keeps "History keeps your
-last 20 runs in this browser. Not synced." HomeScreen decides with
+last 20 runs in this browser. Not synced." (signed in: "on this device.", owner, 2026-12-27) HomeScreen decides with
 `openedSaved` (set by `handleOpenSaved`) and `savedHistory.mode`. A saved run
 that is gone (404) shows the expired view with `expiredReason="saved"`. See
 `saved-history.md`.
@@ -743,3 +743,4 @@ landing's sample card.
 - 2026-12-27 · frontend agent · tab row edge fade is a mask on the list (only the side with more, bottom 6px kept solid); scroll-edge tracking moved to `application/useScrollEdges.ts`, shared with the landing's sample card
 - 2026-12-27 · frontend agent · `.result-title` (the video title) uses `text-wrap: balance`
 - 2026-12-27 · Claude (project thread) · the panels' `select-text` now matters only in the installed app; website text is selectable everywhere
+- 2026-12-27 · Claude (project thread) · the History line under a result drops "Not synced" when signed in (owner)
