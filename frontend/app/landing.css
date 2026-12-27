@@ -150,6 +150,22 @@
 .sample-tabs {
   gap: 1.25rem;
 }
+/* All four panels share one grid cell, so the card is always as tall as its
+   longest tab and nothing below it moves on a tab change, at any width. The
+   inactive ones are laid out but `visibility: hidden`, which keeps them out of
+   the tab order and the accessibility tree. */
+.sample-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sample-panels > .sample-panel {
+  grid-area: 1 / 1;
+  display: block;
+  visibility: hidden;
+}
+.sample-panels > .sample-panel[data-active="true"] {
+  visibility: visible;
+}
 .sample-panel {
   padding-top: 1.25rem;
   font-family: var(--font-serif);
@@ -160,9 +176,15 @@
   line-height: 1.65;
   color: var(--color-ink);
 }
+.sample-text:last-child {
+  margin-bottom: 0;
+}
 .sample-panel .takeaway {
   margin: 0;
   font-size: 1.0625rem;
+}
+.sample-panel .takeaway + .sample-text {
+  margin-top: 1.25rem;
 }
 .sample-lines {
   margin: 0;

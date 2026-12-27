@@ -262,3 +262,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-27 · Antigravity · UX audit pass: `SampleResult` now defaults to `TL;DR` (with Key takeaway + summary paragraph) to match `ResultsView`; removed unlinked "on Plus" mentions from the landing "What you get" footnote (`Your files`, `Your history`)
 - 2026-12-27 · claude (project thread) · "Your files" says the result is kept up to an hour, "or longer if your plan saves it to your account" ("then deleted" was untrue for Plus)
+- 2026-12-27 · claude (project thread) · sample card keeps one height on every tab: the four panels share a grid cell (`.sample-panels`), inactive ones `visibility: hidden`; 1.25rem gap added under the TL;DR key takeaway

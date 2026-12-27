@@ -75,84 +75,86 @@ export default function SampleResult() {
         ))}
       </div>
 
-      <div
-        role="tabpanel"
-        id="sample-panel-tldr"
-        aria-labelledby="sample-tab-tldr"
-        className="panel sample-panel"
-        data-active={active === "tldr"}
-        hidden={active !== "tldr"}
-      >
-        <div className="takeaway">
-          <span className="takeaway-label">Key takeaway</span>
-          <p className="takeaway-text">One Sunday session of cooking covers a week of lunches.</p>
+      <div className="sample-panels">
+        <div
+          role="tabpanel"
+          id="sample-panel-tldr"
+          aria-labelledby="sample-tab-tldr"
+          className="panel sample-panel"
+          data-active={active === "tldr"}
+          hidden={active !== "tldr"}
+        >
+          <div className="takeaway">
+            <span className="takeaway-label">Key takeaway</span>
+            <p className="takeaway-text">One Sunday session of cooking covers a week of lunches.</p>
+          </div>
+          <p className="sample-text">
+            Cook one grain, one protein and two vegetables at the same time, then box them up and
+            keep the sauces separate so nothing goes soggy by Thursday.
+          </p>
         </div>
-        <p className="sample-text">
-          Cook one grain, one protein and two vegetables at the same time, then box them up and
-          keep the sauces separate so nothing goes soggy by Thursday.
-        </p>
-      </div>
 
-      <div
-        role="tabpanel"
-        id="sample-panel-notes"
-        aria-labelledby="sample-tab-notes"
-        className="panel sample-panel"
-        data-active={active === "notes"}
-        hidden={active !== "notes"}
-      >
-        <p className="sample-text">
-          Cook one grain, one protein and two vegetables in a single Sunday session, then box them up
-          and keep the sauces separate.
-        </p>
-        <div className="takeaway">
-          <span className="takeaway-label">Key takeaway</span>
-          <p className="takeaway-text">Cook components, not meals.</p>
+        <div
+          role="tabpanel"
+          id="sample-panel-notes"
+          aria-labelledby="sample-tab-notes"
+          className="panel sample-panel"
+          data-active={active === "notes"}
+          hidden={active !== "notes"}
+        >
+          <p className="sample-text">
+            Cook one grain, one protein and two vegetables in a single Sunday session, then box them up
+            and keep the sauces separate.
+          </p>
+          <div className="takeaway">
+            <span className="takeaway-label">Key takeaway</span>
+            <p className="takeaway-text">Cook components, not meals.</p>
+          </div>
         </div>
-      </div>
 
-      <div
-        role="tabpanel"
-        id="sample-panel-transcript"
-        aria-labelledby="sample-tab-transcript"
-        className="panel sample-panel"
-        data-active={active === "transcript"}
-        hidden={active !== "transcript"}
-      >
-        <ol className="sample-lines">
-          <li>
-            <span className="sample-time">0:00</span>
-            <span>Here is how I cook a whole week of lunches in about an hour.</span>
-          </li>
-          <li>
-            <span className="sample-time">0:07</span>
-            <span>Start the rice first, because it takes the longest.</span>
-          </li>
-          <li>
-            <span className="sample-time">0:15</span>
-            <span>While it cooks, the chickpeas go in the oven.</span>
-          </li>
-        </ol>
-      </div>
+        <div
+          role="tabpanel"
+          id="sample-panel-transcript"
+          aria-labelledby="sample-tab-transcript"
+          className="panel sample-panel"
+          data-active={active === "transcript"}
+          hidden={active !== "transcript"}
+        >
+          <ol className="sample-lines">
+            <li>
+              <span className="sample-time">0:00</span>
+              <span>Here is how I cook a whole week of lunches in about an hour.</span>
+            </li>
+            <li>
+              <span className="sample-time">0:07</span>
+              <span>Start the rice first, because it takes the longest.</span>
+            </li>
+            <li>
+              <span className="sample-time">0:15</span>
+              <span>While it cooks, the chickpeas go in the oven.</span>
+            </li>
+          </ol>
+        </div>
 
-      <div
-        role="tabpanel"
-        id="sample-panel-onscreen"
-        aria-labelledby="sample-tab-onscreen"
-        className="panel sample-panel"
-        data-active={active === "onscreen"}
-        hidden={active !== "onscreen"}
-      >
-        <ol className="sample-lines">
-          <li>
-            <span className="sample-time">0:03</span>
-            <span>SUNDAY PREP · 60 MIN</span>
-          </li>
-          <li>
-            <span className="sample-time">0:21</span>
-            <span>Rice · chickpeas · broccoli · peppers</span>
-          </li>
-        </ol>
+        <div
+          role="tabpanel"
+          id="sample-panel-onscreen"
+          aria-labelledby="sample-tab-onscreen"
+          className="panel sample-panel"
+          data-active={active === "onscreen"}
+          hidden={active !== "onscreen"}
+        >
+          <ol className="sample-lines">
+            <li>
+              <span className="sample-time">0:03</span>
+              <span>SUNDAY PREP · 60 MIN</span>
+            </li>
+            <li>
+              <span className="sample-time">0:21</span>
+              <span>Rice · chickpeas · broccoli · peppers</span>
+            </li>
+          </ol>
+        </div>
       </div>
     </article>
   );
