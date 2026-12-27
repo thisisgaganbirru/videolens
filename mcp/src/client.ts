@@ -20,6 +20,7 @@ export interface RunStatusResponse {
   status: "queued" | "processing" | "complete" | "failed";
   stage?: string | null;
   result?: VideoAnalysis | null;
+  duration_seconds?: number | null;
   error?: string | null;
 }
 

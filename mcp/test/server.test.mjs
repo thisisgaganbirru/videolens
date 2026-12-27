@@ -190,6 +190,20 @@ test("an analysis asks for pictures only when told to, and then returns the run 
   assert.match(requests[0].sent, /name="include_media"\r\n\r\ntrue/);
 });
 
+test("an analysis carries the length when the API gives one", async () => {
+  let duration_seconds = 9.04;
+  reply = (req) => {
+    const answer = analysed(req);
+    return req.method === "POST" ? answer : { body: { ...answer.body, duration_seconds } };
+  };
+  const video = await callTool("analyze_video", { url: "https://example.com/v" });
+  assert.deepEqual(JSON.parse(video.text), { duration_seconds: 9.04, ...RESULT });
+
+  duration_seconds = null;
+  const images = await callTool("analyze_video", { url: "https://example.com/v" });
+  assert.deepEqual(JSON.parse(images.text), RESULT);
+});
+
 test("returns frames as images, each after its time", async () => {
   const image = "data:image/jpeg;base64,/9j/AA==";
   reply = () => ({
