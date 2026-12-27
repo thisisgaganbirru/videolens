@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import ConnectApp from "@/components/ConnectApp";
-import RouteNav from "@/components/RouteNav";
-import RouteTabBar from "@/components/RouteTabBar";
-import SiteFooter from "@/components/SiteFooter";
+import "./consent.css";
 
 /* Where the sign-in service sends a person whose AI app asked to use their
  * account (docs/mcp-online.md). Reached only that way, so it is not linked,
- * listed or indexed. Same frame as the other standalone routes. */
+ * listed or indexed. No top bar, tab bar or site footer: it opens as a pop-up
+ * for one decision, and a menu there only offers ways to lose the request. */
 
 export const metadata: Metadata = {
   title: "Connect an app",
@@ -16,15 +15,21 @@ export const metadata: Metadata = {
 
 export default function ConsentPage() {
   return (
-    <div className="shell" data-view="legal">
-      <RouteNav activeTab={null} />
-      <main className="view-scroll" data-view="legal" aria-label="Connect an app">
-        <div className="legal-page">
+    <div className="shell">
+      <div className="consent">
+        <main className="consent-body" aria-label="Connect an app">
           <ConnectApp />
-        </div>
-      </main>
-      <SiteFooter />
-      <RouteTabBar activeTab={null} />
+        </main>
+        {/* New tabs, so reading either one doesn't lose the request. */}
+        <footer className="consent-foot">
+          <a href="/privacy" target="_blank" rel="noopener">
+            Privacy
+          </a>
+          <a href="/terms" target="_blank" rel="noopener">
+            Terms
+          </a>
+        </footer>
+      </div>
     </div>
   );
 }
