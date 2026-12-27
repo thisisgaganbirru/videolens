@@ -258,8 +258,10 @@ export default function ApiKeyPanel({
             include an earlier key: hence "in this browser", not "on this key". */}
         {mode === "view" && ownKeyTokens && (
           <p className="byok-tokens">
-            {formatTokens(ownKeyTokens.input)} tokens in · {formatTokens(ownKeyTokens.output)} tokens out. Last{" "}
-            {OWN_KEY_TOKEN_DAYS} days in this browser.
+            <span>
+              {formatTokens(ownKeyTokens.input)} tokens in · {formatTokens(ownKeyTokens.output)} tokens out.
+            </span>{" "}
+            <span>Last {OWN_KEY_TOKEN_DAYS} days in this browser.</span>
           </p>
         )}
         {asksToReplace && (

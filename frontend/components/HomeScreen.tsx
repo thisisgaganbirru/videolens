@@ -870,7 +870,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
           dock in a phone-width installed app). */}
       <SiteFooter
         current={activeTab === "releases" ? "releases" : undefined}
-        onSelectReleases={() => selectTab("releases")}
+        onSelectReleases={() => {
+          selectTab("releases");
+          /* On a phone the footer ends the page, so the page is scrolled
+             down when it is used; Releases opens at its top. */
+          const viewport = document.querySelector(".viewport");
+          if (viewport) viewport.scrollTop = 0;
+        }}
       />
       <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
 

@@ -113,6 +113,13 @@ export default function AppNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  /* The footer shows under the open menu, and on `/app` its Releases link
+     changes the tab without going through the menu: close it then too. */
+  const [menuTab, setMenuTab] = useState(activeTab);
+  if (menuTab !== activeTab) {
+    setMenuTab(activeTab);
+    setMenuOpen(false);
+  }
 
   /* Escape closes the phone menu and hands focus back to the button that
      opened it — the menu replaced the content band, so there is nowhere else
