@@ -31,7 +31,7 @@ LIMITS = MediaLimits(tier=MediaTier.STANDARD, max_duration_seconds=180, max_file
 class _Engine(FakeAnalysisEngine):
     def __init__(self) -> None:
         super().__init__(result=DOWNLOADED)
-        self.length: float | None = 59.0
+        self.length: float | None = 58.6
         self.measure_error: Exception | None = None
         self.link_result: VideoAnalysis | None = READ
         self.link_error: Exception | None = None
@@ -99,11 +99,11 @@ class YoutubeLinkRunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.engine.link_calls, [(WATCH, 180, "k")])
         run = self.run_record
         self.assertEqual((run.status, run.result, run.completeness), (RunStatus.COMPLETE, READ, AnalysisCompleteness.FULL))
-        self.assertEqual(run.duration_seconds, 59.0)
+        self.assertEqual(run.duration_seconds, 59.0)  # an estimate, in whole seconds
         self.assertEqual(run.source_metadata.title, "Pakodi")
         self.assertEqual(run.source_metadata.source_url, SHORT)
         self.assertEqual(run.usage, self.engine.usage)
-        self.assertEqual(self.engine.contexts_seen[0].duration_seconds, 59.0)
+        self.assertEqual(self.engine.contexts_seen[0].duration_seconds, 58.6)
         self.assertEqual(
             self.media.visuals_calls[0]["thumbnail_urls"], ("https://i.ytimg.com/vi/Q3ATtqVgZ9Y/hqdefault.jpg",)
         )
