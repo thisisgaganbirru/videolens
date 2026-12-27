@@ -125,8 +125,22 @@ function clientSteps(client: Client, options: Options): ReactNode {
     case "claude-code":
       return (
         <>
-          <p className="connect-text">Fill in the placeholders and run this in a terminal.</p>
+          <p className="connect-text">
+            Put in the path from step 1 and run this in a terminal. Leave the key placeholders as they are, so your keys
+            do not end up in the terminal&apos;s history.
+          </p>
           <CodeBlock label="Terminal" code={claudeCodeCommand(options)} />
+          <p className="connect-text">
+            With Claude Code closed, open <code className="acct-inline-code">.claude.json</code> in your home folder,
+            find <code className="acct-inline-code">YOUR_GEMINI_KEY</code>
+            {options.withKey && (
+              <>
+                {" "}
+                and <code className="acct-inline-code">YOUR_VIDEOLENS_KEY</code>
+              </>
+            )}{" "}
+            and replace {options.withKey ? "each with your key" : "it with your key"}.
+          </p>
           <p className="connect-text">
             Start Claude Code and type <code className="acct-inline-code">/mcp</code>. It should list videolens as
             connected.
