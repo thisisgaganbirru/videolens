@@ -1,7 +1,7 @@
 // Runs the built server over stdio against a stub API.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -188,6 +188,69 @@ test("an analysis asks for pictures only when told to, and then returns the run 
   const withMedia = await callTool("analyze_video", { url: "https://example.com/v", include_media: true });
   assert.deepEqual(JSON.parse(withMedia.text), { run_id: "r1", ...RESULT });
   assert.match(requests[0].sent, /name="include_media"\r\n\r\ntrue/);
+});
+
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.from("MOVIE-BODY")]);
+
+function localFile(name, bytes) {
+  const path = join(home, name);
+  writeFileSync(path, bytes);
+  return path;
+}
+
+test("uploads real audio and video files whole", async () => {
+  reply = analysed;
+  for (const [name, bytes] of [
+    ["clip.MP4", MP4],
+    ["clip.mov", MP4],
+    ["tagged.mp3", Buffer.from("ID3 MOVIE-BODY")],
+    ["bare.mp3", Buffer.concat([Buffer.from([0, 0, 0xff, 0xfb]), Buffer.from("MOVIE-BODY")])],
+  ]) {
+    requests = [];
+    const result = await callTool("analyze_video", { file_path: localFile(name, bytes) });
+    assert.equal(result.isError, false, `${name}: ${result.text}`);
+    assert.ok(requests[0].sent.includes(`filename="${name}"`), name);
+    assert.ok(requests[0].sent.includes(bytes.toString("utf8")), name);
+  }
+});
+
+test("refuses any other file and sends nothing", async () => {
+  const secret = localFile("id_rsa", "PRIVATE");
+  const link = join(home, "linked.mp4");
+  if (process.platform !== "win32") symlinkSync(secret, link); // needs admin rights there
+  mkdirSync(join(home, "folder.mp4"));
+  for (const path of [
+    secret,
+    link,
+    join(home, "folder.mp4"),
+    join(home, "missing.mp4"),
+    localFile("renamed.mp4", "PRIVATE KEY TEXT"),
+    localFile("renamed.mp3", "PRIVATE KEY TEXT"),
+    localFile("utf16.mp3", Buffer.from([0xff, 0xfe, 0x50, 0x00])),
+    localFile("empty.mp3", ""),
+  ]) {
+    const result = await callTool("analyze_video", { file_path: path });
+    assert.equal(result.isError, true, path);
+    assert.doesNotMatch(result.text, /PRIVATE/);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test("keeps the client id private, also one an older version left readable", { skip: process.platform === "win32" }, async () => {
+  reply = () => ({ body: { runs: [] } });
+  const dir = join(home, ".videolens");
+  const file = join(dir, "client_id");
+  const mode = (path) => statSync(path).mode & 0o777;
+  rmSync(dir, { recursive: true, force: true });
+
+  await callTool("list_recent_runs", {});
+  assert.deepEqual([mode(dir), mode(file)], [0o700, 0o600]);
+
+  chmodSync(dir, 0o755);
+  chmodSync(file, 0o644);
+  await callTool("list_recent_runs", {});
+  assert.deepEqual([mode(dir), mode(file)], [0o700, 0o600]);
+  assert.equal(requests[0].headers["x-client-id"], requests[1].headers["x-client-id"]);
 });
 
 test("returns frames as images, each after its time", async () => {

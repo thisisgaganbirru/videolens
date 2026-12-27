@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
 import type { Config } from "./config.js";
+import { readMediaFile } from "./mediaFile.js";
 
 export interface RunCreateResponse {
   run_id: string;
@@ -74,8 +73,8 @@ export class VideoLensClient {
     if (input.includeMedia) form.set("include_media", "true");
 
     if (input.filePath) {
-      const bytes = await readFile(input.filePath);
-      form.set("file", new Blob([bytes]), basename(input.filePath));
+      const { name, bytes } = await readMediaFile(input.filePath);
+      form.set("file", new Blob([bytes]), name);
     } else if (input.url) {
       form.set("url", input.url);
     } else {
