@@ -193,6 +193,9 @@ class Settings(BaseSettings):
     auth_jwks_url: str = ""
     auth_issuer: str = ""
     auth_audience: str = ""
+    # Shared with the online MCP server only (docs/mcp-online.md): it signs
+    # who it is calling for. Blank = that server is refused.
+    mcp_service_secret: str = ""
     allow_anonymous: bool = True
 
     # Accounts, workspaces, members and API keys. Blank = no database: the

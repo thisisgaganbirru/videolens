@@ -578,6 +578,13 @@ class PaidAdmissionTests(unittest.IsolatedAsyncioTestCase):
             await self.pipeline.intake()
         self.assertEqual(caught.exception.limit, 2)
 
+    async def test_the_online_mcp_server_is_never_billed(self) -> None:
+        for _ in range(self.billing.plans.paid_runs_per_day):
+            await self.pipeline.intake(None, AuthMethod.MCP)
+        with self.assertRaises(FreeRunsExhaustedError):
+            await self.pipeline.intake(None, AuthMethod.MCP)
+        self.assertEqual(await self.billing.ledger.count(ACCOUNT, "2026-11"), 0)
+
     async def test_an_api_key_stops_at_the_included_runs_and_is_never_billed(self) -> None:
         included = self.billing.plans.paid_runs_per_day
         for number in range(included):

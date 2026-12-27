@@ -352,7 +352,7 @@ class CreateRunUseCase:
         accounts = self._account_free_runs
         # Before the own-key exemption: an agent's runs stay inside the plan
         # whoever pays for Gemini (docs/backend/free-runs.md, "API keys").
-        if principal.method is AuthMethod.API_KEY and principal.account_id and accounts is not None:
+        if principal.is_agent and principal.account_id and accounts is not None:
             # Refused past the limit on every plan, never an extra run: an
             # agent in a loop must not be able to run up a bill.
             if plan.paid and self._billing is not None:

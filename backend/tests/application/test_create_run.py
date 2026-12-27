@@ -320,6 +320,9 @@ PERSON = Principal(
 AGENT = Principal(
     subject="key:key-1", authenticated=True, method=AuthMethod.API_KEY, account_id="acct-1", workspace_id="ws-1"
 )
+CLAUDE = Principal(
+    subject="mcp:acct-1", authenticated=True, method=AuthMethod.MCP, account_id="acct-1", workspace_id="ws-1"
+)
 # Signed in on a deployment with no account store: no account id to count.
 BARE_USER = Principal(subject="user:sub-2", authenticated=True, method=AuthMethod.TOKEN)
 
@@ -391,6 +394,14 @@ class AccountFreeRunAdmissionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(FreeRunsExhaustedError):
             await self._run(use_case, principal=AGENT)
         self.assertEqual(self.accounts.used("acct-1"), 2)
+
+    async def test_the_online_mcp_server_spends_the_accounts_runs(self) -> None:
+        use_case = self._make(limit=2)
+        await self._run(use_case, principal=PERSON)
+        await self._run(use_case, principal=CLAUDE, key="user-key")
+        with self.assertRaises(FreeRunsExhaustedError) as caught:
+            await self._run(use_case, principal=CLAUDE)
+        self.assertEqual(str(caught.exception), "You have used today's free runs. Come back tomorrow.")
 
     async def test_an_api_keys_run_counts_even_on_its_own_gemini_key(self) -> None:
         use_case = self._make(limit=2)

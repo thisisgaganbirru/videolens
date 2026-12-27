@@ -31,6 +31,7 @@ from .application.start_checkout import StartCheckoutUseCase
 from .infrastructure.ai.gemini_engine import GeminiEngine
 from .infrastructure.ai.resource_linker import ResourceLinker
 from .infrastructure.auth.jwt_verifier import JwtVerifier
+from .infrastructure.auth.mcp_assertions import HmacMcpAssertions
 from .infrastructure.billing.stripe_gateway import StripeBillingGateway
 from .infrastructure.byok.key_vault import ByokKeyStore
 from .infrastructure.config import Settings, settings
@@ -99,6 +100,7 @@ class Container:
         self.device_tokens = HmacDeviceTokens(settings)
         self.key_vault = ByokKeyStore(settings)
         self.jwt_verifier = JwtVerifier(settings)
+        self.mcp_assertions = HmacMcpAssertions(settings)
         # Failed credentials per client IP (AUTH_FAILURE_LIMIT_PER_IP).
         self.credential_failures = CredentialFailureCounter(settings)
         self.release_catalog = GithubReleaseCatalog(settings)
@@ -197,6 +199,7 @@ class Container:
             verifier=self.jwt_verifier,
             allow_anonymous=settings.allow_anonymous,
             failures=self.credential_failures,
+            mcp=self.mcp_assertions,
         )
         # The one place media limits are chosen per caller; every enforcement
         # point (intake, worker, caption fallback) gets them from here.
