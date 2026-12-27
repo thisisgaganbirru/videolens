@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useScrollEdges } from "@/application/useScrollEdges";
 
 /* Hallmark · component: tabs (sample result card) · genre: editorial · theme: custom (app/tokens.css)
@@ -25,7 +25,9 @@ const TABS: { id: SampleTab; label: string }[] = [
   { id: "onscreen", label: "On-screen" },
 ];
 
-export default function SampleResult() {
+/** `timeline`: the length and marked moments under the title
+ *  (SampleTimeline, a server component LandingScreen passes in, 2026-12-27). */
+export default function SampleResult({ timeline }: { timeline?: ReactNode }) {
   const [active, setActive] = useState<SampleTab>("tldr");
   /* Under ~360px the four tabs do not fit the card and the row slides; the
      shared hook marks which end has more, and CSS fades that edge (as in the
@@ -58,6 +60,7 @@ export default function SampleResult() {
       <h2 id="sample-title" className="sample-title">
         A week of lunches, cooked in one hour
       </h2>
+      {timeline}
 
       <div className="tab-scroller" ref={tabScroller} data-more-start="false" data-more-end="false">
         <div className="tab-list sample-tabs" role="tablist" aria-label="Sample result" onKeyDown={onKeyDown}>

@@ -26,12 +26,23 @@ export default function PrivacyPage() {
       <LegalSection heading="Media processing">
         Uploaded or downloaded media is used only to perform the requested analysis. Media is temporarily processed by our backend and Gemini, then deleted after the run finishes or fails.
       </LegalSection>
-      <LegalSection heading="Information retained">
-        Our server keeps a run, its status and its analysis result for about one hour after the run starts, long enough to deliver the result to you, and then deletes it. On Plus the result is also saved to your account, as described under Saved runs on Plus. When an app or AI assistant that uses our API asks for pictures of the media (a few video frames, or the slides of a post), those are kept for the same hour. We also process a random client identifier, created in your browser, that scopes which runs your browser can see, plus limited operational logs needed for security and reliability. To count free runs, this browser also keeps a random device token that our server issues; it is not linked to you, and the server uses it only to count that device’s free runs each day.
-      </LegalSection>
-      <LegalSection heading="Your History">
-        This browser’s History (the titles, summaries, thumbnails and full results of your recent runs) is stored only in this browser, using its on-device storage (IndexedDB), and is never sent back to us. It keeps your 20 most recent runs and drops the oldest first. Runs you make while signed in belong to that account. When you sign out they stay stored in this browser, hidden from History, and they come back when the same account signs in here again. On a shared computer, remove them under History while you are signed in. Without Plus, signed in or not, this is the only place your results are kept. You can remove runs from it yourself under History: one at a time, or, on Plus, this browser’s copies of the saved runs listed there, all at once. Clearing this site’s data in your browser removes it. Your browser may also clear it on its own: Safari, for example, can remove it after seven days without a visit unless VideoLens is added to your Home Screen.
-      </LegalSection>
+      <LegalSection
+        heading="Information retained"
+        paragraphs={[
+          <>Our server keeps a run, its status and its analysis result for about one hour after the run starts, long enough to deliver the result to you, and then deletes it. On Plus the result is also saved to your account, as described under Saved runs on Plus.</>,
+          <>When an app or AI assistant that uses our API asks for pictures of the media (a few video frames, or the slides of a post), those are kept for the same hour.</>,
+          <>We also process a random client identifier, created in your browser, that scopes which runs your browser can see, plus limited operational logs needed for security and reliability. To count free runs, this browser also keeps a random device token that our server issues; it is not linked to you, and the server uses it only to count that device’s free runs each day.</>,
+        ]}
+      />
+      <LegalSection
+        heading="Your History"
+        paragraphs={[
+          <>This browser’s History (the titles, summaries, thumbnails and full results of your recent runs) is stored only in this browser, using its on-device storage (IndexedDB), and is never sent back to us. It keeps your 20 most recent runs and drops the oldest first.</>,
+          <>Runs you make while signed in belong to that account. When you sign out they stay stored in this browser, hidden from History, and they come back when the same account signs in here again. On a shared computer, remove them under History while you are signed in.</>,
+          <>Without Plus, signed in or not, this is the only place your results are kept. You can remove runs from it yourself under History: one at a time, or, on Plus, this browser’s copies of the saved runs listed there, all at once.</>,
+          <>Clearing this site’s data in your browser removes it. Your browser may also clear it on its own: Safari, for example, can remove it after seven days without a visit unless VideoLens is added to your Home Screen.</>,
+        ]}
+      />
       {/* Draft for the owner's legal review (docs/frontend/saved-history.md). */}
       <LegalSection heading="Saved runs on Plus">
         On Plus, every run that finishes is also saved to your account on our server: its title, a short summary, the full result and a small thumbnail image. The media itself is never saved; it is still deleted when the run finishes. Saved runs are kept until you delete them (one at a time, or all at once, under History), until 30 days after your Plus plan ends, or until the deletion of your account completes, whichever comes first. If you subscribe again within those 30 days, they stay. Runs made without Plus are not saved to your account.
@@ -51,9 +62,14 @@ export default function PrivacyPage() {
         ]}
       />
       {/* Draft for the owner's legal review (docs/frontend/billing.md). */}
-      <LegalSection heading="Payments">
-        Plus is optional. Payments are processed by Stripe; we never see or store your card number. You enter your card on Stripe’s own checkout page, and Stripe keeps its payment records under its own privacy policy. For a Plus account our server keeps your Stripe customer and subscription IDs, your plan status and renewal date, a count of your runs each day, and a count of your extra runs each month. Deleting your account first cancels any subscription immediately, with no refund for the rest of the period, and removes these billing records from our server when the deletion completes; Stripe keeps its customer record of your payments, as it needs to for invoices and tax.
-      </LegalSection>
+      <LegalSection
+        heading="Payments"
+        paragraphs={[
+          <>Plus is optional. Payments are processed by Stripe; we never see or store your card number. You enter your card on Stripe’s own checkout page, and Stripe keeps its payment records under its own privacy policy.</>,
+          <>For a Plus account our server keeps your Stripe customer and subscription IDs, your plan status and renewal date, a count of your runs each day, and a count of your extra runs each month.</>,
+          <>Deleting your account first cancels any subscription immediately, with no refund for the rest of the period, and removes these billing records from our server when the deletion completes; Stripe keeps its customer record of your payments, as it needs to for invoices and tax.</>,
+        ]}
+      />
       <LegalSection heading="Third-party services">
         Media analysis uses Google Gemini; payments for Plus use Stripe. Public-link processing may contact the website hosting the submitted URL. Those providers process data under their own policies.
       </LegalSection>

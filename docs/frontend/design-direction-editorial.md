@@ -52,6 +52,22 @@ ink on band 18.08 (L) / 13.20 (D); the green `btn-primary` on the band 3.56 (L,
 non-text, needs 3) / 6.11 (D); band against dark paper 1.23 (a surface step,
 like the other cards).
 
+| `--color-band-green` / `-raised` | `#0F3D22` / `#17502E` | `#122A1B` / `#183622` |
+| `--color-band-green-ink` / `-ink-2` / `-accent` | `#FFFFFF` / `#CFE3D4` / `#7EE787` | `#ECEDE8` / `#B9CDBE` / `#56D364` |
+
+`--color-band-green` (2026-12-27, owner) is the landing page's second band,
+behind "How it works". Why two bands: the near-black closing band asks for
+the click; the green one carries the explanation, in the accent's own family
+(#1A7F37 taken deep) so it reads as ours without competing with the green
+buttons. No orange, navy or gold. The steps sit on it as `-raised` tiles.
+Built like the closing band (rounded `--radius-card`, same outer edges and
+inset). Contrast (WCAG 2.x, computed): ink on band / tile 12.27 / 9.45 (L),
+13.00 / 11.23 (D); ink-2 (step text) 9.11 / 7.01 (L), 9.13 / 7.89 (D);
+accent (step numbers) 7.99 / 6.15 (L), 7.94 / 6.86 (D). Band against dark
+paper 1.25, so in dark it is a deep green surface step, not a glow. The
+phone's sticky "Start analyzing" carries a 2px `--color-paper` ring so its
+edge holds over the band (green button on light band 2.4, ring on band 11).
+
 ### Contrast (WCAG 2.x, computed)
 
 | Pair | Ratio | Need |
@@ -120,7 +136,9 @@ Use the real token names only.
 `--radius-card` 20px, `--radius-control` 12px, plus 16px and pill (999px).
 `--page-gutter: clamp(1rem, 4vw, 3rem)`; `--shell-width` is 74rem of content +
 two max gutters. `--column-width` (46rem, 2026-12-27) is the one narrow
-column: Analyze's intake, Privacy, Terms and both question lists. Touch targets ≥ 44px; focus is a 2px accent outline at 2px
+column: Analyze's intake and both question lists (one shared `.faq-list`).
+Privacy, Terms and Contact are the exception: left-aligned on the nav's edge
+at `--measure-legal` (34rem, about 70 characters a line of 17px text). Touch targets ≥ 44px; focus is a 2px accent outline at 2px
 offset everywhere.
 
 ## Shell mode
@@ -166,3 +184,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-11-06 · lead (videolens-ac) · design/ untracked and gitignored before the PR into dev; noted that the boards these docs cite are local-only
 - 2026-12-27 · frontend agent · `--column-width` token (46rem, the shared narrow column)
 - 2026-12-27 · frontend agent · quote-mark rule: curly in visible text; the two backend-matched strings that stay straight
+- 2026-12-27 · frontend agent · `--color-band-green` family (deep green "How it works" band) with computed contrast and why there are two bands; `--measure-legal` for the left-aligned legal pages

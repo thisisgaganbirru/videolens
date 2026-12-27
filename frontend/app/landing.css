@@ -155,6 +155,77 @@
 .sample-tabs {
   gap: 1.25rem;
 }
+/* The sample's timeline (SampleTimeline, 2026-12-27): a slim track with the
+   three marked moments at their true positions and the length at its end,
+   then the moments as text. Not a player: no pointer, no hover, nothing to
+   focus. It sits above the tabs, outside the panels, so every tab has the
+   same card height. The moments are three equal columns, so their text never
+   meets a neighbour's whatever the width; a label wraps inside its own. */
+.sample-timeline {
+  margin-bottom: var(--space-sm);
+  font-variant-numeric: tabular-nums;
+}
+.sample-timeline__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.sample-timeline__track {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-rule);
+}
+.sample-timeline__mark {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  transform: translate(-50%, -50%);
+}
+.sample-timeline__length,
+.sample-timeline__time {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+.sample-timeline__moments {
+  margin: var(--space-2xs) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.sample-timeline__moments li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sample-timeline__time {
+  color: var(--color-ink);
+}
+.sample-timeline__label {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+/* The narrowest phones (under 360px): a tighter gap and 12px labels keep
+   each label on one line in its column (measured at 320). */
+@media (max-width: 22.49rem) {
+  .sample-timeline__moments {
+    gap: var(--space-2xs);
+  }
+  .sample-timeline__label {
+    font-size: 0.75rem;
+  }
+}
 /* All four panels share one grid cell, so the card is always as tall as its
    longest tab and nothing below it moves on a tab change, at any width. The
    inactive ones are laid out but `visibility: hidden`, which keeps them out of
@@ -273,6 +344,33 @@
   color: var(--color-ink-2);
 }
 
+/* "How it works" on the deep green band (owner, 2026-12-27). Built like
+   the closing band (same rounded panel, same outer edges, same inset), in
+   the accent's own family so the two bands read as related but distinct:
+   this one explains, the near-black one asks. The steps become raised green
+   tiles; sizes and the serif titles are unchanged. Nothing on it takes
+   focus. */
+.landing-how {
+  padding: var(--landing-inset);
+  border-radius: var(--radius-card);
+  background: var(--color-band-green);
+  color: var(--color-band-green-ink);
+}
+.landing-how .landing-h2,
+.landing-how .landing-step-title {
+  color: var(--color-band-green-ink);
+}
+.landing-how .landing-step {
+  background: var(--color-band-green-raised);
+  border-color: transparent;
+}
+.landing-how .landing-step-num {
+  color: var(--color-band-green-accent);
+}
+.landing-how .landing-step-text {
+  color: var(--color-band-green-ink-2);
+}
+
 /* "What you get": the intake's tint panel at landing scale. Rows reuse the
    intake's .wyg-row and .chip, so the two pages say it the same way. */
 .landing-wyg {
@@ -339,6 +437,7 @@
   .landing-block {
     margin-top: 4.5rem;
   }
+  .landing-how,
   .landing-wyg,
   .landing-band {
     margin-top: var(--space-xl);
@@ -373,77 +472,21 @@
     min-height: 100cqb;
   }
   /* Keep the process content-sized so the benefits follow without a full
-     screen of whitespace. The scroll container already clears the nav. */
+     screen of whitespace. The scroll container already clears the nav.
+     The green band (2026-12-27) keeps the old 32px gap under the hero as
+     margin, outside the panel, where it was padding before. */
   .landing > #how {
-    margin-top: 0;
-    padding-top: var(--space-lg);
+    margin-top: var(--space-lg);
     scroll-margin-top: var(--space-md);
   }
 }
 
 /* ---- questions (2026-12-27) ----
-   The native details/summary pattern of the MCP page's questions, declared
-   again here because connect.css is not loaded on this page (and this sheet
-   is not loaded there). Left-aligned under its heading like every other
-   section here, in the shared narrow column (--column-width), so a question
-   and its chevron stay within reach of each other. */
-.landing-faq-list {
-  margin-top: var(--space-sm);
-  max-width: var(--column-width);
-  border-top: var(--rule-w) solid var(--color-border-strong);
-}
-.landing-faq-list details {
-  border-bottom: var(--rule-w) solid var(--color-border-strong);
-}
-.landing-faq-list summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 3.5rem;
-  padding-block: 0.75rem;
-  cursor: pointer;
-  list-style: none;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-ink);
-}
-.landing-faq-list summary::-webkit-details-marker {
-  display: none;
-}
-.landing-faq-list summary:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.landing-faq-list summary svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-muted);
-  transition: transform var(--dur-short) var(--ease-out);
-}
-@media (hover: hover) {
-  .landing-faq-list summary:hover svg {
-    color: var(--color-ink);
-  }
-}
-.landing-faq-list details[open] summary svg {
-  transform: rotate(180deg);
-}
-.landing-faq-list p {
-  margin: 0;
-  padding-bottom: 1.25rem;
-  max-width: var(--measure);
-  line-height: 1.65;
-  color: var(--color-ink-2);
-  text-wrap: pretty;
-}
-@media (prefers-reduced-motion: reduce) {
-  .landing-faq-list summary svg {
-    transition: none;
-  }
+   Laid out like the MCP page's questions (owner, 2026-12-27): heading
+   centred, the list in the shared narrow column on the page's centre line.
+   The list's rules are `.faq-list` in globals.css, shared with /mcp. */
+.landing-faq > .landing-h2 {
+  text-align: center;
 }
 
 /* ---- the phone's "Start analyzing" (2026-12-27; LandingStartDock) ----
@@ -485,7 +528,11 @@
   min-height: 3.125rem;
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: var(--shadow-card);
+  /* A 2px ring in the page colour (2026-12-27): invisible over the page,
+     it keeps the green button's edge where it passes over the deep green
+     "How it works" band (green on deep green measured 2.4:1; the ring
+     against the band is 11:1 in light, and keeps a dark gap in dark). */
+  box-shadow: 0 0 0 2px var(--color-paper), var(--shadow-card);
   visibility: hidden;
   opacity: 0;
   transform: translateY(0.5rem);

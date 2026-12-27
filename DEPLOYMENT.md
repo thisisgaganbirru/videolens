@@ -116,6 +116,9 @@ Complete these items before making the application publicly available.
       backend and worker services, so the healthy 2026-11-06 production
       deploy implies it is set; confirm from the Railway dashboard rather
       than from this checkbox.
+- [ ] At release, set the Terms effective date
+      (`frontend/app/terms/page.tsx`, now "November 14, 2026") to the day it
+      goes live (owner, 2026-12-27): the MCP account rule was added after it.
 - [ ] Signed-in free runs (`FREE_RUNS_PER_ACCOUNT_DAILY`, default 10 per
       UTC day per account; added 2026-11-13 as 10 per month, daily since
       2026-11-14). Apply Alembic `0003_account_free_runs` and
@@ -1033,3 +1036,4 @@ The release is complete when:
 - 2026-11-26 · Claude (apk-supabase-config agent) · Frontend variables: the APK takes its backend and Supabase values from literal workflow inputs per lane, not Railway; changing an environment's Supabase project means updating both
 - 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-27 · claude (project thread) · release checklist: set the Terms effective date to the go-live day

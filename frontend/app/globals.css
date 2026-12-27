@@ -121,7 +121,7 @@ h3 {
    scrollbar left of the nav (7px with a 14px bar). A column that sizes and
    offsets itself from this length instead lines up with the nav on both
    sides whatever the bar's width (none on touch screens, where it is an
-   overlay and the two are the same). See `.intake-layout, .legal-page` below. */
+   overlay and the two are the same). See `.intake-layout` and `.legal-page` below. */
 @property --frame-content {
   syntax: "<length>";
   inherits: true;
@@ -188,7 +188,6 @@ h3 {
      column as horizontal overflow (measured: 15px of sideways scroll at
      1440). With no classic scrollbar this is exactly `margin-inline: auto`. */
   .intake-layout,
-  .legal-page,
   .key-page,
   .releases {
     --frame-column: min(var(--frame-measure, var(--column-width)), var(--frame-content));
@@ -196,6 +195,19 @@ h3 {
     width: var(--frame-column);
     max-width: none;
     margin-inline: var(--frame-start) calc(100% - var(--frame-start) - var(--frame-column));
+  }
+  /* Privacy, Terms and Contact are not centred (owner, 2026-12-27): the
+     back link, title, subtitle and text start on the nav's left content
+     edge, in line with the logo, as the landing does, and the column is the
+     legal reading measure (--measure-legal), not stretched across the page.
+     Same end-margin arithmetic as above, with no start offset. On a phone
+     the column is the full content width either way, so phones are
+     unchanged. */
+  .legal-page {
+    --frame-column: min(var(--measure-legal), var(--frame-content));
+    width: var(--frame-column);
+    max-width: none;
+    margin-inline: 0 calc(100% - var(--frame-column));
   }
 
   /* Analyze is the exception on mobile: the results pane bounds itself and
@@ -2507,15 +2519,14 @@ h3 {
      on a phone and ~64px at 1280, as the boards measure. */
   .key-page,
   .releases {
-    /* Their own width, on the same nav-centred line as Analyze, Privacy
-       and Terms (2026-12-27; width and centring are set in the SHELL
-       block). With `margin-inline: auto` they sat 7px left of Analyze at
+    /* Their own width, on the same nav-centred line as Analyze
+       (2026-12-27; width and centring are set in the SHELL block). With `margin-inline: auto` they sat 7px left of Analyze at
        1440, centred in the scroller's box, which the scrollbar narrows. */
     --frame-measure: 43.5rem;
   }
-  /* Privacy and Terms take the shared narrow column (--column-width, the
-     intake's 46rem, 2026-12-27; width and centring are set with the intake's
-     in the SHELL block); their text keeps the reading measure (.legal-copy). */
+  /* Privacy, Terms and Contact sit on the nav's left edge at the legal
+     reading measure (2026-12-27; width and position are set in the SHELL
+     block, next to the intake's). */
   .key-page,
   .releases,
   .legal-page {
@@ -3773,7 +3784,6 @@ h3 {
     display: flex;
     flex-direction: column;
     gap: 1.875rem;
-    max-width: var(--measure);
   }
   .legal-heading {
     margin: 0;
@@ -3798,6 +3808,57 @@ h3 {
   /* A long address must wrap on a narrow phone rather than widen the page. */
   .contact-address {
     overflow-wrap: anywhere;
+  }
+
+  /* ---- Questions: the FAQ list on /mcp and the homepage (2026-12-27) ----
+     One set of rules for both (they were two copies): native details and
+     summary, a hairline under each row, the chevron turning when open. The
+     list sits in the shared narrow column on its container's centre line. */
+  .faq-list {
+    margin: var(--space-sm) auto 0;
+    max-width: var(--column-width);
+  }
+  .faq-list details {
+    border-bottom: var(--rule-w) solid var(--color-border-strong);
+  }
+  .faq-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-height: 3.5rem;
+    padding-block: 0.75rem;
+    cursor: pointer;
+    list-style: none;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+  .faq-list summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq-list summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .faq-list summary svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--color-muted);
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .faq-list details[open] summary svg {
+    transform: rotate(180deg);
+  }
+  .faq-list p {
+    margin: 0;
+    padding-bottom: 1.25rem;
+    max-width: var(--measure);
+    line-height: 1.65;
+    color: var(--color-ink-2);
   }
 
   /* ---- Offline (Offline*.png) ----

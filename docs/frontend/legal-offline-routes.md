@@ -131,11 +131,14 @@ are deleted from `globals.css`.
   and footer, `overflow-y: auto` so a short page shows no scrollbar; below
   32rem `.viewport` scrolls. Measured at 1366×900, 390×844 web and app, both
   themes: no document scroll, no horizontal scroll.
-- **Legal** (`LegalShell`): `.legal-page` (the centred 43.5rem column shared
-  with `.key-page`/`.releases`) → `<article>` with `.view-head`
+- **Legal** (`LegalShell`): `.legal-page` → `<article>` with `.view-head`
   (`h1.view-title` "Privacy" / "Terms" — retitled from "Privacy Policy" /
   "Terms of Use" per the boards) and `.legal-meta` directly under it →
-  `.legal-copy` (capped at `--measure`, 30px between sections, **no rules**).
+  `.legal-copy` (30px between sections, **no rules**). Width history: a
+  centred 43.5rem column shared with `.key-page`/`.releases`, then 46rem
+  centred, and since 2026-12-27 a left-aligned 34rem column
+  (`--measure-legal`) that `.legal-copy` fills; see "Privacy, Terms and
+  Contact on the left".
   `LegalSection` renders `section.legal-section > h2.legal-heading`
   (Newsreader 24→28px) `+ p.legal-text` (17/1.65, ink-2, 4px under its
   heading). Deviations: the meta line keeps "Effective <date>" (currently November 13, 2026; the
@@ -180,6 +183,10 @@ are deleted from `globals.css`.
   the board.
 
 ## The measure
+
+(History. Since 2026-12-27 the whole `.legal-page` is the measure,
+`--measure-legal`, 34rem; see "Privacy, Terms and Contact on the left". The
+principle below, that every line on the page ends at one edge, still holds.)
 
 `.legal-body` caps the document column at `var(--measure)` (40rem), and inside
 it `.prose` drops its own cap so paragraphs fill to that edge. Heading, effective
@@ -856,7 +863,8 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 
 - Privacy and Terms (`.legal-page`) are 46rem (`--column-width`, was 43.5rem),
   centred on the nav: 352 to 1088 at 1440, the same edges as Analyze's intake
-  and the `/mcp` questions. The text keeps its reading measure.
+  and the `/mcp` questions. The text keeps its reading measure. (Superseded
+  the same day: see "Privacy, Terms and Contact on the left" below.)
 - The 404's two buttons ("Open the app", "Home page") take one width when they
   stack: below 18.25rem (the pair's own ~289px, rounded up) the row is a container and both fill
   it. Measured: 320 both 288px (were 146 and 131), 360 and 390 unchanged on
@@ -877,7 +885,35 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
   `videolens-media-terms-v4` are unchanged.
 - Apostrophes on both pages (and `/offline`, the 404) are now ’ instead of
   `&apos;`.
-- `/contact` uses the shared narrow column: 352 to 1088 at 1440, like Analyze.
+- `/contact` uses the same column as Privacy and Terms (since the left move
+  below: 128 to 672 at 1440).
+
+## Privacy, Terms and Contact on the left (2026-12-27, owner)
+
+The owner did not want the legal pages in the centre. `.legal-page` left the
+shared frame rule (`.intake-layout`, `.key-page`, `.releases` stay centred)
+and has its own rule in the SHELL block of `globals.css`: it starts on the
+nav's left content edge, in line with the logo, the way the landing does
+(`margin-inline: 0 calc(100% - column)`, the same end-margin arithmetic, so
+no sideways scroll). Its width is the new `--measure-legal: 34rem`, and
+`.legal-copy` no longer sets its own `max-width`: title, subtitle and text
+share the one column, and nothing (no rule or divider) runs past it.
+
+- Why 34rem: at the old 40rem `--measure` the 17px legal text averaged 83
+  characters a line (74 to 89). At 34rem, measured over every full line:
+  Privacy 70.2 (63 to 77), Terms 68.9 (61 to 76), Contact 68.5 (65 to 75).
+- Measured edges (logo left = column left): 1440 logo 128, column 128 to
+  672; 1024: 41, 41 to 585; 768: 31, 31 to 575; 390: 16, 16 to 374; 320: 16,
+  16 to 304. No sideways overflow on any of the three pages at these widths,
+  light and dark. Phones are unchanged (the column is wider than the frame),
+  in the web shell and the installed shell (checked at 390).
+- The 404 and offline pages were out of scope and did not move.
+- Privacy also split "Information retained" (3 paragraphs), "Your History"
+  (4) and "Payments" (3) with `LegalSection`'s `paragraphs`, as "Signing in"
+  was. Wording unchanged: the page's text hash is the same before and after
+  (SHA-256 `4b937dd4...074249`, 5608 characters; sections joined by line,
+  heading plus paragraphs, whitespace collapsed). Effective date (November
+  14, 2026) and the terms key untouched.
 
 ## Changelog
 
@@ -915,3 +951,4 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - 2026-12-27 · frontend agent · Privacy/Terms column 46rem centred on the nav; 404 buttons share one width when stacked; own link previews for Privacy, Terms and the 404
 - 2026-12-27 · claude (project thread) · new `/contact` page in `LegalShell` (its `effective` prop is now `subtitle`), linked from the footer and the More sheet; Privacy's Contact placeholder replaced; both read `CONTACT_EMAIL`, still unset
 - 2026-12-27 · frontend agent · Privacy "Signing in" and Terms "Plus" split into paragraphs (`LegalSection` `paragraphs`), text proven unchanged; curly apostrophes
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact start on the nav's left edge in a 34rem column (`--measure-legal`, about 70 characters a line); Privacy "Your History", "Information retained" and "Payments" split into paragraphs, text hash unchanged

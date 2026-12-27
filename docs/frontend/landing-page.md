@@ -15,14 +15,16 @@ Boards: `design/shots/Landing.png` (phone, 390) and `LandingWeb.png` (desktop, 1
 | `frontend/components/LandingScreen.tsx` | Server component: hero, sample card, How it works, What you get, Questions (`FAQ`), closing band, footer, dock |
 | `frontend/components/LandingStartDock.tsx` | Client: the phone's sticky "Start analyzing" (2026-12-27) |
 | `frontend/application/useScrollEdges.ts` | Shared hook: which ends of the sample's tab row have more (edge fades) |
-| `frontend/components/SampleResult.tsx` | Client: the sample results card with working ARIA tabs (TL;DR, Notes, Transcript, On-screen) |
+| `frontend/components/SampleResult.tsx` | Client: the sample results card with working ARIA tabs (TL;DR, Notes, Transcript, On-screen); takes a `timeline` slot under the title |
+| `frontend/components/SampleTimeline.tsx` | Server: the sample's length and three marked moments, read from `SAMPLE_ANALYSIS.transcript_segments` (2026-12-27) |
 | `frontend/components/LandingAllowance.tsx` | Client: the two allowance lines under the hero actions (fallback prerendered; server numbers after the reads) |
 | `frontend/application/accountAllowance.ts` | `ACCOUNT_FREE_RUNS_PER_DAY` (plain module, readable from the server-component landing; the name in this row was `_PER_MONTH` until 2026-12-27, stale since 2026-11-14) |
 | `frontend/app/landing.css` | Landing-only styles, unlayered; `:root[data-redirecting] body { visibility: hidden }` |
 | `frontend/application/landingRedirect.ts` | `LANDING_REDIRECT_SCRIPT` (inline, blocking) and `TOOL_QUERY_PARAMS` |
 | `frontend/application/useMainTab.ts` | `APP_PATH = "/app"`, `isAppPath()`, `mainTabHref(tab, base)`; `goToMainTab` pushes onto `/app` |
 | `frontend/components/AppNav.tsx` | Brand is a `<Link href="/">` in a browser tab, a static `<span>` in the installed shell (CSS picks one); `landing` prop |
-| `frontend/app/tokens.css` | `--color-band` / `--color-band-ink` for the closing band |
+| `frontend/app/tokens.css` | `--color-band` / `--color-band-ink` for the closing band; `--color-band-green*` for the How it works band |
+| `frontend/app/globals.css` | `.faq-list`: the questions list, shared with `/mcp` (2026-12-27) |
 
 ## Redirects on `/` (before paint)
 
@@ -239,9 +241,15 @@ Owner-approved, from the UX audit. Measured on the dev server at 1440x900
   one link (`/app?view=api-key`) is in the cost answer now. The interim
   "shared column lines" grid for the two rows was dropped with them.
 - **Questions** (`FAQ` in `LandingScreen.tsx`), between What you get and the
-  band: native `details`/`summary` like `/mcp`'s, styles copied into
-  `landing.css` as `.landing-faq-list` (the two sheets are never loaded
-  together), left-aligned in the shared 46rem column (`--column-width`).
+  band: native `details`/`summary`, laid out exactly like `/mcp`'s (owner,
+  2026-12-27; it was left-aligned): heading centred, list in the shared
+  46rem column (`--column-width`) on the page's centre line. Both pages use
+  one rule set, `.faq-list` in `globals.css`; the two copies
+  (`.connect-faq`, `.landing-faq-list`) are deleted, and `.landing-faq > .landing-h2`
+  only centres the heading. Measured, the two pages identical: 1440 list 352
+  to 1088 (centre 720), heading text 641 to 799, 16px heading-to-list gap,
+  rows 56px, open answer 352 to 992; 390 list 16 to 374.4, heading 134 to
+  256. `/mcp` measured the same before and after.
   Each answer names its source in a comment beside it. The only number is
   `ACCOUNT_FREE_RUNS_PER_DAY`. Plus is not named: it is not on sale in
   production yet, so the answers say "if your plan saves it to your account",
@@ -277,6 +285,48 @@ Owner-approved, from the UX audit. Measured on the dev server at 1440x900
   same hook and mask as the results view; `results-view.md`). At 100% text it
   overflows below 360px: at 320 the end fades, and at the end the start fades
   instead.
+
+## Deep green "How it works" band (2026-12-27, owner)
+
+`#how` is now a band (`.landing-how`): `--color-band-green`, rounded like the
+closing band, same outer edges (128 to 1312 at 1440, 16 to 374 at 390) and
+the same `--landing-inset`. The steps are raised green tiles
+(`--color-band-green-raised`), text and serif titles at the same sizes.
+Tokens, contrast and why there are two bands: `design-direction-editorial.md`.
+Spacing: 32px under the hero on desktop (the old padding is now margin
+outside the band), 48px to What you get, like the band to the closing band.
+"See how it works" lands with the band 24px under the scroller's top at
+1440 and 19px under the nav at 390. Nothing on it takes focus. The phone's
+sticky button got a 2px `--color-paper` ring so its edge holds over the
+band (checked at 390, light and dark; still hidden at the page's end, where
+the band's own button shows).
+
+## Sample timeline (2026-12-27, owner)
+
+Between the sample's title and its tabs, outside the tab panels:
+a slim track with three marks at their true positions over the video's
+length, the length at its end, then the three moments as time and label in
+tabular figures. All times come from `SAMPLE_ANALYSIS.transcript_segments`
+(the `/app` sample): length is the last segment's end (0:52), moments are
+the starts of segments 1 to 3 (0:07 "Rice first", 0:15 "Chickpeas in",
+0:26 "Vegetables in", each said in that segment's line). Marks measured at
+13.5, 28.9 and 50.1% of the track.
+
+- Not a player: no button, no pointer, nothing focusable. The track and the
+  length beside it are `aria-hidden`; screen readers get "Video length 0:52.
+  Marked moments:" and a three-item list.
+- `SampleTimeline` is a server component passed into the client
+  `SampleResult`, so `sampleAnalysis.ts` (3.4KB source) is read at render,
+  not shipped to the client. Checked on the dev server only (no production
+  build was allowed): none of the 21 scripts on `/` nor the HTML contains a
+  string found only in that file. Not added to the `/app` sample or to real
+  results.
+- The three moments are equal columns, so labels never meet; under 360px the
+  gap and label size step down (8px, 12px) to keep each label on one line.
+- Card height, all four tabs equal: 1440 508px, 1024 507, 768 452, 390 542,
+  360 542, 320 595. The timeline adds 63px plus 16px margin. At 1440x900 the
+  card ends at 714 and the hero still fills the first screen.
+- `public/og/home.png` does not show the card; not redrawn.
 
 ## Known issues
 
@@ -330,3 +380,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · content runs the nav's content edges (128 to 1312 at 1440, was 169 to 1257) with no sideways scroll; one inner inset (`--landing-inset`) for sample, steps, What you get and band; Questions section (five answers, sources in comments); phone sticky "Start analyzing" (`LandingStartDock`); stacked hero buttons share one width; sample tab row edge fade (`useScrollEdges`)
 - 2026-12-27 · frontend agent · owner: What you get keeps only the four outputs; its lower row (Your files, Your history, When today's runs are used) moved into the questions, merged with the cost and results-kept answers, the Gemini key link with it; `.landing-details` and `.landing-wyg-foot` deleted
 - 2026-12-27 · frontend agent · `text-wrap: balance` on the hero title, section titles, step titles, the band title and the sample card title
+- 2026-12-27 · frontend agent · questions centred like `/mcp`'s through one shared `.faq-list` (globals.css); "How it works" on a deep green band (`--color-band-green*`), steps as raised tiles; sample card timeline (length and three moments from `transcript_segments`, server component); sticky phone button ring

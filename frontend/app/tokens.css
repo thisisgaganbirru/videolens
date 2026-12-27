@@ -68,6 +68,18 @@
   --color-band:     #15161A;
   --color-band-ink: #FFFFFF;
 
+  /* ---- deep green band (2026-12-27, owner: behind the landing page's "How
+     it works"). The accent's own family (#1A7F37), taken deep, so the page
+     has a second band that is not the closing band's near-black: that one
+     asks for the click, this one carries the explanation. Steps sit on it as
+     raised tiles. Contrast, measured: ink 12.3:1 on the band and 9.5:1 on a
+     tile, ink-2 9.1 and 7.0, the step numbers 8.0 and 6.2. ---- */
+  --color-band-green:        #0F3D22;
+  --color-band-green-raised: #17502E;
+  --color-band-green-ink:    #FFFFFF;
+  --color-band-green-ink-2:  #CFE3D4;
+  --color-band-green-accent: #7EE787;
+
   /* ---- poster tints (History placeholders until real thumbnails exist) ---- */
   --poster-1: #D9E6DA;
   --poster-2: #EADFCB;
@@ -116,14 +128,19 @@
      1184px between the two 48px gutters on the 1280 board) plus those gutters,
      because .shell is border-box and carries the gutter as padding. */
   --page-gutter: clamp(1rem, 4vw, 3rem);
-  /* The one narrow column (2026-12-27): Analyze's intake, Privacy and Terms,
-     and both FAQ lists share it, so their edges line up from page to page.
-     46rem is the intake's width, set by the owner on 2026-11-14 ("don't wrap
-     anything, extend the box"); the others were widened to match. Text inside
-     keeps its own reading measure (--measure). */
+  /* The one narrow column (2026-12-27): Analyze's intake and both FAQ lists
+     share it, so their edges line up from page to page. 46rem is the intake's
+     width, set by the owner on 2026-11-14 ("don't wrap anything, extend the
+     box"); the others were widened to match. Text inside keeps its own
+     reading measure (--measure). Privacy, Terms and Contact left it the same
+     day: they start on the nav's left edge (--measure-legal). */
   --column-width: 46rem;
   --shell-width: calc(74rem + 2 * 3rem);
   --measure: 40rem;
+  /* Privacy, Terms and Contact (owner, 2026-12-27): a left-aligned column at
+     about 70 characters a line of the 17px legal text. 40rem measured 83 on
+     average there, too long for a page that is all reading. */
+  --measure-legal: 34rem;
   /* The serif reading measure (Notes, TL;DR, transcript). Newsreader sets
      narrower per character than Hanken, so it gets its own token; the width
      was checked in the browser for ~65-75 characters per line at the 19px
@@ -197,6 +214,15 @@
 
   --color-band:     #212522;
   --color-band-ink: #ECEDE8;
+
+  /* Deep green against the near-black page (1.25:1 band to page), dim
+     enough not to glow. Ink 13.0:1 on the band, 11.2 on a tile; ink-2 9.1
+     and 7.9; the step numbers 7.9 and 6.9. */
+  --color-band-green:        #122A1B;
+  --color-band-green-raised: #183622;
+  --color-band-green-ink:    #ECEDE8;
+  --color-band-green-ink-2:  #B9CDBE;
+  --color-band-green-accent: #56D364;
 
   --poster-1: #243228;
   --poster-2: #352F22;

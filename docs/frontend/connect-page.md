@@ -30,7 +30,8 @@ page (2026-12-27); the look and words are ours.
 (`--frame-content`: 128 to 1312 at 1440, was 169 to 1257) and the hero no
 longer needs its negative-margin bleed to reach them. The questions sit in
 the shared narrow column (`--column-width`, 46rem, was 48rem): 352 to 1088,
-the same edges as Analyze, Privacy and Terms. Headings and the hero art are
+the same edges as Analyze and the homepage questions (Privacy and Terms
+moved left the same day). The list styles are the shared `.faq-list`. Headings and the hero art are
 unchanged. The page has its own link preview (`public/og/mcp.png`, see
 `seo-and-discovery.md`).
 
@@ -58,3 +59,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · frontend agent · page width is the nav's content width (hero bleed removed), questions in the shared 46rem column; own Open Graph/Twitter card and image
 - 2026-12-27 · claude (project thread) · one VideoLens key instead of a Gemini key; cost and account answers rewritten
 - 2026-12-27 · frontend agent · closing band: one "Connect your AI" button to #connect instead of the five app buttons; ask lines hang their opening quote
+- 2026-12-27 · frontend agent · the questions list's rules moved to the shared `.faq-list` in globals.css (the homepage uses it too); `.connect-faq` deleted, page measured unchanged (1440 list 352 to 1088, 390 16 to 374.4)

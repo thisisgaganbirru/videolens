@@ -739,53 +739,9 @@
   text-indent: -0.42em;
 }
 
-/* ---- questions ---- */
-.connect-faq {
-  margin: var(--space-sm) auto 0;
-  max-width: var(--column-width);
-}
-.connect-faq details {
-  border-bottom: var(--rule-w) solid var(--color-border-strong);
-}
-.connect-faq summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 3.5rem;
-  padding-block: 0.75rem;
-  cursor: pointer;
-  list-style: none;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-ink);
-}
-.connect-faq summary::-webkit-details-marker {
-  display: none;
-}
-.connect-faq summary:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.connect-faq summary svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-muted);
-  transition: transform var(--dur-short) var(--ease-out);
-}
-.connect-faq details[open] summary svg {
-  transform: rotate(180deg);
-}
-.connect-faq p {
-  margin: 0;
-  padding-bottom: 1.25rem;
-  max-width: var(--measure);
-  line-height: 1.65;
-  color: var(--color-ink-2);
-}
+/* ---- questions ----
+   The list's rules are shared with the homepage FAQ: `.faq-list` in
+   globals.css (2026-12-27). */
 
 /* ---- closing band ---- */
 .connect-band {

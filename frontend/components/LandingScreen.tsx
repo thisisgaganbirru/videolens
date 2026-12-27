@@ -5,6 +5,7 @@ import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import SampleResult from "@/components/SampleResult";
+import SampleTimeline from "@/components/SampleTimeline";
 import LandingAllowance from "@/components/LandingAllowance";
 import LandingStartDock from "@/components/LandingStartDock";
 import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
@@ -128,10 +129,10 @@ export default function LandingScreen() {
               <LandingAllowance />
             </div>
 
-            <SampleResult />
+            <SampleResult timeline={<SampleTimeline />} />
           </div>
 
-          <section id="how" className="landing-block" aria-labelledby="how-title">
+          <section id="how" className="landing-block landing-how" aria-labelledby="how-title">
             <h2 id="how-title" className="landing-h2">
               How it works
             </h2>
@@ -190,11 +191,11 @@ export default function LandingScreen() {
             </dl>
           </section>
 
-          <section className="landing-block" aria-labelledby="landing-faq-title">
+          <section className="landing-block landing-faq" aria-labelledby="landing-faq-title">
             <h2 id="landing-faq-title" className="landing-h2">
               Questions
             </h2>
-            <div className="landing-faq-list">
+            <div className="faq-list">
               {FAQ.map(({ q, a }) => (
                 <details key={q}>
                   <summary>

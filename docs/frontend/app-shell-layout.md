@@ -1022,8 +1022,9 @@ the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
   explicit end margin (negative by the bar's width) stops Chrome counting it
   as sideways overflow (15px of horizontal scroll otherwise).
 - **`--column-width: 46rem`** (tokens.css): the one narrow column for the
-  Analyze intake, Privacy, Terms and both question lists. `.intake-layout`
-  and `.legal-page` are centred on the nav's centre inside the frame
+  Analyze intake and both question lists (Privacy and Terms used it until
+  they moved left the same day; see below). `.intake-layout` is centred on
+  the nav's centre inside the frame
   (`--frame-column`, `--frame-start`): 352 to 1088 at 1440. Text inside keeps
   `--measure`. API key, Releases and History are unchanged (43.5rem).
 - Checked: no sideways scroll at 390, 768, 1024 and 1440 on `/`, `/app`,
@@ -1037,6 +1038,22 @@ the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
 those two set `--frame-measure: 43.5rem`, so they keep their own width but are
 centred on the nav like Analyze. At 1440: Analyze 352 to 1088, Gemini key and
 Releases 372 to 1068. At 320 they span 16 to 304 with no sideways scroll.
+
+### Privacy, Terms and Contact on the left (2026-12-27)
+
+`.legal-page` left that rule (owner: not in the centre). It starts on the
+nav's left content edge, in line with the logo, like the landing, at
+`--measure-legal` (34rem, about 70 characters a line): 128 to 672 at 1440,
+41 at 1024, 31 at 768, 16 on phones (unchanged there). Same end-margin
+arithmetic, so no sideways scroll. Details in `legal-offline-routes.md`.
+
+### One FAQ list (2026-12-27)
+
+The homepage questions now sit like `/mcp`'s: heading centred, list in
+`--column-width` on the page's centre line (352 to 1088 at 1440, 16 to 374
+at 390, the same on both pages). The list's rules are one shared
+`.faq-list` block in `globals.css`; the copies in `connect.css` and
+`landing.css` are gone. See `landing-page.md`.
 
 ## Changelog
 
@@ -1085,3 +1102,4 @@ Releases 372 to 1068. At 320 they span 16 to 304 with no sideways scroll.
 - 2026-12-27 · frontend agent · `--frame-content` (nav content width) for the landing and `/mcp`; `--column-width` 46rem for Analyze's intake, Privacy, Terms and the question lists, centred on the nav; Analyze moved 7px right at 1440 to sit on that centre
 - 2026-12-27 · claude (project thread) · Contact added to the footer and the More sheet; one row at 390px, and at 320px the links sit on a second row (footer 65px, no overflow)
 - 2026-12-27 · frontend agent · Gemini key and Releases centred on the same frame line as Analyze via `--frame-measure`, keeping their 43.5rem width
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact moved to the nav's left edge at `--measure-legal`; the two FAQ lists share `.faq-list` in globals.css, centred like `/mcp`

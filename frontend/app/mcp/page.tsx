@@ -243,7 +243,7 @@ export default function ConnectPage() {
               <h2 id="connect-faq-title" className="connect-h2">
                 Questions
               </h2>
-              <div className="connect-faq">
+              <div className="faq-list">
                 {QUESTIONS.map(({ q, a }) => (
                   <details key={q}>
                     <summary>
