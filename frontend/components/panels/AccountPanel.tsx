@@ -326,7 +326,10 @@ function SessionUnconfirmed({ runInProgress }: { runInProgress: boolean }) {
      fetched: they are CSS backgrounds that only apply from 60rem.
    `pending`: the capability report or the session is not known yet, on a
    load the pre-paint stamp guessed signed out. The heading shows; the form
-   keeps its place, unseen and inert, so nothing moves when it arrives. */
+   keeps its place, unseen and inert, so nothing moves when it arrives. If
+   the wait passes half a second, quiet shapes stand where the
+   Google button, the email field and the email button will be (CSS only,
+   globals.css "SIGN-IN PAGE"). */
 function SignInPage({
   pending,
   runInProgress,
@@ -591,7 +594,7 @@ export function SignInCard({
   const resending = flow.phase === "sending";
   const intro = (
     <>
-      Enter the code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
+      Enter the 6-digit code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
       It expires in 10 minutes.
     </>
   );
@@ -635,7 +638,8 @@ export function SignInCard({
           event.preventDefault();
           flow.setCode(event.clipboardData.getData("text"));
         }}
-        placeholder="123456"
+        /* No placeholder (2026-12-27): grey digits read as a code already
+           filled in. The intro (its description) says "6-digit code". */
         aria-invalid={codeError ? true : undefined}
         aria-describedby={codeError ? `${codeErrorId} ${codeHelpId}` : codeHelpId}
       />
