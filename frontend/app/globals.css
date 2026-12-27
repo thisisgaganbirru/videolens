@@ -5765,6 +5765,24 @@ h3 {
     line-height: 1.5;
     color: var(--color-ink-2);
   }
+  /* While a run is going, the lede keeps one height through every step, so
+     the strip and everything below it stay put (Max, 2026-12-27). Phone: the
+     step on its own row, what to expect under it, with room for that part to
+     wrap where the screen is too narrow for it. From 46rem the two parts
+     share one row. */
+  @media (width < 46rem) {
+    .run-lede[data-steady] > span {
+      display: block;
+    }
+    .run-lede[data-steady] {
+      min-height: 3em; /* two rows at line-height 1.5 */
+    }
+  }
+  @media (width < 27rem) {
+    .run-lede[data-steady] {
+      min-height: 4.5em; /* three */
+    }
+  }
 
   /* The filmstrip. A dark strip with sprocket holes along both long edges;
      the holes are painted (a repeating gradient in the strip's padding), not
@@ -5967,6 +5985,13 @@ h3 {
     .frame-text {
       grid-column: 1 / -1;
       grid-row: 3;
+    }
+  }
+  /* A short desktop window (Max's is 1529 x 726): less air above and below,
+     so the last link clears the footer without scrolling. */
+  @media (min-width: 46rem) and (height < 50rem) {
+    .run-state {
+      padding-block: var(--space-lg) var(--space-xs);
     }
   }
   /* The strip's padding and holes follow the same switch (one viewport

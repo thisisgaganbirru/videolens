@@ -135,6 +135,16 @@ function recoveryAdvice(
   return sourceKind === "url" ? "Try a different link." : "Try a different file.";
 }
 
+/* The line under the heading, in two parts: what is happening now, then what
+   to expect. One row on a desktop; on a phone each part starts its own row
+   (`.run-lede` in globals.css). Nothing below it may move between steps
+   (Max, 2026-12-27), so every title and `step` must fit one row at 320px
+   (about 20 and 36 characters), and every `rest` two. */
+interface Lede {
+  step: string;
+  rest: string;
+}
+
 /* Refinement 9: the heading and lede of a run in progress, by stage AND by
    what is being analyzed. It used to be "Reading your video" / "Longer files
    take more time to normalize" from queue to finish, which was wrong twice on
@@ -145,36 +155,23 @@ function progressCopy(
   stage: string | null | undefined,
   media: MediaKind | null,
   sourceKind: SourceKind
-): { title: string; lede: string } {
+): { title: string; lede: Lede } {
   const noun = media ?? (sourceKind === "url" ? "link" : "file");
-  const stay = "Usually under a minute. You can leave this open.";
+  const rest = "Usually under a minute. You can leave this open.";
   switch (stage ? (STAGE_ALIASES[stage] ?? stage) : null) {
     case "downloading":
-      return {
-        title: media ? `Downloading the ${media}` : "Downloading from the link",
-        lede: `Fetching it from the link first. ${stay}`,
-      };
+      return { title: media ? `Getting your ${media}` : "Opening your link", lede: { step: "Downloading it from the link.", rest } };
     case "normalizing":
-      return {
-        title: `Preparing your ${noun}`,
-        lede: `Longer files take more time to normalize. ${stay}`,
-      };
+      return { title: `Preparing your ${noun}`, lede: { step: "Longer files take more time here.", rest } };
     case "uploading_to_gemini":
-      return {
-        title: `Sending your ${noun} for analysis`,
-        lede: `Uploading it to Gemini, which does the analysis. ${stay}`,
-      };
+      return { title: `Sending your ${noun}`, lede: { step: "Uploading it to Gemini to analyze.", rest } };
     case "analyzing":
-      return media === "audio"
-        ? { title: "Listening to your audio", lede: `Transcribing it and writing the summary and notes. ${stay}` }
-        : media === "video"
-          ? {
-              title: "Reading your video",
-              lede: `Transcribing it, reading the text on screen, and writing the notes. ${stay}`,
-            }
-          : { title: `Analyzing your ${noun}`, lede: `Transcribing it and writing the summary and notes. ${stay}` };
+      return {
+        title: media === "video" ? "Reading your video" : `Analyzing your ${noun}`,
+        lede: { step: "Writing the transcript and notes.", rest },
+      };
     default:
-      return { title: `Analyzing your ${noun}`, lede: "Usually under a minute. You can leave this open." };
+      return { title: `Analyzing your ${noun}`, lede: { step: "Starting in a moment.", rest } };
   }
 }
 
@@ -185,7 +182,9 @@ const FRAME_CAPTION: Record<FrameState, string> = {
   active: "In progress",
   waiting: "Waiting",
   failed: "Stopped here",
-  lost: "Waiting for connection",
+  /* No answer, or an error from the server: the page is retrying either way.
+     Short, so the frame keeps its height at 320px. */
+  lost: "Trying again",
   /* Captions route only: the download failed but the run carried on. */
   missed: "Couldn’t download",
   skipped: "Skipped",
@@ -212,7 +211,6 @@ function stepStatus(
 
 /* The lost state when the server answered with an error (refinement 6). */
 const SERVER_TROUBLE_PILL = "Server trouble";
-const SERVER_TROUBLE_CAPTION = "Waiting for the server";
 
 const PILL: Record<"queued" | "processing" | "failed" | "lost" | "complete", string> = {
   queued: "Queued",
@@ -348,7 +346,7 @@ export default function RunStatusView({
       ? "That didn’t work"
       : mode === "lost"
         ? serverTrouble
-          ? "The server is having trouble"
+          ? "Server trouble"
           : "Connection lost"
         : captionsRoute
           ? "Reading the captions"
@@ -356,18 +354,16 @@ export default function RunStatusView({
             ? "In line"
             : progress.title;
 
-  const lede =
-    mode === "failed"
-      ? `${current ? `The run stopped while ${current.verb}. ` : ""}${recoveryAdvice(stage, sourceKind, error)}`
-      : mode === "lost"
-        ? serverTrouble
-          ? "It answered with an error, not a result. The page tries again on its own and picks up where it left off."
-          : "Check your network. The page reconnects on its own and picks up where it left off."
-        : mode === "queued"
-          ? "Your run is in line and starts in a moment. You can leave this open."
-          : captionsRoute
-            ? "We couldn’t download the video, so we are using its captions only. Results may have less detail."
-            : progress.lede;
+  const lede: Lede =
+    mode === "lost"
+      ? serverTrouble
+        ? { step: "The server answered with an error.", rest: "The page keeps trying and picks up from here." }
+        : { step: "Check your network.", rest: "The page reconnects and picks up from here." }
+      : mode === "queued"
+        ? { step: "Your run starts in a moment.", rest: "You can leave this open." }
+        : captionsRoute
+          ? { step: "The video wouldn’t download.", rest: "Using its captions, so expect less detail." }
+          : progress.lede;
 
   /* One sentence per state change. While the connection is lost it changes
      once per failed attempt (`reconnectAttempt`), quoting that attempt's full
@@ -411,9 +407,7 @@ export default function RunStatusView({
               </span>
               <span className="frame-text">
                 <span className="frame-label">{step.label}</span>
-                <span className="frame-caption">
-                {state === "lost" && serverTrouble ? SERVER_TROUBLE_CAPTION : FRAME_CAPTION[state]}
-              </span>
+                <span className="frame-caption">{FRAME_CAPTION[state]}</span>
               </span>
               <span className="frame-icon" aria-hidden="true">
                 {state === "done" ? (
@@ -501,7 +495,16 @@ export default function RunStatusView({
       </span>
 
       <h1 className="run-title">{title}</h1>
-      <p className="run-lede">{lede}</p>
+      {mode === "failed" ? (
+        <p className="run-lede">
+          {current ? `The run stopped while ${current.verb}. ` : ""}
+          {recoveryAdvice(stage, sourceKind, error)}
+        </p>
+      ) : (
+        <p className="run-lede" data-steady="true">
+          <span>{lede.step}</span> <span>{lede.rest}</span>
+        </p>
+      )}
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {liveMessage}

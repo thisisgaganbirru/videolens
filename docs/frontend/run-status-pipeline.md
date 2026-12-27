@@ -121,6 +121,31 @@ errors, no horizontal overflow, no document scroll in any of them.
 Design-vs-built pairs for ProgressCaptions, ProgressUploadMobile,
 ProgressFailed and ProgressLostWeb. No page errors, no horizontal overflow.
 
+## Nothing moves between steps (2026-12-27)
+
+Max's rule: while a run is going, the title, the line under it, the strip, the
+chip and the link stay where they are through every step, at every width. The
+line used to wrap for some steps and not others, which pushed the strip up to
+61px on a phone.
+
+- `lede` is two parts, `step` (what is happening) and `rest` (what to expect).
+  From 46rem they share one row. Below it each starts its own row, and
+  `.run-lede[data-steady]` reserves two rows, or three below 27rem where
+  `rest` wraps.
+- Every title and `step` must fit one row at 320px, so keep titles to about 20
+  characters and steps to about 36. "Sending your video for analysis",
+  "Downloading the video", "Listening to your audio" and "The server is having
+  trouble" were shortened for this.
+- The lost frame's caption is "Trying again" for both causes; the longer ones
+  wrapped at 320px and made the strip taller.
+- Desktop windows under 50rem tall get less space above and below, so the page
+  fits 1529 x 726 (Windows at 125%) without scrolling.
+- A failed run is a different layout (reason first, strip last) and keeps its
+  longer advice line; it is not held in place.
+
+These replace the titles, ledes and lost captions quoted in the older sections
+of this file.
+
 ## Expired run view (refinement 1, #7)
 
 A run reopened from History that the server no longer had (History's
@@ -221,3 +246,4 @@ back to "Connection lost".
 - 2026-11-14 · frontend agent · UX fix spec batch c: failed run draws the reason, refund line and actions above the strip (lost unchanged); phone frame compaction below 32rem; `onBackToHistory` on the expired view
 - 2026-12-27 · claude (project thread) · progress line reads "Usually under a minute." at every step ("15–45 seconds" had no measurement behind it)
 - 2026-12-27 · frontend agent · `.run-title` uses `text-wrap: balance`; failure and offline copy uses curly apostrophes
+- 2026-12-27 · claude (project thread) · nothing moves between steps: shorter titles, two-part lede with reserved height, one lost caption, tighter spacing in short windows
