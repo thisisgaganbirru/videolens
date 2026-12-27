@@ -143,7 +143,7 @@ function progressCopy(
   sourceKind: SourceKind
 ): { title: string; lede: string } {
   const noun = media ?? (sourceKind === "url" ? "link" : "file");
-  const stay = "You can leave this open.";
+  const stay = "Usually 15–45 seconds. You can leave this open.";
   switch (stage ? (STAGE_ALIASES[stage] ?? stage) : null) {
     case "downloading":
       return {
@@ -170,7 +170,7 @@ function progressCopy(
             }
           : { title: `Analyzing your ${noun}`, lede: `Transcribing it and writing the summary and notes. ${stay}` };
     default:
-      return { title: `Analyzing your ${noun}`, lede: `This can take a minute. ${stay}` };
+      return { title: `Analyzing your ${noun}`, lede: "Usually takes under a minute. You can leave this open." };
   }
 }
 

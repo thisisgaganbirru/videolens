@@ -855,7 +855,8 @@ export default function ResultsView({
   const [active, setActive] = useState<TabKey>(DEFAULT_TAB);
   const summary = splitTakeaway(result.summary);
   const [copied, setCopied] = useState(false);
-  const { canShare, share, save } = useResultExport();
+  const [downloaded, setDownloaded] = useState(false);
+  const { canShare, savesViaShareSheet, share, save } = useResultExport();
   const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
   const content = result[active];
@@ -942,7 +943,15 @@ export default function ResultsView({
   const hasSlideImages = exportImages.length > 0;
   const exportDocument = () => markdownDocument(result, sourceMetadata, completeness, slides, exportImages);
   const shareContent = () => share(exportDocument());
-  const saveContent = () => save(exportDocument());
+  const saveContent = async () => {
+    await save(exportDocument());
+    /* On Android, save opens the system share sheet (which may be dismissed),
+       so only confirm "Downloaded" on browsers that actually save the file. */
+    if (!savesViaShareSheet) {
+      setDownloaded(true);
+      window.setTimeout(() => setDownloaded(false), 2000);
+    }
+  };
 
   return (
     <>
@@ -996,8 +1005,11 @@ export default function ResultsView({
             onClick={() => void saveContent()}
             className="btn btn-primary btn-pill result-download"
           >
-            {hasSlideImages ? "Download .zip" : "Download .md"}
+            {downloaded ? "Downloaded" : hasSlideImages ? "Download .zip" : "Download .md"}
           </button>
+          <span className="sr-only" role="status">
+            {downloaded ? "Report downloaded." : ""}
+          </span>
         </div>
       </div>
 

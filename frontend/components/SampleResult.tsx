@@ -8,8 +8,9 @@ import { useRef, useState, type KeyboardEvent } from "react";
  * The card beside the landing headline (Landing.png, LandingWeb.png): what a
  * finished run looks like, labelled "Sample result" so nobody mistakes it for
  * a real one. The four tabs are the results view's four, in its order, with
- * Notes selected as drawn. The content is written for the card, not taken from
- * a real run, and claims nothing beyond what a result actually contains.
+ * TL;DR selected to match ResultsView's default. The content is written for
+ * the card, not taken from a real run, and claims nothing beyond what a result
+ * actually contains.
  *
  * Real tabs (roving tabindex, arrow keys, Home/End) because they look like
  * tabs: a row that looks pressable and does nothing is worse than no row. */
@@ -24,7 +25,7 @@ const TABS: { id: SampleTab; label: string }[] = [
 ];
 
 export default function SampleResult() {
-  const [active, setActive] = useState<SampleTab>("notes");
+  const [active, setActive] = useState<SampleTab>("tldr");
   const tabRefs = useRef<Record<SampleTab, HTMLButtonElement | null>>({
     tldr: null,
     notes: null,
@@ -86,6 +87,10 @@ export default function SampleResult() {
           <span className="takeaway-label">Key takeaway</span>
           <p className="takeaway-text">One Sunday session of cooking covers a week of lunches.</p>
         </div>
+        <p className="sample-text">
+          Cook one grain, one protein and two vegetables at the same time, then box them up and
+          keep the sauces separate so nothing goes soggy by Thursday.
+        </p>
       </div>
 
       <div

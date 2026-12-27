@@ -16,6 +16,7 @@ import UploadForm, { type IntakeHandoff } from "@/components/UploadForm";
 import { MEDIA_FILE_ACCEPT, readTermsAccepted } from "@/components/mediaTerms";
 import RunStatusView from "@/components/RunStatusView";
 import ResultsView, { FileSourceCard, SourceCard, creatorInitials } from "@/components/ResultsView";
+import { SAMPLE_ANALYSIS, SAMPLE_SOURCE_METADATA } from "@/components/sampleAnalysis";
 import ApiKeyPanel from "@/components/panels/ApiKeyPanel";
 import HistoryPanel from "@/components/panels/HistoryPanel";
 import VersionLogPanel from "@/components/panels/VersionLogPanel";
@@ -314,6 +315,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      during render, no effect: the form itself applies whatever it is handed. */
   const [againPrefill, setAgainPrefill] = useState<SharedUrl | null>(null);
   const [fromHistory, setFromHistory] = useState(false);
+  const [viewingSample, setViewingSample] = useState(false);
   /* Opened from the account's saved runs, rather than this browser's own
      (2026-11-14): decides which "where it is kept" line the result shows. */
   const [openedSaved, setOpenedSaved] = useState(false);
@@ -327,6 +329,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const startOver = () => {
     setFromHistory(false);
     setOpenedSaved(false);
+    setViewingSample(false);
     setDismissedShare(sharedUrl);
     setAgainPrefill(null);
     reset();
@@ -336,6 +339,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const analyzeAgain = () => {
     setFromHistory(false);
     setOpenedSaved(false);
+    setViewingSample(false);
     setDismissedShare(sharedUrl);
     setAgainPrefill(againUrl ? { url: againUrl, receivedAt: Date.now() } : null);
     reset();
@@ -369,8 +373,17 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      shown under a scrolled progress view, began part-way down. Layout effect:
      before paint, so the old offset is never drawn. Both scrollers — the
      section from 32rem up, `.viewport` below it. */
+  const showingSample = status === "idle" && viewingSample;
   const runPhase =
-    status === "idle" ? "intake" : status === "complete" ? "result" : status === "failed" ? "failed" : "progress";
+    status === "idle"
+      ? viewingSample
+        ? "result"
+        : "intake"
+      : status === "complete"
+        ? "result"
+        : status === "failed"
+          ? "failed"
+          : "progress";
   const analyzeRef = useRef<HTMLElement>(null);
   const lastPhase = useRef(runPhase);
   useLayoutEffect(() => {
@@ -468,7 +481,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
 
       {activeTab === "analyze" && (
         <main ref={analyzeRef} className="view-scroll" data-view="analyze" aria-label="Analyze">
-          {status === "idle" && (
+          {status === "idle" && !viewingSample && (
             <div className="intake-layout">
               {/* Always in the DOM, empty and zero-height when the deployment
                   is healthy, so the polite live region exists *before* the
@@ -523,7 +536,19 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                       </>
                     ) : null}
                   </div>
-                  <h1 className="intake-title">New analysis</h1>
+                  <div className="intake-head-row">
+                    <h1 className="intake-title">New analysis</h1>
+                    <button
+                      type="button"
+                      className="text-link intake-sample-link"
+                      onClick={() => {
+                        setSourceOpen(false);
+                        setViewingSample(true);
+                      }}
+                    >
+                      See a sample result
+                    </button>
+                  </div>
                 </div>
                 <UploadForm
                   onSubmit={submitFresh}
@@ -585,7 +610,14 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             </div>
           )}
 
-          {status === "complete" && result && (
+          {((status === "complete" && result) || showingSample) && (() => {
+            const activeResult = status === "complete" && result ? result : SAMPLE_ANALYSIS;
+            const activeSource = status === "complete" && result ? sourceMetadata : SAMPLE_SOURCE_METADATA;
+            const activeCompleteness = status === "complete" && result ? completeness : "full";
+            const activeSlides = status === "complete" && result ? slides : null;
+            const activeUsage = status === "complete" && result ? usage : null;
+            const activeFileSource = status === "complete" && result ? fileSource : null;
+            return (
             <div className="results-layout">
               <div className="source-col">
                 <p className="section-label">Source</p>
@@ -593,7 +625,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     (ResultsMobile.png), so the results are the first thing on
                     screen. From 56rem the column stands beside the results and
                     the pill is display:none — the panel is always open there. */}
-                {(sourceMetadata || fileSource) && (
+                {(activeSource || activeFileSource) && (
                   <button
                     type="button"
                     className="source-toggle"
@@ -601,29 +633,29 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     aria-expanded={sourceOpen}
                     aria-controls="source-panel"
                   >
-                    {sourceMetadata?.uploader && (
+                    {activeSource?.uploader && (
                       <span className="source-card__monogram" aria-hidden="true">
-                        {creatorInitials(sourceMetadata.uploader)}
+                        {creatorInitials(activeSource.uploader)}
                       </span>
                     )}
                     <span className="source-toggle__text">
-                      {sourceMetadata ? (
+                      {activeSource ? (
                         <>
-                          Source: {platformName(sourceMetadata.platform)}
-                          {sourceMetadata.uploader ? `, ${sourceMetadata.uploader}` : ""}
+                          Source: {platformName(activeSource.platform)}
+                          {activeSource.uploader ? `, ${activeSource.uploader}` : ""}
                         </>
                       ) : (
-                        <>Source: {fileSource?.name ?? "uploaded file"}</>
+                        <>Source: {activeFileSource?.name ?? "uploaded file"}</>
                       )}
                     </span>
                     <ChevronDown className="source-toggle__chevron" aria-hidden="true" />
                   </button>
                 )}
                 <div className="source-panel" id="source-panel" data-open={sourceOpen ? "true" : "false"}>
-                  {sourceMetadata ? (
-                    <SourceCard metadata={sourceMetadata} slides={slides} />
-                  ) : fileSource ? (
-                    <FileSourceCard name={fileSource.name} durationSeconds={fileSource.durationSeconds} />
+                  {activeSource ? (
+                    <SourceCard metadata={activeSource} slides={activeSlides} />
+                  ) : activeFileSource ? (
+                    <FileSourceCard name={activeFileSource.name} durationSeconds={activeFileSource.durationSeconds} />
                   ) : (
                     <p className="pending-note">
                       No source details for this run — it was an uploaded file.
@@ -636,18 +668,18 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   </button>
                 ) : null}
                 <button type="button" className="btn btn-secondary btn-block reset-wide" onClick={startOver}>
-                  Analyze another
+                  {showingSample ? "Analyze your own" : "Analyze another"}
                 </button>
               </div>
 
               <div className="results-col">
-                <p className="section-label">Results</p>
+                <p className="section-label">{showingSample ? "Sample result" : "Results"}</p>
                 <article className="result-card">
                   <ResultsView
-                    result={result}
-                    sourceMetadata={sourceMetadata}
-                    completeness={completeness}
-                    slides={slides}
+                    result={activeResult}
+                    sourceMetadata={activeSource}
+                    completeness={activeCompleteness}
+                    slides={activeSlides}
                   />
                 </article>
                 {/* UX fix spec 4.4: where the result is kept. Static text, so
@@ -658,9 +690,11 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     finished while saving, or opened from its saved runs) says
                     so; anything else is this browser's copy, as before. */}
                 <p className="result-saved">
-                  {(fromHistory ? openedSaved : savingRuns)
-                    ? "Saved to your account. Open it from History on any device where you sign in."
-                    : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
+                  {showingSample
+                    ? "Sample preview · Not saved to History."
+                    : (fromHistory ? openedSaved : savingRuns)
+                      ? "Saved to your account. Open it from History on any device where you sign in."
+                      : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
                 </p>
                 {/* 2026-11-27 (owner): the Gemini tokens an own-key run used,
                     as counts only, never a cost. `usage` is non-null only for
@@ -668,9 +702,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     (useAnalysisRun); a shared-key, Plus or saved run shows
                     nothing here. Outside the card and outside `result`, so
                     Copy, Share and the .md report never include it. */}
-                {usage && (
+                {activeUsage && (
                   <p className="result-tokens">
-                    Tokens on your key · {formatTokenCounts(usage.input_tokens, usage.output_tokens)}
+                    Tokens on your key · {formatTokenCounts(activeUsage.input_tokens, activeUsage.output_tokens)}
                   </p>
                 )}
                 {/* The same actions, placed under the card on a phone where
@@ -682,11 +716,12 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   </button>
                 ) : null}
                 <button type="button" className="btn btn-secondary btn-block reset-narrow" onClick={startOver}>
-                  Analyze another
+                  {showingSample ? "Analyze your own" : "Analyze another"}
                 </button>
               </div>
             </div>
-          )}
+            );
+          })()}
         </main>
       )}
 
