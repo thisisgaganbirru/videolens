@@ -63,10 +63,7 @@ export interface InstagramReelPage {
 export class VideoLensApiError extends Error {}
 
 export class VideoLensClient {
-  constructor(
-    private readonly config: Config,
-    private readonly clientId: string,
-  ) {}
+  constructor(private readonly config: Config) {}
 
   async createRun(input: { filePath?: string; url?: string; includeMedia?: boolean }): Promise<RunCreateResponse> {
     const form = new FormData();
@@ -101,12 +98,6 @@ export class VideoLensClient {
   }
 
   async listAccountReels(input: { username: string; posts: number; cursor?: string }): Promise<InstagramReelPage> {
-    if (!this.config.videolensApiKey) {
-      throw new VideoLensApiError(
-        "Looking up an Instagram account needs a VideoLens API key. Create one in the VideoLens web app's account " +
-          "settings and set it as VIDEOLENS_API_KEY in this server's \"env\" block, then restart the server.",
-      );
-    }
     const query = new URLSearchParams({ posts: String(input.posts) });
     if (input.cursor) query.set("cursor", input.cursor);
     const page = await this.request<InstagramReelPage>(
@@ -130,13 +121,9 @@ export class VideoLensClient {
   }
 
   private async request<T>(action: string, path: string, init: RequestInit = {}): Promise<T> {
-    const headers: Record<string, string> = {
-      "X-Client-ID": this.clientId,
-      "X-Gemini-Api-Key": this.config.geminiApiKey,
-    };
-    if (this.config.videolensApiKey) headers["X-Api-Key"] = this.config.videolensApiKey;
+    const headers = { "X-Api-Key": this.config.videolensApiKey };
 
-    // Redirects are refused: fetch would repeat both key headers to wherever
+    // Redirects are refused: fetch would repeat the key header to wherever
     // the redirect points.
     const response = await fetch(`${this.config.baseUrl}${path}`, { ...init, headers, redirect: "manual" });
     if (response.status >= 300 && response.status < 400) {
@@ -156,7 +143,7 @@ export class VideoLensClient {
   private async reason(response: Response, action: string): Promise<string> {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
     const detail = body?.detail;
-    if (response.status === 401 && this.config.videolensApiKey) {
+    if (response.status === 401) {
       return (
         "VideoLens didn't accept the API key in VIDEOLENS_API_KEY. Create a new one in the VideoLens web app's " +
         "account settings, put it in this server's \"env\" block, then restart the server."

@@ -19,10 +19,10 @@ page (2026-12-27); the look and words are ours.
 
 **Decisions**
 - Describes only what works today: clone, build, run locally. No one-click button is shown because none works. If the server is hosted, the steps become "add the link and sign in" and the ChatGPT answer changes.
-- The API address in the snippets is the build's own, so dev shows dev's and production shows production's. A VideoLens key belongs to one deployment, so the two must match.
+- The API address in the snippets is the build's own, so dev shows dev's and production shows production's. A VideoLens key belongs to one deployment, so the two must match. It is the only key: no Gemini key since 2026-12-27.
 - Visitors never type a key into the page.
 - `PATH_FROM_STEP_1` has no quotes because step 1 prints the path quoted and escaped, which is valid in JSON, TOML and a shell, Windows backslashes included.
-- The Claude Code command is run with the key placeholders left in, and the keys are then put in `~/.claude.json` by hand, so no key reaches the shell history.
+- The Claude Code command is run with the key placeholder left in, and the key is then put in `~/.claude.json` by hand, so it never reaches the shell history.
 - The Claude Code command has no `--`: PowerShell drops it for npm's `.ps1` wrappers. `--scope` sits between the last `--env` and the name because `--env` takes every value after it.
 - `tool_timeout_sec = 660` for Codex: its default is 60 seconds and `mcp/src/poll.ts` waits up to 600.
 
@@ -36,3 +36,4 @@ page (2026-12-27); the look and words are ours.
 - 2026-12-27 · claude (project thread) · rebuilt as a product page after owner feedback: hero, app buttons, example chats, abilities, questions
 - 2026-12-27 · claude (project thread) · hero laid out as in the screenshot the owner sent: centred headline, an example each side, app buttons with icons in one row
 - 2026-12-27 · claude (project thread) · photos in the examples, a picture on every ability card, steps and examples in two columns, centred sections
+- 2026-12-27 · claude (project thread) · one VideoLens key instead of a Gemini key; cost and account answers rewritten

@@ -4,16 +4,17 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 **Files**
 - `mcp/src/index.ts` — server entry; registers `analyze_video`, `get_run_media`, `list_instagram_reels` and `list_recent_runs`, serves over stdio with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), which answers both older clients and the 2026-07-28 protocol. Needs Node 22 or newer.
-- `mcp/src/config.ts`: reads and checks `GEMINI_API_KEY`, `VIDEOLENS_API_KEY` and `VIDEOLENS_API_BASE_URL` once at start.
+- `mcp/src/config.ts`: reads and checks `VIDEOLENS_API_KEY` and `VIDEOLENS_API_BASE_URL` once at start.
 - `mcp/src/client.ts` — `VideoLensClient`, a thin REST client over `POST /api/runs` / `GET /api/runs` / `GET /api/runs/{run_id}` / `GET /api/runs/{run_id}/media` / `GET /api/instagram/accounts/{username}/reels` — the same endpoints `frontend/infrastructure/runsGateway.ts` calls, different transport.
 - `mcp/src/poll.ts` — `pollUntilFinished`, polls a run every 5s up to `VIDEOLENS_POLL_TIMEOUT_SECONDS` (default 600s, matching the backend's `WORKER_JOB_TIMEOUT_SECONDS` default).
-- `mcp/src/clientId.ts` — `getOrCreateClientId`, persists a random `mcp:<uuid>` to `~/.videolens/client_id` on first run.
 - `mcp/src/mediaFile.ts`: `readMediaFile`, the check every local file passes before it is sent.
-- `.mcp.json` (repo root) — auto-registers this repo's local build for contributors; references `${GEMINI_API_KEY}`, never a literal value.
+- `.mcp.json` (repo root) — auto-registers this repo's local build for contributors; references `${VIDEOLENS_API_KEY}`, never a literal value.
 
-**Why BYOK is mandatory here, unlike the web app's optional BYOK panel**: agent-driven traffic can loop or batch far more easily than a human clicking upload once, so there's no shared-quota fallback — every `analyze_video` call requires the caller's own Gemini key.
+**A VideoLens account is required** (owner decision 2026-12-27: any account, free ones included, with the app's limits). `VIDEOLENS_API_KEY`, created under Account, API keys, is sent as `X-Api-Key` on every call; the server does not start without it. There is no Gemini key: runs use the shared one, as an account's runs in the app do. A `GEMINI_API_KEY` left in old settings is ignored.
 
-**The VideoLens key (`VIDEOLENS_API_KEY`, optional)**: sent as `X-Api-Key` on every call when set. The Instagram lookup requires it (`backend/instagram-accounts.md`); without it that tool says how to set one and sends nothing. With it, runs belong to the key instead of the machine's client id, so runs made before setting it no longer show in `list_recent_runs`. The Gemini key stays mandatory either way: an agent looping on an account's own runs could use up its daily runs or, on the paid plan, bill extra ones.
+**Runs count toward the account's daily runs** (`backend/free-runs.md`, "API keys"): one total shared with the app, 10 a day on the free plan and 60 on Plus by default. Past it `analyze_video` returns the app's message without its Gemini key advice. It never starts a billed extra run, so an agent in a loop cannot run up a bill. The API enforces this for every VideoLens API key, not the MCP server, whose code anyone can change. The media limits are also the account's: 3 minutes on the free plan. `include_media` pictures, the run list and the Instagram lookup take no run.
+
+**Servers from before 2026-12-27** sent no VideoLens key unless one was set, and a client id starting `mcp:`. The API answers those with a 401 that says to add a key (`IdentifyCallerUseCase`). That id is self-reported, so this guides honest installs and is not a barrier: anonymous API use with an own Gemini key stays open, because the web app needs it.
 
 **Instagram lookup**: `list_instagram_reels` looks through 5 posts by default because Meta's quota is shared by the whole product. The API's `video_url` is left out of the result: it is a signed, temporary link. Captions are strangers' text, and the tool description tells the model to treat them as data.
 
@@ -21,15 +22,13 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 
 **Lengths**: `analyze_video` returns `duration_seconds`, read by the API from the run; it is left out when unknown (a post of images only). For a YouTube link it is an estimate in whole seconds (`backend/youtube-links.md`), and the tool description says so. `list_instagram_reels` cannot give one, because Instagram's API has no length for a reel, and its description says so. Before this, Claude guessed lengths from transcript timestamps.
 
-**Credential handling**: `GEMINI_API_KEY` is read once from `process.env` at server startup — supplied via the calling MCP client's `env` config block, never as a tool-call argument (which would put it in the model's context on every call) and never written to any file. This matches how every major MCP server (GitHub's, Slack's, Sentry's, Anthropic's own reference servers) handles credentials — it's the protocol's designated mechanism, not a project-specific choice.
+**Credential handling**: `VIDEOLENS_API_KEY` is read once from `process.env` at server startup — supplied via the calling MCP client's `env` config block, never as a tool-call argument (which would put it in the model's context on every call) and never written to any file. This matches how every major MCP server (GitHub's, Slack's, Sentry's, Anthropic's own reference servers) handles credentials — it's the protocol's designated mechanism, not a project-specific choice.
 
-**Keeping the keys in**: a malformed key stops the server at start with a message that names the setting and not the value (`fetch` would otherwise quote it in an error the model sees). The API address must be https, except on localhost, and redirects are refused, because `fetch` would repeat the key headers to the new address.
+**Keeping the key in**: a malformed key stops the server at start with a message that names the setting and not the value (`fetch` would otherwise quote it in an error the model sees). The API address must be https, except on localhost, and redirects are refused, because `fetch` would repeat the key header to the new address.
 
 **Local files**: the model chooses `file_path`, and text in a video or caption can talk a model into naming a private file. So only a regular `.mp3`, `.mp4` or `.mov` of at most 500 MB (the API's largest limit) whose first bytes are those of audio or video is read and sent; links are resolved before the check. Anything else is refused on this machine. It does not stop a private *video* from being named: that is what the client's own approval prompt and the tool description are for.
 
 **Results are untrusted**: a transcript or on-screen text is a stranger's words, so `analyze_video`'s description tells the model to treat the result as data, like the other tools' do. That lowers the risk of prompt injection and does not remove it.
-
-**`~/.videolens/client_id` is private**: without a VideoLens key it is all the API asks for to read this machine's runs from the last hour. The folder is 0700 and the file 0600, corrected on every start; Windows ignores those modes and relies on the user profile being private. It is plaintext because the server has to send it.
 
 **Known issues**:
 - `list_recent_runs` only sees the last hour: the backend forgets a run `RUN_TTL_SECONDS` (default 3600) after its last write (`docs/backend/run-storage.md`).
@@ -50,3 +49,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-27 · Claude (security check) · local files are checked to be audio or video before upload, `analyze_video` marks its result as untrusted, `client_id` is readable by its owner only, `mcp/` has a CI job, a package audit and a Dependabot entry
 - 2026-12-27 · claude (project thread) · added the public connect page at `/mcp` (`frontend/connect-page.md`); update it when install or tools change
 - 2026-12-27 · claude (project thread) · the description says a YouTube length is approximate; Claude had presented one as exact
+- 2026-12-27 · claude (project thread) · a VideoLens key is required for every tool and the Gemini key is gone; runs count toward the account's daily runs; `clientId.ts` and `~/.videolens` removed (an existing folder can be deleted)

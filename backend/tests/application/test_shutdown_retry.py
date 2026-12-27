@@ -136,6 +136,24 @@ class ShutdownRetryTests(unittest.IsolatedAsyncioTestCase):
         await self._cancelled(source_key=SOURCE_KEY)
         self.assertEqual(self.runs.runs["run-1"].status, RunStatus.FAILED)
 
+    async def test_an_api_keys_counted_own_key_run_is_handed_back_on_shutdown_only(self) -> None:
+        self.spend_cap.held.clear()
+        self.runs.runs["run-1"].admitted_byok = True
+        self.analysis.error = asyncio.CancelledError()
+        await self._cancelled(source_key=SOURCE_KEY, gemini_api_key="own-key", deadline=self._future())
+        self.assertEqual(len(self.free_runs.refunds), 1)
+
+        await self.runs.create("run-2", "key:key-1", admitted_byok=True)
+        await self.free_runs.hold("run-2", await self.free_runs.try_consume("device-1", "203.0.113.9"))
+        with self.assertRaises(asyncio.CancelledError):  # a timeout
+            await self.use_case.execute(
+                "run-2",
+                source_key=SOURCE_KEY,
+                gemini_api_key="own-key",
+                deadline=asyncio.get_running_loop().time(),
+            )
+        self.assertEqual(len(self.free_runs.refunds), 1)
+
     async def test_own_key_run_fails_on_shutdown_and_never_uses_the_shared_key(self) -> None:
         # An own-key run holds no free run and no unit.
         self.free_runs.held.clear()

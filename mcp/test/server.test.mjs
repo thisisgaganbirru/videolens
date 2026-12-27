@@ -1,7 +1,7 @@
 // Runs the built server over stdio against a stub API.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,6 @@ import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const GEMINI = "gemini-test-value";
 const KEY = `vl_live_${"k".repeat(43)}`;
 const REEL = {
   url: "https://www.instagram.com/reel/A/",
@@ -54,7 +53,7 @@ function start(env) {
   });
 }
 
-async function callTool(name, args, env = { GEMINI_API_KEY: GEMINI, VIDEOLENS_API_KEY: KEY }) {
+async function callTool(name, args, env = { VIDEOLENS_API_KEY: KEY }) {
   const child = start(env);
   const send = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
   try {
@@ -133,16 +132,39 @@ test("a post link or another site is refused in plain words, without a request",
   assert.equal(requests.length, 0);
 });
 
-test("without a VideoLens key the lookup explains itself and sends nothing; runs still work", async () => {
-  const env = { GEMINI_API_KEY: GEMINI, VIDEOLENS_API_KEY: "" };
-  const result = await callTool("list_instagram_reels", { username: "acme" }, env);
-  assert.equal(result.isError, true);
-  assert.match(result.text, /VIDEOLENS_API_KEY/);
-  assert.equal(requests.length, 0);
+test("does not start without a VideoLens key, and says how to get one", async () => {
+  for (const env of [{ GEMINI_API_KEY: "gemini-test-value" }, { VIDEOLENS_API_KEY: " " }]) {
+    assert.match(await startupError(env), /VIDEOLENS_API_KEY is required.*Account/);
+  }
+});
 
-  reply = () => ({ body: { runs: [] } });
-  assert.equal((await callTool("list_recent_runs", {}, env)).text, "[]");
-  assert.equal(requests[0].headers["x-api-key"], undefined);
+test("every tool sends the VideoLens key, and never a Gemini key left in old settings", async () => {
+  const calls = [
+    ["analyze_video", { url: "https://example.com/v" }],
+    ["get_run_media", { run_id: "r1" }],
+    ["list_recent_runs", {}],
+    ["list_instagram_reels", { username: "acme" }],
+  ];
+  for (const [name, args] of calls) {
+    requests = [];
+    reply = (req) =>
+      name === "analyze_video" ? analysed(req) : { body: { runs: [], images: [], items: [], status: "complete" } };
+    await callTool(name, args, { VIDEOLENS_API_KEY: KEY, GEMINI_API_KEY: "gemini-test-value" });
+    assert.ok(requests.length > 0, name);
+    for (const { headers } of requests) {
+      assert.equal(headers["x-api-key"], KEY, name);
+      assert.equal(headers["x-gemini-api-key"], undefined, name);
+      assert.equal(headers["x-client-id"], undefined, name);
+    }
+  }
+  assert.ok(!existsSync(join(home, ".videolens")));
+});
+
+test("out of runs for the day: the tool says so and starts nothing", async () => {
+  const detail = "You have used today's free runs. Come back tomorrow.";
+  reply = () => ({ status: 402, body: { detail, code: "free_runs_used", limit: 10, used: 10 } });
+  const result = await callTool("analyze_video", { url: "https://example.com/v" });
+  assert.deepEqual([result.isError, result.text, requests.length], [true, detail, 1]);
 });
 
 test("a refusal is the API's own sentence and wait, with no JSON and never a key", async () => {
@@ -150,7 +172,7 @@ test("a refusal is the API's own sentence and wait, with no JSON and never a key
     reply = () => answer;
     const result = await callTool("list_instagram_reels", { username: "acme" });
     assert.equal(result.isError, true);
-    assert.ok(!result.text.includes(KEY) && !result.text.includes(GEMINI) && !/[{}]/.test(result.text), result.text);
+    assert.ok(!result.text.includes(KEY) && !/[{}]/.test(result.text), result.text);
     return result.text;
   };
   assert.equal(
@@ -164,7 +186,7 @@ test("a refusal is the API's own sentence and wait, with no JSON and never a key
   assert.match(await refusal({ status: 401, body: { detail: "Invalid API key." } }), /VIDEOLENS_API_KEY.*new one/);
 });
 
-test("does not follow a redirect, which would hand over the keys", async () => {
+test("does not follow a redirect, which would hand over the key", async () => {
   reply = (req) => (req.url === "/stolen" ? {} : { status: 307, headers: { location: "/stolen" } });
   const result = await callTool("list_instagram_reels", { username: "acme" });
   assert.equal(result.isError, true);
@@ -250,23 +272,6 @@ test("refuses any other file and sends nothing", async () => {
   assert.equal(requests.length, 0);
 });
 
-test("keeps the client id private, also one an older version left readable", { skip: process.platform === "win32" }, async () => {
-  reply = () => ({ body: { runs: [] } });
-  const dir = join(home, ".videolens");
-  const file = join(dir, "client_id");
-  const mode = (path) => statSync(path).mode & 0o777;
-  rmSync(dir, { recursive: true, force: true });
-
-  await callTool("list_recent_runs", {});
-  assert.deepEqual([mode(dir), mode(file)], [0o700, 0o600]);
-
-  chmodSync(dir, 0o755);
-  chmodSync(file, 0o644);
-  await callTool("list_recent_runs", {});
-  assert.deepEqual([mode(dir), mode(file)], [0o700, 0o600]);
-  assert.equal(requests[0].headers["x-client-id"], requests[1].headers["x-client-id"]);
-});
-
 test("returns frames as images, each after its time", async () => {
   const image = "data:image/jpeg;base64,/9j/AA==";
   reply = () => ({
@@ -317,11 +322,11 @@ test("bad settings stop the server without printing the value", async () => {
   for (const [name, value] of [
     ["VIDEOLENS_API_KEY", "secret-value"],
     ["VIDEOLENS_API_KEY", "vl_live_secret value"],
-    ["GEMINI_API_KEY", "secret\nvalue"],
+    ["VIDEOLENS_API_KEY", "vl_live_secret\nvalue"],
     ["VIDEOLENS_API_BASE_URL", "http://secret.example.com"],
     ["VIDEOLENS_API_BASE_URL", "https://user:secret@example.com"],
   ]) {
-    const stderr = await startupError({ GEMINI_API_KEY: GEMINI, [name]: value });
+    const stderr = await startupError({ VIDEOLENS_API_KEY: KEY, [name]: value });
     assert.match(stderr, new RegExp(name));
     assert.ok(!stderr.includes("secret"), stderr);
   }
