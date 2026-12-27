@@ -1,4 +1,4 @@
-import type { SavedRunDetail, SavedRunPage, SavedRunSummary } from "@/domain/entities";
+import type { SavedRunDetail, SavedRunPage, SavedRunSummary, SavedRunView } from "@/domain/entities";
 import { ApiError } from "@/domain/errors";
 import type { SavedHistoryGateway } from "@/domain/ports";
 import { UNREADABLE, type ApiClient } from "./apiClient";
@@ -28,9 +28,12 @@ function summaryOf(raw: unknown): SavedRunSummary | null {
 export class FetchSavedHistoryGateway implements SavedHistoryGateway {
   constructor(private readonly client: ApiClient) {}
 
-  async list(limit: number, cursor: string | null): Promise<SavedRunPage> {
+  async list(limit: number, cursor: string | null, view?: SavedRunView): Promise<SavedRunPage> {
     const query = new URLSearchParams({ limit: String(limit) });
     if (cursor) query.set("cursor", cursor);
+    if (view && view.source !== "all") query.set("source", view.source);
+    if (view?.query) query.set("q", view.query);
+    if (view && view.sort !== "newest") query.set("sort", view.sort);
     const body = await this.client.json<Record<string, unknown> | null>(
       `/api/history?${query}`,
       {},

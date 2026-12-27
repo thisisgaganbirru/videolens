@@ -562,6 +562,15 @@ export interface SavedRunSummary {
   thumbnail?: string | null;
 }
 
+/** Which saved runs `GET /api/history` is asked for, over the whole list and
+ *  not one page of it. The names are the server's. */
+export interface SavedRunView {
+  source: "all" | "instagram" | "tiktok" | "youtube" | "files";
+  /** Every word must appear in the title or the summary. */
+  query: string;
+  sort: "newest" | "oldest";
+}
+
 export interface SavedRunPage extends SavedHistoryStatus {
   items: SavedRunSummary[];
   next_cursor: string | null;

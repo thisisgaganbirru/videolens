@@ -24,11 +24,14 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ...domain.entities import (
+    UPLOAD_PLATFORMS,
     SavedRun,
     SavedRunCursor,
+    SavedRunFilter,
     SavedRunPage,
     SavedRunSource,
     SavedRunSummary,
+    SavedRunView,
 )
 from ...domain.policies import (
     PAID_SUBSCRIPTION_STATUSES,
@@ -84,6 +87,24 @@ _LIGHT_COLUMNS = (
 )
 
 
+def _view_conditions(view: SavedRunView) -> list:
+    """`SavedRunView.matches` as SQL. The account's own rows are found by
+    index first, so these only ever look at one person's list."""
+    conditions = []
+    platform = saved_runs.c.source["platform"].as_string()
+    if view.source is SavedRunFilter.FILES:
+        conditions.append(
+            or_(saved_runs.c.source["source_kind"].as_string() == "file", platform.in_(UPLOAD_PLATFORMS))
+        )
+    elif view.source is not SavedRunFilter.ALL:
+        conditions.append(platform == view.source.value)
+    if view.terms:
+        text = func.lower(saved_runs.c.title + "\n" + func.coalesce(saved_runs.c.summary_snippet, ""))
+        # autoescape: a typed % or _ is that character, not a wildcard.
+        conditions.extend(text.contains(term, autoescape=True) for term in view.terms)
+    return conditions
+
+
 class SqlSavedRuns:
     def __init__(self, settings: Settings, database: Database) -> None:
         self._settings = settings
@@ -123,17 +144,24 @@ class SqlSavedRuns:
         return inserted.rowcount == 1
 
     async def list_page(
-        self, account_id: str, *, limit: int, before: Optional[SavedRunCursor] = None
+        self,
+        account_id: str,
+        *,
+        limit: int,
+        after: Optional[SavedRunCursor] = None,
+        view: SavedRunView = SavedRunView(),
     ) -> SavedRunPage:
-        query = select(*_LIGHT_COLUMNS).where(saved_runs.c.account_id == account_id)
-        if before is not None:
+        created_at, saved_id = saved_runs.c.created_at, saved_runs.c.id
+        query = select(*_LIGHT_COLUMNS).where(saved_runs.c.account_id == account_id, *_view_conditions(view))
+        if after is not None:
+            same_moment = created_at == after.created_at
             query = query.where(
-                or_(
-                    saved_runs.c.created_at < before.created_at,
-                    and_(saved_runs.c.created_at == before.created_at, saved_runs.c.id < before.saved_id),
-                )
+                or_(created_at > after.created_at, and_(same_moment, saved_id > after.saved_id))
+                if view.oldest_first
+                else or_(created_at < after.created_at, and_(same_moment, saved_id < after.saved_id))
             )
-        query = query.order_by(saved_runs.c.created_at.desc(), saved_runs.c.id.desc()).limit(limit + 1)
+        order = (created_at, saved_id) if view.oldest_first else (created_at.desc(), saved_id.desc())
+        query = query.order_by(*order).limit(limit + 1)
         async with self._db.connect() as conn:
             rows = (await conn.execute(query)).all()
         items = [_summary(row) for row in rows[:limit]]
@@ -290,17 +318,27 @@ class InMemorySavedRuns:
         mine[run.run_id] = SavedRun(**{**run.__dict__, "saved_id": run.saved_id or str(uuid.uuid4())})
         return True
 
-    def _ordered(self, account_id: str) -> list[SavedRun]:
-        return sorted(
-            self._rows.get(account_id, {}).values(), key=lambda r: (r.created_at, r.saved_id), reverse=True
-        )
-
     async def list_page(
-        self, account_id: str, *, limit: int, before: Optional[SavedRunCursor] = None
+        self,
+        account_id: str,
+        *,
+        limit: int,
+        after: Optional[SavedRunCursor] = None,
+        view: SavedRunView = SavedRunView(),
     ) -> SavedRunPage:
-        rows = self._ordered(account_id)
-        if before is not None:
-            rows = [r for r in rows if (r.created_at, r.saved_id) < (before.created_at, before.saved_id)]
+        rows = [
+            r
+            for r in self._rows.get(account_id, {}).values()
+            if view.matches(title=r.title, summary_snippet=r.summary_snippet, source=r.source)
+        ]
+        rows.sort(key=lambda r: (r.created_at, r.saved_id), reverse=not view.oldest_first)
+        if after is not None:
+            edge = (after.created_at, after.saved_id)
+            rows = [
+                r
+                for r in rows
+                if ((r.created_at, r.saved_id) > edge if view.oldest_first else (r.created_at, r.saved_id) < edge)
+            ]
         items = [
             SavedRunSummary(
                 run_id=r.run_id,

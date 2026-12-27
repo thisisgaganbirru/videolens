@@ -40,6 +40,7 @@ from .entities import (
     SavedRun,
     SavedRunCursor,
     SavedRunPage,
+    SavedRunView,
     TokenUsage,
     SavedUpload,
     SourceMetadata,
@@ -649,9 +650,15 @@ class SavedRunRepository(Protocol):
         ...
 
     async def list_page(
-        self, account_id: str, *, limit: int, before: Optional[SavedRunCursor] = None
+        self,
+        account_id: str,
+        *,
+        limit: int,
+        after: Optional[SavedRunCursor] = None,
+        view: SavedRunView = SavedRunView(),
     ) -> SavedRunPage:
-        """Newest first, light fields only (`SavedRunSummary`)."""
+        """The rows `view` asks for, light fields only (`SavedRunSummary`).
+        `after` is the previous page's `next_cursor`, for the same view."""
         ...
 
     async def get(self, account_id: str, run_id: str) -> Optional[SavedRun]: ...

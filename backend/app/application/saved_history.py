@@ -50,8 +50,10 @@ from ..domain.entities import (
     SavedHistoryStatus,
     SavedRun,
     SavedRunCursor,
+    SavedRunFilter,
     SavedRunPage,
     SavedRunSource,
+    SavedRunView,
 )
 from ..domain.errors import InvalidCursorError, SavedRunNotFoundError
 from ..domain.policies import subscription_grants_paid, subscription_has_ended, subscription_is_live
@@ -341,6 +343,12 @@ class SavedHistory:
         return removed
 
 
+def search_terms(search: str | None) -> tuple[str, ...]:
+    """What was typed, as distinct lower-case words. A NUL is dropped:
+    Postgres refuses one in text, and no saved run contains it."""
+    return tuple(dict.fromkeys((search or "").replace("\x00", " ").lower().split()))
+
+
 class SavedHistoryQueries:
     """`GET|DELETE /api/history`, `GET|DELETE /api/history/{run_id}`."""
 
@@ -359,13 +367,23 @@ class SavedHistoryQueries:
     async def status(self, principal: Principal) -> SavedHistoryStatus:
         return await self._history.status(principal.account_id)
 
-    async def list(self, principal: Principal, *, limit: int = 20, cursor: str | None = None) -> SavedRunPage:
-        before = decode_cursor(cursor)
+    async def list(
+        self,
+        principal: Principal,
+        *,
+        limit: int = 20,
+        cursor: str | None = None,
+        source: SavedRunFilter = SavedRunFilter.ALL,
+        search: str | None = None,
+        oldest_first: bool = False,
+    ) -> SavedRunPage:
+        after = decode_cursor(cursor)
+        view = SavedRunView(source=source, terms=search_terms(search), oldest_first=oldest_first)
         scoped = self._repo(principal)
         if scoped is None:
             return SavedRunPage(items=[])
         repo, account_id = scoped
-        return await repo.list_page(account_id, limit=max(1, min(limit, self.MAX_PAGE)), before=before)
+        return await repo.list_page(account_id, limit=max(1, min(limit, self.MAX_PAGE)), after=after, view=view)
 
     async def get(self, principal: Principal, run_id: str) -> SavedRun:
         scoped = self._repo(principal)

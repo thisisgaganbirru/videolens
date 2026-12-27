@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
@@ -14,6 +16,7 @@ from ...domain.entities import (
     ReleaseIndex,
     Run,
     SavedHistoryStatus,
+    SavedRunFilter,
     SavedRunSource,
 )
 from ...domain.errors import WebhookSignatureError
@@ -395,14 +398,21 @@ async def list_history(
     request: Request,
     limit: int = Query(default=20, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=200),
+    source: SavedRunFilter = Query(default=SavedRunFilter.ALL),
+    q: str | None = Query(default=None, max_length=200),
+    sort: Literal["newest", "oldest"] = Query(default="newest"),
     principal: Principal = Depends(require_person),
 ) -> SavedRunListResponse:
-    """The caller's saved runs, newest first, light fields only. A free
+    """The caller's saved runs, newest first unless `sort` says otherwise,
+    light fields only. `source` and `q` narrow the whole list, not one page
+    of it; send them again with each `cursor`. A free
     account that never paid gets `items: []` and `saving: false`; in the
     post-cancel window `expires_at` says when they go."""
     queries = container.saved_history_queries
     status = await queries.status(principal)
-    page = await queries.list(principal, limit=limit, cursor=cursor)
+    page = await queries.list(
+        principal, limit=limit, cursor=cursor, source=source, search=q, oldest_first=sort == "oldest"
+    )
     return SavedRunListResponse(
         saving=status.saving,
         expires_at=status.expires_at,

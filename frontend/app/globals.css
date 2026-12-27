@@ -1959,28 +1959,22 @@ h3 {
     flex-wrap: wrap;
     gap: 0.625rem 0.5rem;
     align-items: center;
-    /* One card around the whole toolbar, quiet tinted pills inside it and the
-       chosen one in green (owner, 2026-12-27, after Stitch's version). */
-    padding: var(--history-bar-pad);
-    --history-bar-pad: min(0.75rem, 3vw);
-    background: var(--color-surface);
-    border: var(--rule-w) solid var(--color-rule);
-    border-radius: var(--radius-card);
+    /* Plain tabs on one line, no card (owner, 2026-12-27). The chosen tab's
+       underline sits on this rule, so the filters are always the last row. */
+    border-bottom: var(--rule-w) solid var(--color-rule);
   }
   .history-filters {
     order: 1;
     flex: 1 1 100%;
     display: flex;
-    gap: 0.5rem;
+    /* all five fit from 320px; with large text the row scrolls sideways */
+    justify-content: space-between;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
-    /* room for the 2px + 2px focus ring, which a scroll box would clip */
-    padding: 0.25rem;
-    margin: -0.25rem;
-    /* the row slides under the card's own edge */
-    margin-right: calc(-1 * var(--history-bar-pad));
-    padding-right: var(--history-bar-pad);
+    /* the first and last words line up with the page's edges */
+    --tab-pad: 0.375rem;
+    margin: 0 calc(-1 * var(--tab-pad)) calc(-1 * var(--rule-w));
   }
   .history-filters::-webkit-scrollbar {
     display: none;
@@ -2005,7 +1999,10 @@ h3 {
     /* vw caps: at 200% text on a 320px phone the icon would otherwise take
        the room the placeholder needs */
     padding-inline: min(2.25rem, 11vw) 0.75rem;
-    background: var(--color-paper);
+    background: var(--color-tint);
+  }
+  .history-search .field:not(:focus) {
+    border-color: transparent;
   }
   .search-icon {
     position: absolute;
@@ -2036,29 +2033,29 @@ h3 {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    min-height: 2.25rem;
-    padding: 0 0.9375rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-tint);
-    color: var(--color-ink);
-    font-size: 0.875rem;
+    min-height: 2.875rem;
+    padding: 0 var(--tab-pad);
+    color: var(--color-muted);
+    font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
-    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-  }
-  /* 36px drawn, 44px to press */
-  .filter-pill::after {
-    content: "";
-    position: absolute;
-    inset: -0.25rem 0;
+    transition: color var(--dur-short) var(--ease-out);
   }
   .filter-pill[aria-pressed="true"] {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
+    color: var(--color-ink);
   }
+  .filter-pill[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--tab-pad) 0;
+    /* a border, so it still shows in Windows high contrast */
+    border-bottom: 2px solid currentColor;
+  }
+  /* inside the tab: the scroll box would clip a ring around it */
   .filter-pill:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline-offset: -2px;
+    border-radius: 0.375rem;
   }
 
   .sort-select {
@@ -2067,8 +2064,8 @@ h3 {
     height: 2.75rem;
     padding: 0 2.125rem 0 0.9375rem;
     border-radius: var(--radius-pill);
-    border: var(--rule-w) solid var(--color-rule);
-    background: var(--color-paper);
+    border: var(--rule-w) solid transparent;
+    background: var(--color-tint);
     color: var(--color-ink);
     font-family: inherit;
     font-size: 0.875rem;
@@ -2091,7 +2088,141 @@ h3 {
     pointer-events: none;
   }
 
+  /* ---- grid or list ----
+     Two buttons side by side; below 40rem there is no room for both beside
+     the search, so one button that goes to the other layout. */
+  .layout-switch {
+    display: none;
+    flex: 0 0 auto;
+  }
+  .layout-switch__option,
+  .layout-toggle {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    color: var(--color-muted);
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .layout-switch__option {
+    display: grid;
+    position: relative;
+    width: 2.375rem;
+    height: 2.25rem;
+  }
+  /* 44px tall to press */
+  .layout-switch__option::after {
+    content: "";
+    position: absolute;
+    inset: -0.25rem 0;
+  }
+  .layout-switch__option[aria-pressed="true"] {
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+  .layout-toggle {
+    display: grid;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--color-ink);
+  }
+  .layout-switch__option svg,
+  .layout-toggle svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+  }
+  .layout-switch__option:focus-visible,
+  .layout-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* ---- the latest run, large ----
+     The picture beside the words, above them on a phone. */
+  .history-runs {
+    margin-top: var(--space-md);
+  }
+  .latest-run {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+  .latest-run + :is(.poster-grid, .history-groups) {
+    margin-top: var(--space-md);
+  }
+  .latest-run > .poster-thumb {
+    /* low enough on a phone that the next runs show under the card */
+    aspect-ratio: 2;
+    border-radius: 0;
+  }
+  .latest-run__text {
+    min-width: 0;
+    padding: 1rem 1.125rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .latest-run__date {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+  }
+  .latest-run__title {
+    margin: 0.375rem 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1.15;
+    color: var(--color-ink);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .latest-run__summary {
+    margin: 0.5rem 0 0;
+    max-width: 38rem;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  /* static: its ::after is placed by the card, not by the button */
+  .latest-run__open {
+    position: static;
+    margin-top: 1rem;
+  }
+  /* the whole card presses the button; the bin sits above it (z-index 2) */
+  .latest-run__open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    cursor: pointer;
+  }
+  /* .btn moves as it is pressed, which would pull the ::after back to the
+     button under the finger and lose the press */
+  .latest-run__open:active {
+    transform: none;
+  }
+  .latest-run__open[aria-busy="true"]::after {
+    cursor: progress;
+  }
+
   /* ---- groups ---- */
+  .history-runs > .history-groups > .history-group:first-child {
+    margin-top: 0;
+  }
   .history-group {
     margin-top: var(--space-md);
   }
@@ -2332,6 +2463,14 @@ h3 {
     gap: var(--space-xs) var(--space-md);
     margin-top: var(--space-lg);
   }
+  .history-saved-foot > .btn {
+    flex: 1 1 100%;
+  }
+  .history-saved-end {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-ink-2);
+  }
   .history-saved-foot > .history-delete-all {
     margin-left: auto;
     font-size: 0.875rem;
@@ -2418,8 +2557,114 @@ h3 {
     outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
+  /* With a mouse the bin or cross waits for its own card, so a page of runs
+     is pictures and titles, not a column of delete buttons. Touch and the
+     keyboard always have it. */
+  @media (hover: hover) and (pointer: fine) {
+    .poster-delete {
+      opacity: 0;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    :is(.poster-item, .latest-run):hover > .poster-delete,
+    :is(.poster-item, .latest-run):focus-within > .poster-delete {
+      opacity: 1;
+    }
+  }
   .poster[aria-busy="true"] {
     cursor: progress;
+  }
+
+  /* ---- as a list: one card of rows ---- */
+  .poster-grid[data-layout="list"] {
+    display: block;
+    overflow: hidden;
+    border: var(--rule-w) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+  [data-layout="list"] > .poster-item {
+    position: relative;
+  }
+  [data-layout="list"] > .poster-item + .poster-item {
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  [data-layout="list"] .poster {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 0.875rem;
+    align-items: start;
+    padding: 0.75rem;
+    border-radius: 0;
+  }
+  [data-layout="list"] > .poster-item[data-deletable] .poster {
+    padding-right: 2.625rem;
+  }
+  [data-layout="list"] .poster:focus-visible {
+    outline-offset: -3px;
+  }
+  .poster-grid[data-layout="list"] .poster .poster-thumb {
+    grid-row: 1 / 4;
+    width: 4.5rem;
+    aspect-ratio: 1;
+    border-radius: 0.75rem;
+  }
+  [data-layout="list"] .poster-chip,
+  [data-layout="list"] .poster-badge {
+    display: none;
+  }
+  [data-layout="list"] .poster-title {
+    margin-top: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  [data-layout="list"] .poster-title,
+  [data-layout="list"] .poster-summary,
+  [data-layout="list"] .history-ghost-line {
+    grid-column: 2;
+  }
+  [data-layout="list"] .poster-summary {
+    -webkit-line-clamp: 1;
+  }
+  .run-facts {
+    grid-column: 2;
+    margin-top: 0.1875rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .run-facts > :empty {
+    display: none;
+  }
+  .run-facts > .poster-date {
+    margin: 0;
+    order: -2;
+  }
+  .run-facts > .run-facts__state {
+    order: -1;
+  }
+  .run-facts__state[data-kind="failed"] {
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  [data-layout="list"] .poster-delete {
+    top: 0;
+    bottom: 0;
+    margin-block: auto;
+  }
+  [data-layout="list"] .poster-delete__disc {
+    background: transparent;
+    color: var(--color-muted);
+  }
+  [data-layout="list"] .poster-delete:hover .poster-delete__disc {
+    background: var(--color-tint);
+    color: var(--color-danger);
   }
 
   /* First page on its way: blank posters the size of real ones. */
@@ -2459,7 +2704,70 @@ h3 {
     margin-top: var(--space-2xs);
   }
 
+  @media (max-width: 39.99rem) {
+    /* four controls: the search gives way before the row breaks at 360px */
+    .history-controls:has(> .layout-toggle) {
+      column-gap: 0.375rem;
+    }
+    .sort-select {
+      padding: 0 1.75rem 0 0.75rem;
+    }
+    .sort-chevron {
+      right: 0.625rem;
+    }
+  }
+  @media (max-width: 23.5rem) {
+    .layout-toggle {
+      width: 2.5rem;
+    }
+  }
+  @media (max-width: 21.5rem) {
+    .history-search {
+      flex-basis: 100%;
+    }
+  }
   @media (min-width: 40rem) {
+    .layout-switch {
+      display: flex;
+    }
+    .history-filters {
+      justify-content: flex-start;
+      --tab-pad: 0.75rem;
+    }
+    .layout-toggle {
+      display: none;
+    }
+    .history-saved-foot > .btn {
+      flex: 0 0 auto;
+    }
+    .latest-run {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    }
+    .latest-run > .poster-thumb {
+      aspect-ratio: auto;
+      min-height: 16.5rem;
+    }
+    /* beside the words here, not on the picture */
+    .latest-run .poster-delete__disc {
+      background: transparent;
+      color: var(--color-muted);
+    }
+    .latest-run .poster-delete:hover .poster-delete__disc {
+      background: var(--color-tint);
+      color: var(--color-danger);
+    }
+    .latest-run__text {
+      padding: 1.5rem 3.25rem 1.5rem 1.75rem;
+    }
+    .latest-run__title {
+      font-size: 2rem;
+    }
+    .latest-run__summary {
+      -webkit-line-clamp: 4;
+    }
+    .latest-run + :is(.poster-grid, .history-groups) {
+      margin-top: var(--space-lg);
+    }
     .poster-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 1.5rem 1rem;
@@ -2472,21 +2780,6 @@ h3 {
   @media (min-width: 48rem) {
     .history-controls {
       margin-top: var(--space-lg);
-      --history-bar-pad: 0.875rem;
-    }
-    /* Still the wrapping row: with large text the search and sort drop under
-       the pills instead of squeezing the field. */
-    .history-search {
-      max-width: 16.25rem;
-      margin-left: auto;
-    }
-    .history-filters {
-      order: 0;
-      flex: 0 1 auto;
-      flex-wrap: wrap;
-      overflow: visible;
-      margin-right: -0.25rem;
-      padding-right: 0.25rem;
     }
     .history-group {
       margin-top: var(--space-lg);
@@ -2495,7 +2788,67 @@ h3 {
       margin-top: var(--space-xl);
     }
   }
+  /* One row only where all four controls fit in it. */
+  @media (min-width: 56rem) {
+    /* Still the wrapping row: with large text the search and sort drop under
+       the pills instead of squeezing the field. */
+    .history-controls {
+      row-gap: 0;
+    }
+    .history-search {
+      max-width: 16.25rem;
+      margin-left: auto;
+    }
+    .history-search,
+    .history-sort,
+    .layout-switch {
+      margin-bottom: 0.625rem;
+    }
+    .history-filters {
+      order: 0;
+      flex: 0 1 auto;
+      align-self: flex-end;
+    }
+    .filter-pill {
+      min-height: 3.25rem;
+      font-size: 1rem;
+    }
+  }
   @media (min-width: 52rem) {
+    /* the facts in columns of their own, so the eye can run down them */
+    [data-layout="list"] .poster {
+      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+      grid-template-rows: 1fr 1fr;
+      column-gap: 1.125rem;
+    }
+    .poster-grid[data-layout="list"] .poster .poster-thumb {
+      grid-row: 1 / 3;
+    }
+    [data-layout="list"] .poster-title {
+      align-self: end;
+      -webkit-line-clamp: 1;
+    }
+    .run-facts {
+      grid-column: 3;
+      grid-row: 1 / 3;
+      align-self: center;
+      margin: 0;
+      display: grid;
+      grid-template-columns: 6rem 5.5rem 9.5rem;
+      font-size: 0.875rem;
+      color: var(--color-ink-2);
+    }
+    .run-facts > :empty {
+      display: block;
+    }
+    .run-facts > .run-facts__state {
+      order: 0;
+    }
+    .run-facts > .poster-date {
+      order: 0;
+      font-size: inherit;
+      color: inherit;
+    }
     .poster-grid {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
@@ -6244,10 +6597,10 @@ h3 {
     opacity: 0.06;
   }
   .filter-pill:not([aria-pressed="true"]):hover {
-    background: var(--color-rule);
+    color: var(--color-ink);
   }
   .sort-select:hover {
-    background: var(--color-tint);
+    background: var(--color-rule);
   }
   .foot-legal a:hover {
     color: var(--color-ink);

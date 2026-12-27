@@ -45,7 +45,22 @@ an API key is 403 (owner decision 2026-11-14: API keys cannot read saved
 history). They always act on the caller's own account; another
 account's run id is a plain 404. Rate limit: the read limit.
 
-### `GET /api/history?limit=20&cursor=`
+### `GET /api/history?limit=20&cursor=&source=&q=&sort=`
+
+`source`, `q` and `sort` (2026-12-27) narrow and order the account's **whole**
+list, before it is cut into pages; leave them out for everything, newest
+first. Send the same three with every `cursor`.
+
+| Parameter | Values | Meaning |
+|---|---|---|
+| `source` | `all`, `instagram`, `tiktok`, `youtube`, `files` | `files` is any upload: `source_kind` `file`, or an `audio_file` / `video_file` platform. Anything else is 422 |
+| `q` | at most 200 characters | every word must appear, in any case, in the title or `summary_snippet` (not the transcript); `%` and `_` are ordinary characters |
+| `sort` | `newest`, `oldest` | by `created_at` |
+
+No column or index was added: `ix_saved_runs_account_created` finds the
+account's rows and the conditions are checked on those alone. On Postgres 16
+with 2,000 runs in one account, a page took 3 to 14 ms.
+
 
 `limit` 1..100 (422 outside), `cursor` opaque, at most 200 characters (400
 `That page of your history could not be found. Reload and try again.` when
@@ -354,7 +369,8 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 
 ## Known issues and open questions
 
-- **Not run against Postgres.** SQL adapters are exercised on SQLite; the
+- **Not run against Postgres**, except the list with its filters, search and
+  paging (2026-12-27, a local Postgres 16). SQL adapters are exercised on SQLite; the
   Postgres branch of 0006 with mocks and an offline render. The JSONB
   columns, `ON CONFLICT`, and `FOR UPDATE` have not run on a real database.
 - Confirmed by the owner 2026-11-14, no longer open: during the hold the
@@ -376,3 +392,4 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 - 2026-11-27 · Claude (backend agent) · a carousel's per-slide pictures (`Run.slides`, 2026-11-27) are never saved: `_record` copies only the poster `thumbnail`, and `saved_runs`/`SavedRun` have no slides field (test: `test_a_carousel_saves_its_poster_but_never_its_slide_pictures`)
 - 2026-11-27 · backend agent · a run's token counts (`Run.usage`) are never saved: `SavedRun`/`saved_runs` have no usage field (test: `UsageNotSavedTests`)
 - 2026-12-05 · frontend agent · noted that slide pictures now go out in the user's own Share and Download (client-side, owner decision 2026-12-05); still never saved in `saved_runs`. Doc only
+- 2026-12-27 · Claude (project thread) · `source`, `q` and `sort` on `GET /api/history`, over the whole list (`SavedRunView`); no migration

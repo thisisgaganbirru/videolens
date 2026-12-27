@@ -4,6 +4,7 @@ are in-memory; the bearer token is whatever the fake verifier says."""
 
 import asyncio
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -168,6 +169,35 @@ class HistoryRoutesTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/history/theirs", headers=TOKEN).status_code, 404)
         self.assertEqual(self.client.delete("/api/history", headers=TOKEN).json(), {"deleted": 2})
         self.assertEqual(self._run(self.saved.count("someone-else")), 1)
+
+    def test_the_list_filters_searches_and_sorts_past_the_first_page(self) -> None:
+        self._subscribe()
+        for index in range(4):
+            self._save(self.account_id, f"run-{index}", minutes_ago=index)
+        upload = replace(
+            _saved(self.account_id, "upload", minutes_ago=60),
+            title="Voice memo",
+            source=SavedRunSource(source_kind="file", platform="audio_file"),
+        )
+        self._run(self.saved.save(upload))
+
+        def ids(query: str) -> list[str]:
+            response = self.client.get(f"/api/history?{query}", headers=TOKEN)
+            self.assertEqual(response.status_code, 200, response.text)
+            return [item["run_id"] for item in response.json()["items"]]
+
+        self.assertEqual(ids("limit=2&source=files"), ["upload"])
+        self.assertEqual(ids("limit=2&source=instagram"), [])
+        self.assertEqual(ids("limit=2&q=MEMO%20%20voice"), ["upload"])
+        self.assertEqual(ids("limit=2&q=%00"), ["run-0", "run-1"])
+        self.assertEqual(ids("limit=2&sort=oldest"), ["upload", "run-3"])
+        first = self.client.get("/api/history?limit=3&source=youtube&sort=oldest", headers=TOKEN).json()
+        self.assertEqual(
+            ids(f"limit=3&source=youtube&sort=oldest&cursor={first['next_cursor']}"), ["run-0"]
+        )
+        for bad in ("source=vimeo", "sort=title", f"q={'a' * 201}"):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.client.get(f"/api/history?{bad}", headers=TOKEN).status_code, 422)
 
     def test_the_poster_is_on_list_items_and_the_detail_as_thumbnail(self) -> None:
         self._subscribe()

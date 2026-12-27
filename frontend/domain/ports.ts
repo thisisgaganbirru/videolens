@@ -7,6 +7,7 @@ import type {
   AccountResponse,
   SavedRunDetail,
   SavedRunPage,
+  SavedRunView,
   BillingInterval,
   BillingStatus,
   ApiKeyCreated,
@@ -183,6 +184,16 @@ export interface UpdateDismissalStore {
   /** The dismissed build's `versionCode`, or null. */
   dismissedCode(): number | null;
   dismiss(versionCode: number): void;
+}
+
+/** How History lays its runs out: pictures in a grid, or one line a run. */
+export type HistoryLayout = "grid" | "list";
+
+/** The layout this device last chose. Best-effort: unreadable storage reads
+ *  as the grid. */
+export interface HistoryLayoutStore {
+  read(): HistoryLayout;
+  write(layout: HistoryLayout): void;
 }
 
 /**
@@ -515,8 +526,10 @@ export interface AccountGateway {
  *  Signed-in sessions only (401 anonymous, 403 an API key, 410 a held
  *  account). An older backend answers 404 to all of it. */
 export interface SavedHistoryGateway {
-  /** `GET /api/history?limit=&cursor=`, newest first. */
-  list(limit: number, cursor: string | null): Promise<SavedRunPage>;
+  /** `GET /api/history?limit=&cursor=`, newest first, or the runs `view`
+   *  asks for (`&source=&q=&sort=`; the same view with every cursor). An
+   *  older backend ignores a view and answers with everything. */
+  list(limit: number, cursor: string | null, view?: SavedRunView): Promise<SavedRunPage>;
   /** `GET /api/history/{run_id}`; `ApiError` 404 when it is not saved. */
   get(runId: string): Promise<SavedRunDetail>;
   /** `DELETE /api/history/{run_id}`; 204. */
