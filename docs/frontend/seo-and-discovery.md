@@ -14,11 +14,11 @@ does not re-derive what was already there).
 | `infrastructure/socialCard.ts` | `socialCard({ title, description, path?, image, alt })` returns whole `openGraph` and `twitter` objects (type, site name, title, description, url, 1200x630 image with alt). Next replaces these objects per page instead of merging them, so every page builds both here (2026-12-27). |
 | `app/page.tsx`, `app/app/page.tsx`, `app/mcp/page.tsx`, `app/privacy/page.tsx`, `app/terms/page.tsx` | Per-page `title`, `description`, `alternates.canonical` and their own link-preview card through `socialCard` (2026-12-27). `app/not-found.tsx` sets one too, with no address, so a shared broken link does not preview as the home page. The landing uses `title.absolute` so the home tab reads "VideoLens AI · Turn any short video into clean notes" instead of a templated string. `/app` is the canonical for every `?view=`. |
 | `app/offline/page.tsx` | `noindex, nofollow`: the service worker's fallback document is not a search result. `not-found.tsx` relies on the `noindex` Next writes on its own. |
-| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/mcp`, `/contact`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
+| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, the three platform pages (`platform-pages.md`), `/mcp`, `/contact`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
 | `app/robots.ts` | `/robots.txt`: allow all, `Disallow: /offline`, `Sitemap:` line. With `SITE_NOINDEX`, `Disallow: /` instead. |
 | `next.config.mjs` | Adds `X-Robots-Tag: noindex, nofollow` to every response when `NEXT_PUBLIC_NOINDEX=1` (covers images, the manifest and sitemap.xml itself, which a meta tag cannot). |
 | `public/og.png` | The fallback preview (404 and any page that sets none), 1200×630, 29 KB. |
-| `public/og/{home,app,mcp,privacy,terms}.png` | One preview per public page, 1200×630, 23 to 28 KB, in the look of `og.png`. Not precached by the service worker (its list is the icons, `_next/static` and five documents), like `og.png`. |
+| `public/og/{home,app,mcp,privacy,terms}.png`, `public/og/*-transcript.png` | One preview per public page, 1200×630, 23 to 28 KB, in the look of `og.png`. Not precached by the service worker (its list is the icons, `_next/static` and five documents), like `og.png`. |
 | `scripts/render-og.mjs` | Renders all of the above; see "Link-preview images". |
 | `public/favicon.ico` | 48/32/16 from `icon-512.png`. Crawlers, unfurlers and old browsers ask for `/favicon.ico` without reading `<link>` tags. |
 | `frontend/Dockerfile` | Declares `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_NOINDEX` as build `ARG`s so Railway's service variables reach the build stage. Both optional. |
@@ -145,3 +145,4 @@ none is set up yet.
 - 2026-12-27 · frontend agent · every public page has its own link preview (title, description, url, 1200x630 image with alt) through `infrastructure/socialCard.ts`; the 404 has one with no address; five images in `public/og/`; `scripts/render-og.mjs` renders them and `og.png`
 - 2026-12-27 · claude (project thread) · `/contact` added to the sitemap, with its own title, description and canonical
 - 2026-12-27 · frontend agent · `/contact` link preview: own social card and `public/og/contact.png` from `render-og.mjs`; claims no email address
+- 2026-12-27 · claude (project thread) · three platform pages added to the sitemap, each with its own title, description, canonical and link preview; in a root container `render-og.mjs` needs a `CHROME_PATH` wrapper that adds `--no-sandbox`

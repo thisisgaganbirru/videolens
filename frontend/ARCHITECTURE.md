@@ -81,6 +81,7 @@ pre-paint theme / shell / redirect / splash scripts), `manifest.ts`, CSS
 | `/` | Landing page; the installed app and legacy `/?view=…` links are redirected to `/app` before paint |
 | `/app` | The tool, `RoutedHomeScreen` in a `<Suspense>` whose fallback is a real Analyze shell; plus `Splash` and `Welcome` when installed |
 | `/mcp` | `app/mcp/page.tsx`, `ConnectSetup` |
+| `/tiktok-transcript`, `/instagram-reel-transcript`, `/youtube-shorts-transcript` | `app/*-transcript/page.tsx`, `PlatformPage`, `LinkStart` |
 | `/privacy`, `/terms`, `/contact` | `LegalShell` |
 | `/offline` | Service-worker fallback; plain `<a>` links on purpose |
 | not found | 404 with the shared chrome; the Capacitor head script sends unknown paths here |

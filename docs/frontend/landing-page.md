@@ -56,7 +56,7 @@ The static export (`CAPACITOR_BUILD=true`, `output: "export"`, no
 server serves `index.html` for a path it cannot find, so a request for `/app`
 would get the landing page back. The same script handles that: if the landing
 page is running at a path other than `/` or `/index.html`, and that path is one
-of `/app`, `/mcp`, `/privacy`, `/terms`, `/offline`, **and** Capacitor reports native
+of `/app`, `/mcp`, the three platform pages, `/privacy`, `/terms`, `/contact`, `/offline`, **and** Capacitor reports native
 **and** the origin is `localhost` with no port (the asset server; live reload
 on `http://localhost:3005` and `next start` never take this branch), it replaces the location with
 `<path>.html` plus the query and hash. `isAppPath()` accepts `/app.html`, and
@@ -330,3 +330,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · content runs the nav's content edges (128 to 1312 at 1440, was 169 to 1257) with no sideways scroll; one inner inset (`--landing-inset`) for sample, steps, What you get and band; Questions section (five answers, sources in comments); phone sticky "Start analyzing" (`LandingStartDock`); stacked hero buttons share one width; sample tab row edge fade (`useScrollEdges`)
 - 2026-12-27 · frontend agent · owner: What you get keeps only the four outputs; its lower row (Your files, Your history, When today's runs are used) moved into the questions, merged with the cost and results-kept answers, the Gemini key link with it; `.landing-details` and `.landing-wyg-foot` deleted
 - 2026-12-27 · frontend agent · `text-wrap: balance` on the hero title, section titles, step titles, the band title and the sample card title
+- 2026-12-27 · claude (project thread) · `landing.css` is also loaded by the three platform pages (`platform-pages.md`), so renaming a `.landing-*` or `.sample-*` class changes them too; their routes added to `EXPORTED_ROUTES`
