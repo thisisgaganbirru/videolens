@@ -20,7 +20,6 @@ import html
 import json
 import logging
 import re
-import urllib.request
 from typing import Awaitable, Callable, Optional
 from urllib.parse import quote, urlsplit
 
@@ -33,16 +32,11 @@ from ...domain.resource_links import (
     youtube_watch_url,
 )
 from ..config import Settings
-from ..media.deadline import DownloadDeadline, run_download
-from ..media.net import build_public_opener, validate_public_url
+from ..media.page_fetch import fetch_page
 from .gemini_engine import GeminiEngine
 
 logger = logging.getLogger(__name__)
 
-_USER_AGENT = "VideoLens/1.0 (+https://github.com/thisisgaganbirru/videolens)"
-_FETCH_SECONDS = 8.0
-_MAX_PAGE_BYTES = 512 * 1024
-_READ_CHUNK_BYTES = 64 * 1024
 _CHECK_CONCURRENCY = 4
 # A page whose title holds this share of the resource title's words is the
 # resource. A YouTube video may pass lower when its channel matches too.
@@ -57,35 +51,6 @@ _OG_TITLE = re.compile(
 
 # (url) -> (status, final url, content type, body bytes). Injected in tests.
 Fetch = Callable[[str], Awaitable[tuple[int, str, str, bytes]]]
-
-
-def _fetch_sync(deadline: DownloadDeadline, url: str) -> tuple[int, str, str, bytes]:
-    validate_public_url(url)
-    request = urllib.request.Request(
-        url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"}
-    )
-    with build_public_opener().open(request, timeout=min(_FETCH_SECONDS, max(1.0, deadline.remaining))) as response:
-        chunks: list[bytes] = []
-        total = 0
-        read = getattr(response, "read1", None) or response.read
-        while total < _MAX_PAGE_BYTES:
-            deadline.check()
-            chunk = read(_READ_CHUNK_BYTES)
-            if not chunk:
-                break
-            chunks.append(chunk)
-            total += len(chunk)
-        deadline.check()
-        return (
-            response.status,
-            response.geturl(),
-            response.headers.get("Content-Type", ""),
-            b"".join(chunks)[:_MAX_PAGE_BYTES],
-        )
-
-
-async def _fetch(url: str) -> tuple[int, str, str, bytes]:
-    return await asyncio.wait_for(run_download(_FETCH_SECONDS, _fetch_sync, url), _FETCH_SECONDS + 2)
 
 
 def _page_title(body: bytes) -> str:
@@ -103,7 +68,7 @@ class ResourceLinker:
     def __init__(self, settings: Settings, engine: GeminiEngine, fetch: Optional[Fetch] = None) -> None:
         self._settings = settings
         self._engine = engine
-        self._fetch = fetch or _fetch
+        self._fetch = fetch or fetch_page
 
     async def links_for(
         self,

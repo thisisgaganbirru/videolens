@@ -512,6 +512,15 @@ class SavedUpload:
 
 
 @dataclass(frozen=True)
+class LinkDetails:
+    """What a site itself says about a video that is analyzed from its
+    address, with no file downloaded: the post's metadata and its poster."""
+
+    metadata: SourceMetadata
+    thumbnail_urls: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class MediaVisuals:
     """The poster and display size `MediaProcessor.describe_visuals` found.
     Every field may be None - a missing poster is a cosmetic gap, not an

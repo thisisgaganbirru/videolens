@@ -333,6 +333,9 @@ GEMINI_THINKING_LEVEL=
 # query past a monthly free allowance); search = search links only; off = none.
 RESOURCE_LINKS=verified
 RESOURCE_LINKS_MAX=10
+# Optional (worker): gemini (default) lets Gemini open YouTube videos itself, with
+# the download as fallback; download always downloads (docs/backend/youtube-links.md).
+YOUTUBE_LINKS=gemini
 RATE_LIMIT_PER_HOUR=20
 # Looser per-IP limit on the read endpoints (polling, run list, free-runs).
 READ_RATE_LIMIT_PER_MINUTE=120

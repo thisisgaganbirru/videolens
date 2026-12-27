@@ -7,7 +7,7 @@ Does the actual work for one run: get the source media onto disk, validate/norma
 - `backend/app/interface/worker/settings.py` — arq's `process_run` job function, which is a thin wrapper calling this use case.
 - `backend/app/infrastructure/queue/job_queue.py` — the local (non-distributed) path calls this use case's `execute` directly as a bound callable (`local_runner`).
 
-**Flow**
+**Flow** (a YouTube link normally skips steps 2 to 4: `youtube-links.md`)
 1. Status → `PROCESSING`.
 2. Get the source onto disk, one of three ways: (a) `source_key` set → download from S3 via `ObjectStore.download_source`, then re-run the duration cap (the file wasn't validated in this process before); (b) `source_url` set → stage `"downloading"`, then `MediaProcessor.download_url`, then duration cap; (c) neither set → `saved_path`/`run_dir` were passed in directly (local-mode upload, already duration-capped by `CreateRunUseCase` before enqueueing — **not** re-validated here).
    - For path (b), if the download returned a `SourceMetadata` (yt-dlp's own post metadata — title, uploader, caption, upload date, like/view/comment counts; see `docs/backend/media-validation.md`), it's persisted immediately via `RunRepository.set_source_metadata` — before normalize/analyze — so it's visible on `GET /api/runs/{id}` even if a later stage fails. File-upload runs never have this (`SavedUpload.metadata` is `None` for uploads).
@@ -90,3 +90,4 @@ The read-time staleness check (`GetRunUseCase`, abandoned-run backstop 3 above) 
 - 2026-11-27 · backend agent · one `TokenUsageMeter` per attempt on `AnalysisContext` (media, slides and caption paths); `set_result` stores its total as `Run.usage`
 - 2026-12-05 · frontend agent · slide pictures policy: no longer "not part of a share"; the browser attaches them to the user's Share and bundles them in Download (owner decision 2026-12-05), still never in `saved_runs` and never re-uploaded. Doc only, no backend change
 - 2026-12-26 · Claude (run media) · when the run asked for pictures, `capture_media` runs beside the analysis and is stored before `complete` (`run-media.md`)
+- 2026-12-27 · claude (project thread) · a YouTube link is first analyzed from its address with nothing downloaded; the download is the fallback (`youtube-links.md`)

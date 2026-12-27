@@ -215,6 +215,12 @@ Reply with only a JSON array, one object per item, like
 [{"index": 1, "url": "https://..."}, {"index": 2, "url": null}]"""
 
 
+# What Gemini counts for a second of a YouTube video at its default settings
+# (gemini-3.6-flash, measured 2026-12-27: 103). Only for showing a length.
+LINK_TOKENS_PER_SECOND = 103
+_MEASURE_TIMEOUT_SECONDS = 20.0
+
+
 def _is_key_refusal(exc: Exception) -> bool:
     """Whether Gemini refused the key itself. A wrong or expired key is a 400
     whose reason is API_KEY_INVALID, the status every malformed request also
@@ -223,7 +229,15 @@ def _is_key_refusal(exc: Exception) -> bool:
         return False
     if exc.code in (401, 403):
         return True
-    return exc.code == 400 and "API_KEY_INVALID" in str(exc.details)
+    return _is_invalid_key(exc)
+
+
+def _is_invalid_key(exc: Exception) -> bool:
+    return (
+        isinstance(exc, genai_errors.ClientError)
+        and exc.code in (400, 401)
+        and "API_KEY_INVALID" in str(exc.details)
+    )
 
 
 class GeminiEngine:
@@ -589,6 +603,105 @@ class GeminiEngine:
             # cancellation is unwinding through here.
             self._schedule_cleanup(client, api_key, uploaded)
 
+    # ------------------------------------------------------------ YouTube links
+
+    async def measure_link(self, url: str, max_seconds: int, api_key: str | None = None) -> Optional[float]:
+        """The length of the video at `url`, from two free `count_tokens`
+        calls: the whole video, and only its first `max_seconds`. A longer
+        video counts more tokens whole than clipped, whatever the model's
+        rate is; the length itself is an estimate."""
+        client = self._get_client(api_key)
+        model = self._settings.gemini_model
+
+        async def count(end_seconds: int | None) -> int:
+            part = _media_part(_link_file(url), None, 0, end_seconds=end_seconds)
+            answer = await self._with_backoff(
+                lambda: client.aio.models.count_tokens(
+                    model=model, contents=[types.Content(role="user", parts=[part])]
+                ),
+                attempts=2,
+                model=model,
+                operation="count_tokens",
+            )
+            return answer.total_tokens or 0
+
+        try:
+            whole, clipped = await asyncio.wait_for(
+                asyncio.gather(count(None), count(max_seconds)), _MEASURE_TIMEOUT_SECONDS
+            )
+        except Exception as exc:  # noqa: BLE001 - the caller downloads instead
+            if api_key and _is_invalid_key(exc):
+                raise self._as_domain_error(exc, own_key=True) from exc
+            logger.info("Gemini could not measure a link (%s, status %s)", type(exc).__name__, self._status_of(exc))
+            return None
+        finally:
+            await self._release(client, api_key)
+        if whole <= 0 or clipped <= 0:
+            return None
+        if whole - clipped > LINK_TOKENS_PER_SECOND:
+            return max_seconds * whole / clipped
+        return min(whole / LINK_TOKENS_PER_SECOND, float(max_seconds))
+
+    async def analyze_link(
+        self,
+        url: str,
+        max_seconds: int,
+        on_stage: Optional[StageCallback] = None,
+        api_key: str | None = None,
+        metadata: Optional[SourceMetadata] = None,
+        context: Optional[AnalysisContext] = None,
+    ) -> Optional[VideoAnalysis]:
+        """One analysis of a public YouTube video that Gemini opens itself:
+        the single-file request with the address in place of an upload, cut
+        at `max_seconds` so the spend stays bounded whatever its length."""
+        if on_stage:
+            await on_stage("analyzing")
+        client = self._get_client(api_key)
+        file = _link_file(url)
+        sampling = self._sampling([file], context)
+        prompt_parts = ["Analyze this media file as instructed."]
+        source_context = build_source_context(metadata)
+        if source_context:
+            prompt_parts.append(source_context)
+        try:
+            response = await self._generate_with_retry(
+                client,
+                contents=[_media_part(file, None, sampling.fps, end_seconds=max_seconds), *prompt_parts],
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    response_mime_type="application/json",
+                    response_schema=VideoAnalysis,
+                    media_resolution=_MEDIA_RESOLUTIONS.get(sampling.resolution),
+                    **self._response_settings(),
+                ),
+                usage=_usage_labels(
+                    "link",
+                    api_key,
+                    context,
+                    fps=sampling.fps,
+                    media_resolution=sampling.resolution,
+                    estimate=sampling.estimate,
+                    downgraded=sampling.downgraded,
+                ),
+                meter=context.usage if context is not None else None,
+            )
+        except genai_errors.ClientError as exc:
+            # A private, deleted or restricted video is a 403 here, the
+            # status a refused key also gets, so only a named key reason
+            # counts as the key.
+            if exc.code == 429 or (api_key and _is_invalid_key(exc)):
+                raise self._as_domain_error(exc, own_key=bool(api_key)) from exc
+            logger.warning("Gemini refused a YouTube link (status %s)", exc.code)
+            return None
+        except Exception as exc:  # noqa: BLE001 - mapped, then re-raised
+            mapped = self._as_domain_error(exc, own_key=bool(api_key))
+            if mapped is exc:
+                raise
+            raise mapped from exc
+        finally:
+            await self._release(client, api_key)
+        return _checked_slides(self._parse(response), None)
+
     def _sampling(self, uploaded: list[Any], context: Optional[AnalysisContext]) -> SamplingDecision:
         """GEMINI_VIDEO_FPS and GEMINI_MEDIA_RESOLUTION for this run, after
         the pre-flight budget check. Only a request with a video upload is
@@ -945,19 +1058,39 @@ def _part_level(level: str) -> Optional[types.PartMediaResolutionLevel]:
     return types.PartMediaResolutionLevel(f"MEDIA_RESOLUTION_{level.upper()}")
 
 
-def _media_part(file: Any, level: Optional[types.PartMediaResolutionLevel], fps: float) -> Any:
+def _link_file(url: str) -> types.File:
+    """A YouTube address in the shape `_media_part` takes an upload in."""
+    return types.File(uri=url, mime_type="video/mp4")
+
+
+def _media_part(
+    file: Any,
+    level: Optional[types.PartMediaResolutionLevel],
+    fps: float,
+    end_seconds: Optional[int] = None,
+) -> Any:
     """An uploaded file as a request part. With no per-part `level` and no
     frame rate to apply, it is the upload itself, exactly as before either
     existed (the SDK turns a bare File into this part minus the extras).
     `fps` > 0 (GEMINI_VIDEO_FPS) applies only to a video, as
-    VideoMetadata(fps): an image or audio file never carries it."""
+    VideoMetadata(fps): an image or audio file never carries it. A YouTube
+    address is not an upload, so it is always sent as a part; `end_seconds`
+    is where Gemini stops reading it."""
     mime_type = getattr(file, "mime_type", None) or ""
     sample = fps > 0 and mime_type.startswith("video/")
-    if level is None and not sample:
+    uploaded = getattr(file, "name", None) is not None
+    if uploaded and level is None and not sample:
         return file
     return types.Part(
         file_data=types.FileData(file_uri=file.uri, mime_type=mime_type),
-        video_metadata=types.VideoMetadata(fps=fps) if sample else None,
+        video_metadata=(
+            types.VideoMetadata(
+                fps=fps if sample else None,
+                end_offset=f"{end_seconds}s" if end_seconds is not None else None,
+            )
+            if sample or end_seconds is not None
+            else None
+        ),
         media_resolution=types.PartMediaResolution(level=level) if level is not None else None,
     )
 
