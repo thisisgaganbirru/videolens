@@ -26,6 +26,14 @@ page (2026-12-27); the look and words are ours.
 - The Claude Code command has no `--`: PowerShell drops it for npm's `.ps1` wrappers. `--scope` sits between the last `--env` and the name because `--env` takes every value after it.
 - `tool_timeout_sec = 660` for Codex: its default is 60 seconds and `mcp/src/poll.ts` waits up to 600.
 
+**Already connected (2026-12-27).** For a signed-in person who has allowed an
+app, "Claude is connected" with the date takes the lede's place in the hero,
+and the labels over the app buttons, the steps and the closing band say
+"Connect another app". `ConnectProvider` reads it once; `WhenConnected` and
+`ConnectedApps` in `ConnectSetup.tsx` draw it. Everyone else, and any failed or
+slow check, gets the ordinary page. Rules: `../mcp-online.md`, "Showing what
+is connected".
+
 **Widths (2026-12-27).** `.connect` runs the nav's content edges
 (`--frame-content`: 128 to 1312 at 1440, was 169 to 1257) and the hero no
 longer needs its negative-margin bleed to reach them. The questions sit in
@@ -60,3 +68,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · claude (project thread) · one VideoLens key instead of a Gemini key; cost and account answers rewritten
 - 2026-12-27 · frontend agent · closing band: one "Connect your AI" button to #connect instead of the five app buttons; ask lines hang their opening quote
 - 2026-12-27 · frontend agent · the questions list's rules moved to the shared `.faq-list` in globals.css (the homepage uses it too); `.connect-faq` deleted, page measured unchanged (1440 list 352 to 1088, 390 16 to 374.4)
+- 2026-12-27 · Claude (connected apps thread) · signed-in people with an allowed app see it in the hero and "Connect another app" in place of "Connect your AI"

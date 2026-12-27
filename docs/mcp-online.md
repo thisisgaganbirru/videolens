@@ -39,6 +39,15 @@ Anyone can register an app with Supabase under any name, "Claude" included, so t
 
 The list protects people who use our page. A Supabase access token also works on Supabase's own user endpoints, which is why it is kept this short.
 
+### Showing what is connected
+
+`/mcp` and Account tell a signed-in person which apps they have already allowed, instead of asking them to connect again (owner, 2026-12-27). `application/useConnectedApps.ts` asks Supabase (`auth.oauth.listGrants`, behind `AuthSession.allowedApps`), which lists approvals that have not been revoked.
+
+- It is an approval, not activity. Removing VideoLens inside Claude does not revoke it, so it can still show; the page gives the date it was allowed.
+- Nothing is shown unless Supabase says so. An error, an answer after 5 seconds, or the OAuth server being off leaves the ordinary page. A VideoLens API key is never counted as a connection.
+- Asked again when the person returns to the tab, which is how they come back from Claude. A failed re-check keeps the last confirmed answer.
+- One line per app name, newest approval: an app registers again each time it is added. The name is the app's own, and the grant list carries no return address to check it against (approvals only happen on our page, which does check).
+
 ## Long videos
 
 Claude gives up on a tool call after 240 seconds. Online, `analyze_video` waits 180 (`VIDEOLENS_POLL_TIMEOUT_SECONDS`), then answers that the video is still being analyzed and to call again. The second call picks up the same run and does not take another one.
@@ -68,7 +77,7 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 ## Known limits
 
 - **Not checked live**: that Supabase keeps `client_id` in the hook when a token is refreshed. Checked on dev on 2026-12-27 from Claude: connecting, listing reels, one 9-second reel with its six frames, recent runs, and that it counted one daily run and no paid extra.
-- **No list of connected apps** in Account. Removing the connector in Claude is the only way out today. Supabase has the calls for one (`auth.oauth.listGrants`, `revokeGrant`).
+- **No disconnect button.** Connected apps are shown, but VideoLens has no way to take the access back. Supabase has the call (`auth.oauth.revokeGrant`).
 - Retry memory is per process. After a redeploy, "call again" for a video still being analyzed starts a new run.
 - Supabase's OAuth server is in beta.
 - The image is not in the Grype scan; `npm audit` in the `mcp` CI job covers its packages, and the Alpine floors are copied from the frontend's.
@@ -85,3 +94,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (MCP online thread) · owner: on a phone the approval page is an ordinary full page, not a floating card; the expired notice no longer links to the website
 - 2026-12-27 · Claude (MCP online thread) · owner compared it with Figma's connect page: marks joined by a dotted arrow, the sign-in form without its own title (`SignInCard plain`), full-width buttons on a phone with Connect first; content centred top to bottom on phones too
 - 2026-12-27 · Claude (UX audit thread) · merged into the UX audit branch: this page's own card and sheet replace the short-lived `.consent-page` column, whose styles are removed from globals.css
+- 2026-12-27 · Claude (connected apps thread) · `/mcp` and Account show the apps an account has already allowed (`useConnectedApps`, `AuthSession.allowedApps`)

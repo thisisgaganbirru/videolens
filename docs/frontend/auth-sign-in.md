@@ -1115,3 +1115,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · Claude (project thread) · Account's plan card shows tokens in and out, last 7 days, while a Gemini key is saved; the small tokens line under Gemini key removed
 - 2026-12-27 · Claude (project thread) · plan card on an own key: "Tokens" once above the counts, arrows with "in" and "out", more space between them (owner)
 - 2026-12-27 · Claude (project thread) · Account's title sits as far under the nav as History's (28 to 48px on desktop); the plan card and the page's end give up the 20px (owner)
+- 2026-12-27 · Claude (connected apps thread) · Account: the "Connect your AI app" row says "Claude connected" when the account has allowed an app
