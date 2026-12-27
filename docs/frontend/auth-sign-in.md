@@ -514,6 +514,46 @@ Still to do before this ships, in order:
 4. **Phone width** on the bundled APK; signed-out form after a deliberate
    sign-out by the owner.
 
+## Account page: plan card and large names (2026-12-27)
+
+Owner's pick ("big names and plain text"). This replaces the layout in the
+two sections below; what they say about reads, copy rules and states still
+holds unless this section says otherwise.
+
+- **Width.** The nav's full content width (`.acct-page--index`,
+  `--frame-measure: var(--frame-content)`). From 60rem two columns, 5 to 7;
+  one column under that. The free, Plus and complimentary pages all fit
+  1529x726 without scrolling.
+- **Head.** "Account", the email, and Sign out as an outlined pill at the
+  right (`IdentityRow`). Not drawn over a deleted or held account.
+- **Plan card** (`PlanCard`, `.acct-plan`): the button green in both themes.
+  Plan name, one line under it (complimentary, the price and renewal, or a
+  free account's video length), the runs left as the large number with a
+  bar, the reset time, then for Plus the video length. It also holds what
+  used to be the Upgrade and Billing groups, see `billing.md`. With a saved
+  Gemini key the number is replaced by "On your own Gemini key". Every line
+  holds its height while its read is pending. The card keeps its own height
+  when something opens beside it.
+- **Index** (`IndexLinks`): Gemini key ("Optional", or "Saved in this
+  browser"; the tokens line sits under it), API keys (a `<details>` that
+  opens in place, fetched on the first opening only), Connect your AI app
+  (`/mcp`). Deleted, held and sign-in-unavailable show the two links alone.
+- **Sign out everywhere / Delete account:** plain underlined text, each with
+  what it does. The delete form is unchanged and opens across the column.
+- **Gone from the page (owner):** History (it is in the menu) and the
+  Information list: Privacy, Terms and Releases are in the footer and menu,
+  and in the installed app's More sheet. The shared-computer advice that sat
+  under the History row is on the Privacy page.
+- **Gemini key left the menu** (owner): see `app-shell-layout.md`. Signed
+  out, the way to it is the link under the Analyze card (`upload-form.md`).
+
+Checked with a made-up session and mocked API (production build, light and
+dark, 1529, 960, 820, 390, 320 and the installed shell): every plan state,
+slow and failed reads, API keys, the delete form up to its last step, sign
+out. No sideways overflow, text contrast at least 4.5:1, targets at least
+44px, and nothing under the card moves while reads land. Not exercised: a
+real account, Stripe, Safari.
+
 ## Account layout: option A, grouped list (2026-11-09)
 
 The owner picked option A of the layout proposal (`mem/20261109-auth-phase3-frontend.md`).
@@ -980,7 +1020,8 @@ use it. Copy, final wording:
 
 ## Tokens on your key (2026-11-27)
 
-A static row in the "On this device" group (`DeviceGroup`), right after
+(Since 2026-12-27 a line under the Gemini key name on Account: "Tokens:
+6,400 in · 4,100 out, last 7 days".) A static row in the "On this device" group (`DeviceGroup`), right after
 "Your Gemini key", in all four places the group renders (signed out,
 unavailable, held, signed in): title "Tokens on your key", description
 "6,400 in · 4,100 out · last 7 days, this browser only". Counts only, never
@@ -1060,3 +1101,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · frontend agent · full-screen sign-in page for signed-out Account (no menu/footer/dock; wall of pictures from 60rem, forest green below), `data-sign-in-page` pre-paint stamp + `useSignInPageFrame`, `SignInCard` `page` variant, Terms/Privacy as client-side links, light system-bar icons on the green
 - 2026-12-27 · frontend agent · `.acct-auth-sub` gets `text-wrap: balance`, so "Get 10 free runs a day. No password needed." breaks as two even lines on phones (320–390) instead of leaving "needed." alone; one line from 430 and on desktop, unchanged. Google sign-in: Google passes the name and profile picture link to Supabase, which keeps them in `auth.users`/`auth.identities` (`full_name`, `name`, `avatar_url`, `picture`); the app uses none of them and our server does not save them; disclosed on Privacy, "Signing in" (see legal-offline-routes.md)
 - 2026-12-27 · frontend agent · code field has no placeholder (grey `123456` read as a filled-in code); code-step intro now says "Enter the 6-digit code sent to …" (also on `/oauth/consent`); while the sign-in page is pending, static `--color-tint` shapes appear after 500ms (CSS `animation-delay`, no motion) in the exact boxes of the Google button, email field and email button; form stays hidden and inert
+- 2026-12-27 · Claude (project thread) · signed-in Account rebuilt to the owner's pick: green plan card (plan, runs, upgrade or billing) beside large names (Gemini key, API keys, Connect your AI app), Sign out everywhere and Delete account as plain text; History and Information lists removed

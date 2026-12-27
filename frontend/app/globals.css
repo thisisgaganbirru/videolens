@@ -573,7 +573,7 @@ h3 {
   .menu-item:not([aria-current="page"]):active {
     background: var(--color-tint);
   }
-  /* The first of the two minor rows (Gemini key): extra space above it so the
+  /* The minor row (Releases): extra space above it so the
      menu reads as two groups (UX fix spec 6.1). After `.menu-item`, whose
      `all: unset` would otherwise clear it. */
   .menu-item--minor-first {
@@ -3752,168 +3752,13 @@ h3 {
     color: var(--color-ink);
   }
 
-  /* Option A, grouped list (owner's pick, 2026-11-09). Small uppercase group
-     labels (History's .history-group-label) over white grouped cards of
-     hairline rows. Keys is the only disclosure (chevron down, turns on
-     open); every other row is a link (chevron right). The page ends on two
-     quiet text controls: Sign out everywhere, then Delete account. */
-  .acct-page .acct-group {
-    margin-top: var(--space-lg);
-  }
-  .acct-page .acct-group-label {
-    margin: 0 0 var(--space-2xs);
-  }
-  .acct-page .acct-card {
-    margin-top: 0;
-    padding: 0;
-    overflow: clip;
-  }
-  .acct-page .acct-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    min-height: 3.5rem;
-    padding: var(--space-xs) 1.25rem;
-    color: var(--color-ink);
-    text-decoration: none;
-    cursor: pointer;
-    transition: background-color var(--dur-short) var(--ease-out);
-  }
-  .acct-page .acct-card > .acct-row + .acct-row {
-    border-top: var(--rule-w) solid var(--color-rule);
-  }
-  .acct-page .acct-disclosure-toggle {
-    list-style: none;
-  }
-  .acct-page .acct-disclosure-toggle::-webkit-details-marker {
-    display: none;
-  }
-  .acct-page .acct-row-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .acct-page .acct-row > .acct-row-title {
-    flex: 1 1 auto;
-  }
-  .acct-page .acct-row-title {
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-row-description {
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-row-meta {
-    flex: 0 0 auto;
-    font-size: 0.875rem;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .acct-page .acct-row-meta[data-fresh="true"] {
-    color: var(--color-accent-strong);
-    font-weight: 600;
-  }
-  .acct-page .acct-row > svg {
-    width: 1.125rem;
-    height: 1.125rem;
-    flex: 0 0 auto;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-disclosure[open] > summary > svg {
-    transform: rotate(180deg);
-  }
   .acct-page .acct-details-body {
-    margin: 0 1.25rem;
-    padding: var(--space-md) 0;
-    border-top: var(--rule-w) solid var(--color-rule);
+    padding: 0 0.125rem var(--space-md);
+    border-bottom: var(--rule-w) solid var(--color-rule);
     min-width: 0;
   }
   .acct-page .acct-help-flush {
     margin: 0;
-  }
-  /* The card clips its corners, so the ring sits inside the row. */
-  .acct-page .acct-row:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: -2px;
-  }
-  .acct-page .acct-row:active {
-    background: var(--color-tint);
-  }
-  @media (hover: hover) {
-    .acct-page .acct-row:hover {
-      background: var(--color-tint);
-    }
-  }
-  /* A row that only states something ("Tokens on your key", 2026-11-27):
-     the row's box and hairline, none of its pointer affordances. Counts use
-     tabular figures so the two numbers do not shimmer as they change. */
-  .acct-page .acct-row-static {
-    cursor: default;
-  }
-  .acct-page .acct-row-static:active,
-  .acct-page .acct-row-static:hover {
-    background: transparent;
-  }
-  .acct-page .acct-row-static .acct-row-description {
-    font-variant-numeric: tabular-nums;
-  }
-  .acct-page .acct-group-note {
-    margin-top: var(--space-2xs);
-  }
-
-  /* Plan (2026-11-13, docs/frontend/billing.md). One plan, so one card of
-     plain text and at most two buttons, padded like a row; no pricing table.
-     The checkout-return notice is a quiet accent line under the header; its
-     slot is always mounted (live region) and takes no space when empty. */
-  .acct-page .acct-plan {
-    padding: var(--space-md) 1.25rem;
-  }
-  .acct-page .acct-plan > .key-help {
-    margin: var(--space-2xs) 0 0;
-  }
-  .acct-page .acct-plan > .key-actions {
-    flex-wrap: wrap;
-  }
-  .acct-page .acct-plan > .key-status-slot:empty {
-    display: none;
-  }
-  /* The plan's name, in the card-title serif. Its line is held while the
-     plan is still unknown, so the rows under it do not move. */
-  .acct-page .acct-plan-name {
-    margin: 0;
-    min-height: 1.2em;
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: 1.5rem;
-    line-height: 1.2;
-    color: var(--color-ink);
-  }
-  /* Complimentary Plus (2026-11-14): one muted line under the name. The
-     held copy (plan not yet named) takes space only when the pre-paint
-     stamp says the last read here was complimentary. */
-  .acct-page .acct-plan-sub {
-    margin: var(--space-2xs) 0 0;
-    min-height: 1.5em;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-plan-sub-held {
-    display: none;
-  }
-  :root[data-plan-paid="complimentary"] .acct-page .acct-plan-sub-held {
-    display: block;
-  }
-  .acct-page .acct-plan-warning {
-    margin-top: var(--space-xs);
   }
   .acct-page .acct-plan-notice {
     margin: var(--space-md) 0 0;
@@ -3928,210 +3773,18 @@ h3 {
     font-weight: 400;
   }
   @media (min-width: 40rem) {
-    .acct-page .acct-plan,
     .acct-page .acct-plan-notice {
       padding-inline: 1.75rem;
     }
   }
 
-  /* Refinement, 2026-11-14 (owner's six items). Tokens only.
-     The title sits a little higher than on the other pages: this one is a
-     list to act on, and the board's gap pushed the plan card down. */
+  /* Refinement, 2026-11-14: the title sits a little higher than on the
+     other pages. */
   .acct-page {
     padding-top: clamp(1.25rem, 0.75rem + 2.4vw, 2.75rem);
   }
-  /* Who is signed in and the way out: one line, no card. */
-  .acct-page .acct-id {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0 var(--space-sm);
-    margin-top: var(--space-2xs);
-    min-width: 0;
-  }
-  .acct-page .acct-id .acct-email {
-    flex: 1 1 12rem;
-    min-width: 0;
-    font-size: 1rem;
-    line-height: 1.4;
-  }
-  .acct-page .acct-signout {
-    flex: 0 0 auto;
-    font-size: 0.875rem;
-    font-weight: 400;
-    color: var(--color-ink-2);
-  }
-  .acct-page .acct-signout:hover {
-    color: var(--color-ink);
-  }
-  .acct-page .acct-signout[aria-disabled="true"] {
-    color: var(--color-muted);
-  }
-  .acct-page .acct-id > .acct-guard {
-    flex: 1 0 100%;
-    margin: 0;
-  }
-  .acct-page .acct-id + .acct-group,
-  .acct-page .acct-id + .sr-only + .acct-group {
-    margin-top: var(--space-sm);
-  }
-
-  /* Label left, value right, a hairline between rows. Every row is drawn
-     from the first paint; a value that has not arrived leaves its line
-     empty (min-height), so nothing moves when it lands. */
-  .acct-page .acct-facts {
-    margin: var(--space-sm) 0 0;
-  }
-  .acct-page .acct-facts-flush {
-    margin-top: 0;
-  }
-  .acct-page .acct-fact {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--space-sm);
-    /* Not baseline: an empty value has none, and the row would change
-       height when its text arrived. Both cells share one line box. */
-    align-items: start;
-    padding: var(--space-xs) 0;
-    border-top: var(--rule-w) solid var(--color-rule);
-  }
-  .acct-page .acct-facts-flush > .acct-fact:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-  .acct-page .acct-fact:last-child {
-    padding-bottom: 0;
-  }
-  .acct-page .acct-fact > dt {
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-fact > dd {
-    margin: 0;
-    min-height: 1.5em;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    line-height: 1.5;
-    color: var(--color-ink);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-fact > .acct-fact-note {
-    grid-column: 1 / -1;
-    min-height: 1.5em;
-    font-size: 0.875rem;
-    font-weight: 400;
-    color: var(--color-muted);
-  }
-
-  /* The two tiers side by side: two equal columns, a feature label over
-     each pair of values, a hairline between features. A real table, so the
-     pairing is announced; it never scrolls sideways (fixed layout, text
-     wraps inside its half). */
-  .acct-page .acct-compare {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-    text-align: left;
-  }
-  .acct-page .acct-compare th,
-  .acct-page .acct-compare td {
-    padding: 0;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-compare th + th,
-  .acct-page .acct-compare td + td {
-    padding-left: var(--space-sm);
-  }
-  .acct-page .acct-compare thead th {
-    padding-bottom: var(--space-xs);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--color-ink);
-  }
-  .acct-page .acct-compare tbody th {
-    padding-top: var(--space-xs);
-    border-top: var(--rule-w) solid var(--color-rule);
-    font-size: 0.8125rem;
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-compare td {
-    padding-top: 0.125rem;
-    padding-bottom: var(--space-xs);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-compare tbody:last-child td {
-    padding-bottom: 0;
-  }
-  .acct-page .acct-compare td > strong {
-    display: block;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-  .acct-page .acct-compare td > .acct-figure {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: 1.5rem;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-  }
-  .acct-page .acct-price {
-    margin: var(--space-sm) 0 0;
-    padding-top: var(--space-sm);
-    border-top: var(--rule-w) solid var(--color-rule);
-    font-size: 0.9375rem;
-    line-height: 1.4;
-    color: var(--color-ink-2);
-  }
-  .acct-page .acct-price > strong {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: 1.5rem;
-    line-height: 1.2;
-    color: var(--color-ink);
-  }
-  .acct-page .acct-plan > .key-actions {
-    gap: var(--space-2xs) var(--space-md);
-    margin-top: var(--space-sm);
-  }
-  .acct-page .acct-plan > .acct-extra-terms {
-    margin-top: var(--space-sm);
-  }
-  /* The yearly price is a second way to pay, not a second call to action. */
-  .acct-page .acct-yearly {
-    font-size: 0.875rem;
-    font-weight: 400;
-    color: var(--color-ink-2);
-  }
-  .acct-page .acct-yearly:hover {
-    color: var(--color-ink);
-  }
-  /* The narrowest phones: give the two columns the card's spare padding so
-     "Up to 10 minutes" keeps to one line. */
-  @media (max-width: 22.5rem) {
-    .acct-page .acct-plan {
-      padding-inline: var(--space-sm);
-    }
-    .acct-page .acct-compare th + th,
-    .acct-page .acct-compare td + td {
-      padding-left: var(--space-2xs);
-    }
-    .acct-page .acct-compare td > strong:not(.acct-figure) {
-      font-size: 0.9375rem;
-    }
-  }
-  /* Holds a group's height while its read is on the way: laid out, never
-     seen, never announced (aria-hidden + inert in the markup). */
+  /* Holds a space while its read is on the way: laid out, never seen, never
+     announced (aria-hidden + inert in the markup). */
   .acct-page .acct-ghost {
     visibility: hidden;
   }
@@ -4148,25 +3801,329 @@ h3 {
   .acct-page .acct-continue:hover {
     color: var(--color-ink);
   }
-  .acct-page .acct-also {
-    margin: var(--space-2xs) 0 0;
-    max-width: 36rem;
+  /* Signed in (owner's pick, 2026-12-27: "big names and plain text"). The
+     page runs the nav's full content width. Title and email with Sign out at
+     the right, then the green plan card beside an index of large names, with
+     the two account-ending controls as plain text under it. */
+  .acct-page--index {
+    --frame-measure: var(--frame-content);
+    padding-top: clamp(1.25rem, 0.75rem + 2.4vw, 1.75rem);
+    padding-bottom: 1.5rem;
   }
-  .acct-page .acct-optional {
+  .acct-page--index > .key-card,
+  .acct-page--index > .acct-index {
+    max-width: 43.5rem;
+  }
+  .acct-page--index > .acct-index {
+    margin-top: var(--space-lg);
+  }
+  .acct-page .acct-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-sm);
+  }
+  .acct-page .acct-head .acct-email {
+    grid-column: 1;
+    font-size: 1rem;
     font-weight: 400;
-    color: var(--color-muted);
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .acct-page .acct-signout {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-size: 0.9375rem;
+  }
+  .acct-page .acct-head > .acct-guard {
+    grid-column: 1 / -1;
+    margin-top: var(--space-2xs);
+  }
+  .acct-page .acct-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    margin-top: 1.25rem;
+  }
+  .acct-page .acct-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
   }
 
-  .acct-page .acct-end {
-    margin-top: var(--space-lg);
-    padding-top: var(--space-md);
-    border-top: var(--rule-w) solid var(--color-rule);
+  /* The plan card: the button green in both themes, white on it (5.08:1).
+     Every line holds its height before its read lands. */
+  .acct-page .acct-plan {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1.5rem 1.375rem;
+    border-radius: 1.25rem;
+    background: var(--color-band-green);
+    color: var(--color-band-green-ink);
+    line-height: 1.55;
   }
-  .acct-page .acct-end-item + .acct-end-item {
+  .acct-page .acct-plan p {
+    margin: 0;
+    text-wrap: pretty;
+  }
+  .acct-page .acct-plan :focus-visible {
+    outline-color: var(--color-band-green-ink);
+  }
+  .acct-page .acct-plan-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2xs) var(--space-sm);
+  }
+  .acct-page .acct-plan-name {
+    margin: 0;
+    min-height: 1.15em;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.875rem;
+    line-height: 1.15;
+  }
+  .acct-page .acct-plan-sub {
+    min-height: 1.55em;
+  }
+  .acct-page .acct-plan-warning {
+    margin-top: var(--space-xs);
+    font-weight: 600;
+  }
+  .acct-page .acct-plan-usage {
+    margin-top: auto;
+    padding-top: 1.625rem;
+  }
+  .acct-page .acct-plan-count {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.875rem;
+    min-height: 4.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-plan-number {
+    font-family: var(--font-serif);
+    font-size: 4.5rem;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+  }
+  .acct-page .acct-plan-of {
+    padding-bottom: 0.375rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .acct-page .acct-plan-count--words {
+    font-family: var(--font-serif);
+    font-size: 2rem;
+    line-height: 1.15;
+  }
+  .acct-page .acct-plan-bar {
+    display: block;
+    height: 0.625rem;
+    margin-top: 1.125rem;
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--color-band-green-raised);
+  }
+  .acct-page .acct-plan-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-band-green-ink);
+  }
+  .acct-page .acct-plan-reset {
+    min-height: 1.55em;
+    padding-top: var(--space-xs);
+    box-sizing: content-box;
+  }
+  .acct-page .acct-plan-more {
+    margin-top: 1.125rem;
+    padding-top: var(--space-sm);
+    border-top: var(--rule-w) solid color-mix(in srgb, var(--color-band-green-ink) 24%, transparent);
+  }
+  .acct-page .acct-plan-more > p:first-child {
+    min-height: 1.55em;
+  }
+  .acct-page .acct-plan-pitch {
+    font-weight: 600;
+  }
+  .acct-page .acct-plan .acct-plan-terms {
+    margin-top: var(--space-2xs);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .acct-page .acct-plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2xs) var(--space-sm);
+    margin: var(--space-sm) 0;
+  }
+  /* Beside the plan's name without making its line taller. */
+  .acct-page .acct-plan-head > .acct-plan-btn {
+    margin-block: -0.3125rem;
+  }
+  .acct-page .acct-plan-btn {
+    background: var(--color-band-green-ink);
+    color: var(--color-band-green-raised);
+  }
+  .acct-page .acct-plan-btn:hover:not([aria-disabled="true"]) {
+    background: var(--color-band-green-ink-2);
+  }
+  .acct-page .acct-plan-btn[data-quiet] {
+    border: 1px solid var(--color-band-green-ink-2);
+    background: transparent;
+    color: var(--color-band-green-ink);
+  }
+  .acct-page .acct-plan-btn[data-quiet]:hover:not([aria-disabled="true"]) {
+    background: var(--color-band-green-raised);
+  }
+  .acct-page .acct-plan .acct-yearly {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    color: var(--color-band-green-ink);
+  }
+  .acct-page .acct-plan-status:not(:empty) {
     margin-top: var(--space-xs);
   }
-  .acct-page .acct-end-control {
+  .acct-page .acct-plan-hold {
+    position: relative;
+  }
+  .acct-page .acct-plan-hold-note {
+    position: absolute;
+    top: 1.125rem;
+    left: 0;
+  }
+  .acct-page .acct-placeholder {
+    display: inline-block;
+    width: 8rem;
+    max-width: 100%;
+    height: 0.5rem;
+    vertical-align: middle;
+    border-radius: var(--radius-control);
+    background: var(--color-band-green-raised);
+  }
+  .acct-page .acct-plan-count > .acct-placeholder {
+    width: 11rem;
+    height: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  /* No read has named the plan yet (2026-11-14): both stand-ins are in the
+     markup and the pre-paint `data-plan-paid` stamp (the last plan read on
+     this device) picks one; the offer when there is no stamp. */
+  .acct-page .acct-ghost-plan[data-plan="paid"],
+  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="free"] {
+    display: none;
+  }
+  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="paid"] {
+    display: block;
+  }
+  /* Complimentary Plus last time: the length line only, no extra runs. */
+  :root[data-plan-paid="complimentary"] .acct-page .acct-plan-hold[data-plan-unnamed] .acct-ghost-extra {
+    display: none;
+  }
+  /* A free account's line under the name takes two lines on a phone. */
+  @media (width < 40rem) {
+    :root:not([data-plan-paid]) .acct-page .acct-plan-sub[data-pending] {
+      min-height: 3.1em;
+    }
+  }
+
+  /* The index: large serif names between hairlines, no boxes. */
+  .acct-page .acct-index {
+    border-top: var(--rule-w) solid var(--color-rule);
+  }
+  .acct-page .acct-index-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem 1.5rem;
+    align-items: center;
+    align-content: center;
+    padding: 0.875rem 0.125rem;
+    border-bottom: var(--rule-w) solid var(--color-rule);
     color: var(--color-ink);
+    text-decoration: none;
+    list-style: none;
+    cursor: pointer;
+  }
+  .acct-page .acct-index-row::-webkit-details-marker {
+    display: none;
+  }
+  .acct-page .acct-index-name {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-decoration: underline transparent 1px;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-short) var(--ease-out);
+  }
+  .acct-page .acct-index-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-index-meta[data-fresh] {
+    color: var(--color-accent-strong);
+    font-weight: 600;
+  }
+  .acct-page .acct-index-meta > svg {
+    width: 1.375rem;
+    height: 1.375rem;
+    flex: none;
+    stroke-width: 1.8;
+    color: var(--color-ink);
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .acct-page .acct-index-note {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-page .acct-index-row:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .acct-page .acct-index-row:active .acct-index-name {
+    text-decoration-color: currentColor;
+  }
+  @media (hover: hover) {
+    .acct-page .acct-index-row:hover .acct-index-name {
+      text-decoration-color: currentColor;
+    }
+  }
+  .acct-page .acct-disclosure[open] > summary {
+    border-bottom: 0;
+  }
+  .acct-page .acct-disclosure[open] > summary svg {
+    transform: rotate(90deg);
+  }
+
+  /* What ends something: two plain text controls, each with what it does. */
+  .acct-page .acct-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem 2rem;
+    padding-inline: 0.125rem;
+  }
+  .acct-page .acct-end-control {
+    font-size: 1rem;
+    color: var(--color-ink);
+    text-underline-offset: 0.25em;
   }
   .acct-page .acct-end-control:hover {
     color: var(--color-accent-strong);
@@ -4176,128 +4133,71 @@ h3 {
   }
   .acct-page .acct-end-help {
     margin: 0;
-    max-width: 36rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
   }
-  .acct-page .acct-delete-link {
-    font-weight: 400;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-delete-link:hover {
-    color: var(--color-ink);
+  .acct-page .acct-end > .acct-delete {
+    grid-column: 1 / -1;
+    margin-top: 0;
   }
 
-  /* Account refinements (2026-11-14). While the plan is read (or after the
-     read failed) the Upgrade / Billing group keeps its stand-in's exact
-     height: the stand-in's card frame is shown with its contents hidden,
-     and the static lines or the "unavailable" line are painted inside that
-     frame by an overlay that never enters flow. The overlay's top is the
-     stand-in's own offset to its card: the group's top margin, one label
-     line (0.8125rem at 1.5) and the label's margin. */
-  .acct-page .acct-loading-group {
-    position: relative;
-    display: flow-root;
+  @media (min-width: 40rem) {
+    .acct-page .acct-index-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-height: 5.875rem;
+      padding: 0.5rem 0.25rem;
+    }
+    .acct-page .acct-index-name {
+      font-size: 1.875rem;
+    }
+    .acct-page .acct-end {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding-inline: 0.25rem;
+    }
   }
-  /* No read has named the plan yet (2026-11-14): both stand-ins are in the
-     markup and the pre-paint `data-plan-paid` stamp (the last plan read on
-     this device) picks one; the Upgrade card when there is no stamp. */
-  .acct-page .acct-ghost-plan {
-    display: contents;
-  }
-  .acct-page .acct-ghost-plan[data-plan="paid"],
-  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="free"] {
-    display: none;
-  }
-  :root[data-plan-paid] .acct-page .acct-ghost-plan[data-plan="paid"] {
-    display: contents;
-  }
-  /* Complimentary Plus last time (2026-11-14): it has no Upgrade or Billing
-     card, so while nothing has named the plan no stand-in is held. */
-  :root[data-plan-paid="complimentary"] .acct-page .acct-loading-group[data-plan-unnamed] {
-    display: none;
-  }
-  .acct-page .acct-loading-group > .acct-ghost .key-card {
-    visibility: visible;
-  }
-  .acct-page .acct-loading-group > .acct-ghost .key-card > * {
-    visibility: hidden;
-  }
-  .acct-page .acct-loading-overlay {
-    position: absolute;
-    top: calc(var(--space-lg) + 0.8125rem * 1.5 + var(--space-2xs));
-    left: 0;
-    right: 0;
-    padding: var(--space-md) 1.25rem;
-    pointer-events: none;
-  }
-  .acct-page .acct-loading-overlay > .key-help {
-    margin: 0;
-  }
-  .acct-page .acct-placeholder {
-    display: inline-block;
-    width: 8rem;
-    max-width: 100%;
-    height: 0.5rem;
-    vertical-align: middle;
-    border-radius: var(--radius-control);
-    background: var(--color-rule);
-  }
-  .acct-page .acct-loading-overlay .acct-placeholder {
-    display: block;
-    width: 65%;
-  }
-  .acct-page .acct-loading-overlay .acct-placeholder + .acct-placeholder {
-    margin-top: var(--space-md);
-  }
-  .acct-page .acct-loading-overlay .acct-placeholder:nth-last-child(2) {
-    width: 85%;
-  }
-  .acct-page .acct-usage {
-    padding: var(--space-xs) 0;
-    border-top: var(--rule-w) solid var(--color-rule);
-  }
-  /* The runs-left sentence is the card's largest line. Each value line holds
-     one line's height before its read lands. Measured at 320px (239px of
-     line): "30 of 30 runs left today" 212, "On your own Gemini key" 222,
-     "No daily limit with your Gemini key" 216, the video-length note 198,
-     so one line holds them all; only below 20rem does each hold two. (Two
-     everywhere under 40rem left a blank line under every value on a phone.)
-     The legacy monthly wording ("... this month", 257) can still wrap at
-     320 and move the rows under it, inside the card. */
-  .acct-page .acct-usage-count {
-    margin: 0;
-    min-height: 1.4em;
-    font-size: 1.25rem;
-    line-height: 1.4;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-usage-count[data-none] {
-    font-weight: 600;
-    color: var(--color-muted);
-  }
-  .acct-page .acct-usage-reset {
-    margin: var(--space-2xs) 0 0;
-    min-height: 1.5em;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--color-muted);
-    overflow-wrap: anywhere;
-  }
-  .acct-page .acct-group-primary .acct-fact-note {
-    min-height: 1.5em;
-  }
-  @media (width < 20rem) {
-    .acct-page .acct-usage-count { min-height: 2.8em; }
-    .acct-page .acct-usage-reset { min-height: 3em; }
-    .acct-page .acct-group-primary .acct-fact-note { min-height: 3em; }
-  }
-  .acct-page .acct-group-primary > .acct-group-label {
-    font-weight: 700;
-    margin-bottom: var(--space-xs);
-  }
-  .acct-page .acct-group-information > .acct-group-label {
-    font-weight: 400;
+  /* From 60rem: the card and the index side by side, tops and bottoms level. */
+  @media (min-width: 60rem) {
+    .acct-page .acct-columns {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 1.25rem;
+    }
+    /* Its own height, so opening API keys or Delete account beside it does
+       not stretch it down the page. */
+    .acct-page .acct-plan {
+      align-self: start;
+      min-height: 27.625rem;
+      padding: 1.875rem 2rem;
+    }
+    .acct-page .acct-plan-count {
+      min-height: 5.25rem;
+    }
+    .acct-page .acct-plan-number {
+      font-size: 5.5rem;
+    }
+    /* With the Plus offer in it the card is set tighter, so a free account's
+       page still fits a 726px-high window. */
+    .acct-page .acct-plan[data-offer] {
+      padding-block: 1.375rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-usage {
+      padding-top: 1rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-count {
+      min-height: 4.25rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-number {
+      font-size: 4.5rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-more {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+    }
+    .acct-page .acct-plan[data-offer] .acct-plan-actions {
+      margin-block: 0.75rem;
+    }
+    .acct-page .acct-end {
+      margin-top: auto;
+    }
   }
   /* Signed-out sign-in card (owner's reference layout, 2026-11-22): one
      column, every control full width at one height (3rem), so Google, the
@@ -4352,21 +4252,6 @@ h3 {
   @media (width < 40rem) {
     .acct-page .acct-sign-in .acct-send-code { width: 100%; }
   }
-  @media (min-width: 40rem) {
-    .acct-page .acct-loading-overlay {
-      padding-inline: 1.75rem;
-    }
-  }
-
-  @media (min-width: 40rem) {
-    .acct-page .acct-row {
-      padding-inline: 1.75rem;
-    }
-    .acct-page .acct-details-body {
-      margin-inline: 1.75rem;
-    }
-  }
-
   /* ---- Releases ----
      One line per version (owner, 2026-12-27): serif version, what changed,
      the date, a hairline under each. The whole row is the link. On a phone
@@ -5359,6 +5244,23 @@ h3 {
     line-height: 1.5;
     color: var(--color-muted);
     text-wrap: pretty;
+  }
+  /* The way to the Gemini key page, which the menu leaves out (2026-12-27).
+     Signed in it is on Account instead, unless sign-in is unavailable here
+     (`data-always`). */
+  .intake-own-key {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .intake-own-key .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-accent-strong);
+  }
+  :root[data-session] .intake-own-key:not([data-always]) {
+    display: none;
   }
   /* Where a phone has to wrap these lines, no single word is left alone on
      the last line, and "Privacy Policy" (like "200 MB" in the hint, a

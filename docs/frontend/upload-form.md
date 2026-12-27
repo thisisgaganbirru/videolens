@@ -525,6 +525,15 @@ at 1280, 0.039 at 1024, 0.083-0.112 at 412/320) and signed in at 412 (0.016-
 0.018: the strip's stand-in is the two-line anonymous sentence, the signed-in
 one is one line).
 
+## Gemini key link under the card (2026-12-27, owner)
+
+The menu no longer lists the Gemini key page, and a key needs no sign-in, so
+"Use your own Gemini key" sits under the retention line (`.intake-own-key`,
+HomeScreen); "Change or remove your Gemini key" once one is saved. Hidden
+when signed in (Account has it; the `data-session` stamp hides it before the
+first paint) unless sign-in is unavailable there, and when runs are used up,
+because the card then offers the key itself.
+
 ## Analyze head (2026-12-27, owner)
 
 "New analysis" stays on the left. On the right, level with it, two
@@ -633,3 +642,4 @@ day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
 - 2026-12-27 · frontend agent · Analyze head (owner): allowance and links as two right-aligned lines beside "New analysis", sample link off its own row (card up 56px at 1440x900); phones stack them under the title; see free-runs.md "Analyze head"
 - 2026-12-27 · frontend agent · out-of-runs block moved under the link box so its arrival never drops the field (a first visit has no stamp to reserve it); the stand-in moved with it
 - 2026-12-27 · frontend agent · measured on a production build: field still at 390 and 1440 on a first visit, CLS 0 for a returning spent visitor, 19px at 320 from the head sentence (not the block)
+- 2026-12-27 · Claude (project thread) · "Use your own Gemini key" link under the retention line, signed out

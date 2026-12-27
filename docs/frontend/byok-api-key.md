@@ -2,6 +2,10 @@
 
 Lets someone paste their own Gemini API key so their runs spend their own quota instead of the shared one. See `backend/docs/byok.md` for the server-side half.
 
+**How people reach it (2026-12-27):** Account, the link under the Analyze
+card when signed out, the out-of-runs block, the landing and platform pages,
+and the installed app's More sheet. Not the menu (owner).
+
 **Files**
 - `frontend/application/useGeminiApiKey.ts`: `{ stored, name, refused, save, rename, remove }`, read through the store's subscription. `save` and `rename` return false when the browser refused to store.
 - `frontend/infrastructure/apiKeyStore.ts` — `LocalStorageApiKeyStore`, implements the `ApiKeyStore` port.
@@ -342,4 +346,5 @@ is never written into History.
 - 2026-11-20 · Claude (frontend agent) · masked text field (where supported) plus manager opt-outs so the key is not offered as a password; `useGeminiApiKey` subscribes to the key store (one known lint finding gone)
 - 2026-11-27 · frontend agent · `createRun` returns `CreatedRun.byok` (whether the key header went out) so own-key runs can show their token counts; key handling unchanged
 - 2026-12-27 · frontend agent · wide web windows (60rem+): page runs logo edge to header edge via the frame rule, title and lede on top, form card and guide side by side with level tops and bottoms (`.key-page--split`, `.key-split`); phones, narrow windows and the installed app keep the single column; guide step 3 now "Paste the key and press Save key."; measured fits at 1917x913, 1366x768, 1280x800 in every state
+- 2026-12-27 · Claude (project thread) · page no longer in the menu; entry points listed
 - 2026-12-27 · Claude (project thread) · owner's design H: one row per question, Google's steps on the page, optional key name, Rename / Replace / Remove (asks first), saved and removed notices, "Not accepted" after Google refuses the key; new `videolens-gemini-api-key-info` entry; `.key-split`, `.key-guide*`, `.key-steps`, `.key-signin*` removed
