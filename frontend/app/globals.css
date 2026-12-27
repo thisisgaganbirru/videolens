@@ -6357,3 +6357,350 @@ h3 {
     min-width: 0;
   }
 }
+
+/* ==========================================================================
+   SIGN-IN PAGE (owner, 2026-12-27; docs/frontend/auth-sign-in.md, "Sign-in
+   page"). Signed out on Account the page is full screen: no menu, footer or
+   dock. `<html data-sign-in-page>` (pre-paint stamp, then the Account panel)
+   takes the chrome away. These rules are unlayered on purpose: the chrome's
+   own display rules (the app shell's dock and footer above) are unlayered,
+   and a layered rule could never hide them.
+
+   From 60rem: the form on the left at the logo's edge, the wall of pictures
+   on the right at the window's full height, following the theme. Below
+   60rem: the form only, on the forest green in both themes, no card; the
+   page re-points the ordinary tokens so every state of the form (errors,
+   busy, read-only, the code step) follows without rules of its own.
+   ========================================================================== */
+
+/* The chrome, and the prerendered Analyze under it on the first frames of a
+   load: both shells' chrome is in the DOM, display:none takes it out of the
+   tab order and the accessibility tree. */
+:root[data-sign-in-page] .shell .nav-wrap,
+:root[data-sign-in-page] .shell .menu-panel,
+:root[data-sign-in-page] .shell .page-end,
+:root[data-sign-in-page] .shell .tabbar,
+:root[data-sign-in-page] .shell > main:not([data-view="account"]) {
+  display: none;
+}
+/* A server-rendered Account panel (the dev server renders `?view=account`;
+   the static export does not) is the ordinary one until hydration redraws
+   it as the sign-in page: unseen until then. Never otherwise on screen
+   with the stamp: the panel takes the stamp away in the same commit that
+   draws it. */
+:root[data-sign-in-page] .shell > main[data-view="account"] > .acct-page:not(.acct-auth) {
+  visibility: hidden;
+}
+/* One viewport, the page the only scroller, edge to edge: the shell's
+   measure, gutters and footer reserve do not apply to a page without
+   chrome. Safe areas are padded inside the page instead. */
+:root[data-sign-in-page] .shell {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-width: none;
+  padding: 0;
+}
+:root[data-sign-in-page] .shell > main[data-view] {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-gutter: auto;
+}
+/* Below 60rem the green reaches every edge from the first frame, before the
+   page itself is drawn, and behind an overscroll. */
+@media (width < 60rem) {
+  :root[data-sign-in-page] body,
+  :root[data-sign-in-page] .viewport {
+    background: var(--color-forest);
+  }
+}
+
+.acct-page.acct-auth {
+  box-sizing: border-box;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+.acct-auth-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: max(1.5rem, var(--safe-top)) max(1.25rem, var(--safe-right)) max(1.5rem, var(--safe-bottom))
+    max(1.25rem, var(--safe-left));
+}
+.acct-auth-top {
+  display: flex;
+  justify-content: center;
+  flex: none;
+}
+.acct-auth .brand {
+  font-size: 1.375rem;
+}
+.acct-auth .brand-mark {
+  width: 1.875rem;
+  height: 1.875rem;
+}
+/* Centred in the room under the logo; on a short screen it keeps its
+   distance from the logo and the page scrolls. */
+.acct-auth-body {
+  width: 100%;
+  max-width: 25rem;
+  margin: auto;
+  padding-block: 2rem 0.5rem;
+  text-align: center;
+}
+.acct-auth-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 2.625rem;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.acct-auth-sub {
+  margin: 0.75rem 0 1.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+.acct-auth-notice {
+  margin: 0 0 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+/* The reads are pending: the form holds its place, unseen (inert in the
+   markup). */
+.acct-auth .acct-sign-in[data-pending] {
+  visibility: hidden;
+}
+.acct-auth .acct-continue-row {
+  margin: 1.25rem 0 0;
+  text-align: center;
+}
+.acct-auth .acct-continue {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.acct-auth .acct-continue:hover {
+  color: var(--color-ink-2);
+}
+/* The code step: the same full-width stack as the email step. */
+.acct-auth .acct-auth-code input.acct-code {
+  max-width: none;
+  width: 100%;
+  height: 3rem;
+  text-align: center;
+}
+.acct-auth .acct-auth-code .key-actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin-top: 0.75rem;
+}
+.acct-auth .acct-auth-code .key-actions .btn {
+  justify-content: center;
+  height: 3rem;
+}
+.acct-auth .acct-auth-code .key-status-slot:not(:empty) {
+  margin-top: 0.5rem;
+}
+.acct-auth .acct-auth-code .acct-links {
+  justify-content: center;
+}
+
+/* ---- below 60rem: the forest green page ---- */
+@media (width < 60rem) {
+  .acct-page.acct-auth {
+    --color-paper: var(--color-forest);
+    --color-surface: var(--color-forest-well);
+    --color-tint: var(--color-forest-well-strong);
+    --color-ink: var(--color-forest-ink);
+    --color-ink-2: var(--color-forest-ink-2);
+    --color-muted: var(--color-forest-muted);
+    --color-rule: var(--color-forest-line);
+    --color-border-strong: var(--color-forest-edge);
+    --color-input-border: var(--color-forest-edge);
+    --color-accent: var(--color-forest-button);
+    --color-accent-strong: var(--color-forest-link);
+    --color-on-accent: var(--color-forest-on-button);
+    --color-focus: var(--color-forest-link);
+    --color-danger: var(--color-forest-danger);
+    color-scheme: dark;
+  }
+  .acct-auth .text-link {
+    color: var(--color-forest-link);
+  }
+  .acct-auth .brand-dot {
+    fill: var(--color-forest-mark);
+  }
+  /* A browser's autofill paints its own light fill; keep the well. */
+  .acct-auth .acct-field:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+    box-shadow: 0 0 0 100vmax var(--color-forest-well-solid) inset;
+  }
+}
+/* A short phone: the heading steps down so the whole form fits more often. */
+@media (width < 60rem) and (max-height: 44rem) {
+  .acct-auth-main {
+    padding-top: max(1rem, var(--safe-top));
+  }
+  .acct-auth-body {
+    padding-top: 1.25rem;
+  }
+  .acct-auth-title {
+    font-size: 2.125rem;
+  }
+  .acct-auth-sub {
+    margin: 0.5rem 0 1.25rem;
+  }
+}
+
+/* ---- the wall: from 60rem only, so a phone never fetches its pictures ---- */
+.acct-auth-wall {
+  display: none;
+}
+@media (min-width: 60rem) {
+  .acct-page.acct-auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  /* The form starts at the logo's edge, which is the nav's content edge on
+     every other page, and is centred on the window's height: the space
+     after it matches the logo's band above. */
+  .acct-auth-main {
+    padding: 0 2rem 0 calc((100cqi - min(100cqi, var(--shell-width))) / 2 + max(var(--page-gutter), var(--safe-left)));
+  }
+  .acct-auth-main::after {
+    content: "";
+    flex: none;
+    height: min(4.75rem, 76px);
+  }
+  .acct-auth-top {
+    justify-content: flex-start;
+    align-items: center;
+    min-height: min(4.75rem, 76px);
+    padding-top: var(--safe-top);
+  }
+  .acct-auth .brand {
+    font-size: min(1.3125rem, 24px);
+  }
+  .acct-auth .brand-mark {
+    width: min(1.625rem, 30px);
+    height: min(1.625rem, 30px);
+  }
+  .acct-auth-body {
+    margin: auto 0;
+    padding-block: 2rem;
+  }
+  .acct-auth-title {
+    font-size: 2.125rem;
+    line-height: 1.15;
+  }
+  .acct-auth-sub {
+    margin: 0.625rem 0 1.75rem;
+  }
+
+  .acct-auth-wall {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: hidden;
+    background: var(--color-wall);
+  }
+  .acct-wall-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  /* Tall and short tiles, 340:252 as drawn, staggered across the columns. */
+  .acct-wall-tile {
+    position: relative;
+    flex: 340 1 0;
+    min-height: 0;
+  }
+  .acct-wall-tile[data-short] {
+    flex-grow: 252;
+  }
+  .acct-wall-photo {
+    overflow: hidden;
+    background: var(--color-wall) center / cover no-repeat;
+  }
+  .acct-wall-photo[data-photo="travel"] {
+    background-image: url("/sign-in/travel.webp");
+  }
+  .acct-wall-photo[data-photo="study"] {
+    background-image: url("/sign-in/study.webp");
+  }
+  .acct-wall-photo[data-photo="plants"] {
+    background-image: url("/sign-in/plants.webp");
+  }
+  .acct-wall-photo[data-photo="fitness"] {
+    background-image: url("/sign-in/fitness.webp");
+  }
+  .acct-wall-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, var(--color-wall-scrim), transparent 48%);
+  }
+  .acct-wall-caption {
+    position: absolute;
+    z-index: 1;
+    top: 0.875rem;
+    left: 1rem;
+    right: 1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: balance;
+    color: var(--color-wall-caption);
+  }
+  /* A result tile is never shorter than its words; the picture beside it
+     gives way on a short window. */
+  .acct-wall-note {
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 1.125rem 1rem;
+    background: var(--color-wall-note);
+    color: var(--color-wall-note-ink);
+  }
+  .acct-wall-note[data-tone="green"] {
+    background: var(--color-wall-green);
+    color: var(--color-wall-green-ink);
+  }
+  .acct-wall-note-title {
+    margin-bottom: 0.75rem;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .acct-wall-note p {
+    margin: 0;
+    font-size: clamp(0.875rem, 0.55rem + 0.55vw, 1.0625rem);
+    line-height: 1.45;
+  }
+  .acct-wall-note p + p {
+    margin-top: 0.625rem;
+  }
+  .acct-wall-time {
+    margin-right: 0.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}

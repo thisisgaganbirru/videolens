@@ -655,7 +655,8 @@ Sign out everywhere, Delete account).
   No support or contact row. Its group heading is regular weight; Plan and
   usage leads with a heavier heading and slightly more space below it.
   A hairline and padding separate account-ending actions; delete stays muted.
-- **Signed out** (`SignedOut`): card heading "Get 10 free runs a day"
+- **Signed out** (`SignedOut`; superseded 2026-12-27 by the full-screen
+  page, see "Sign-in page (2026-12-27)" below): card heading "Get 10 free runs a day"
   (`ACCOUNT_FREE_RUNS_PER_DAY`), "Sign in or create an account with your
   email. No password needed.", the email field, help "We’ll email you a
   code. New here? Entering it creates your account.", "Send code". The code
@@ -694,6 +695,112 @@ and never passes through `/`.
 
 The Privacy page's "Your session is stored in this browser and is removed
 when you sign out" still holds: nothing new is stored or sent.
+
+## Sign-in page (2026-12-27)
+
+Owner-approved design (`design/sign-in/sign-in-full-screen-desktop.png`,
+`sign-in-forest-match.png`, "matched"; rounds in
+`mem/20261227-sign-in-page-designs.md`). Signed out on Account, where
+sign-in works, the page is full screen: no menu, footer or dock.
+
+**Content** (`SignInPage` in `AccountPanel.tsx`), top to bottom: the logo
+(the nav's two copies: a link to `/` in a browser tab, the plain wordmark
+in the installed app), the checkout notice slot (signed out, only
+"Checkout finished. Sign in…" or "…cancelled" can show), h1 "Sign in or
+create an account", "Get {`ACCOUNT_FREE_RUNS_PER_DAY`} free runs a day. No
+password needed.", the Google button, "or", the email field, "Continue with
+email", the consent line, then "Continue without an account" (Analyze, as
+before). The old "An account also unlocks…" line, and On this device and
+Information, are not on it (they stay on the signed-in and unavailable
+pages). `SignInCard` has a `page` variant that draws the h1 and the line
+itself, because only it knows the step: on the code step the one h1 is
+"Check your email" and the line is "Enter the code sent to … It expires in
+10 minutes." (the code field's label is screen-reader only there, like the
+email field's). No card. The default and `plain` (`/oauth/consent`)
+output is unchanged, byte for byte (checked).
+
+**Layout.**
+- From 60rem: two equal columns. The form is 25rem wide, starting at the
+  logo's edge, which is the nav's content edge on every other page
+  (`(100cqi - min(100cqi, --shell-width)) / 2 + gutter`), centred on the
+  window's height; the logo sits in a nav-height band at the top. On the
+  right, a decorative wall (`aria-hidden`) the full height: three columns,
+  each a picture and a result tile, tall 340 and short 252 staggered;
+  pictures `public/sign-in/{travel,study,plants,fitness}.webp` (720x960,
+  30 to 64 KB, AI-generated for this page) with white captions over a top
+  scrim; Notes on pale green, Transcript on the button green. It follows
+  the theme on the form side; the wall is the same in both. A short window
+  scrolls the page and the wall stretches with it; a very wide one keeps
+  the form at the content edge.
+- Below 60rem: the form only, centred, on the forest green
+  (`--color-forest*`, tokens.css) in both themes. `.acct-auth` re-points
+  the ordinary tokens (paper, surface, ink, muted, rule, input border,
+  accent, focus, danger), so every state of the form (sending, errors,
+  Google waiting and error, the run guard, the code step, resend) follows
+  without rules of its own. Mint email button, darker wells with light
+  edges for the field and Google, light green links, focus rings in the
+  link green. Below 44rem of height the heading steps down.
+- The wall's pictures are CSS backgrounds inside the 60rem media query, so
+  a phone never requests them (checked: no request at 390 or 768). Images
+  are not precached by the service worker; the APK bundles all of
+  `public/` (about 206 KB for the four).
+
+**Chrome hiding, no flash.** One attribute, `<html data-sign-in-page>`
+(`SIGN_IN_PAGE_ATTRIBUTE`, `infrastructure/authSessionStamp.ts`).
+- Pre-paint: `SIGN_IN_PAGE_INIT_SCRIPT`, inside the one `PRE_PAINT_SCRIPT`
+  (no new inline script, so no new CSP hash), stamps it on `/app` (and
+  `/app/`, `/app.html`) with `view=account` when sign-in is configured
+  (empty otherwise) and no session is stored, except a Google return with
+  `code` that this browser started (pending marker,
+  `GOOGLE_PENDING_KEY`, moved to `authSessionStamp.ts` so both read one
+  key): that one is about to be signed in. A Google refusal (`error=`)
+  is stamped and its message shows on the page.
+- CSS (unlayered, end of globals.css, because the app shell's own
+  chrome rules are unlayered): under the stamp, `.nav-wrap`, `.menu-panel`,
+  `.page-end`, `.tabbar` and every main but Account are `display:none`
+  (so the prerendered Analyze never paints), the shell loses its measure
+  and gutters, Account's main is the one scroller, and below 60rem the
+  body and viewport are forest from the first frame. A server-rendered
+  ordinary Account panel (the dev server renders `?view=account`; the
+  static export does not) is hidden until hydration redraws it.
+- React: `useSignInPageFrame(shown)` (`application/useAuthSession.ts`).
+  `AccountPanel` passes true (available, ready, no user, not unconfirmed),
+  false (signed in, deleted, unavailable, unconfirmed) or null while the
+  capability report or session is pending. Null keeps the pre-paint guess
+  (the page draws its heading; the form keeps its place, hidden and
+  `inert`, with a screen-reader "Loading…"). Written in a layout effect,
+  so the page and its chrome change in one commit; removed on unmount
+  (another tab, Terms, Privacy). Hydration-safe (`useSyncExternalStore`,
+  server snapshot false) and Strict-Mode-safe (the pre-paint value is kept
+  in a ref and written back).
+- Checked by sampling every frame: a cold signed-out load never shows the
+  menu, footer, dock or Analyze; a stored session is never stamped and
+  keeps the menu throughout; a Google `code` return is not stamped first.
+  An expired stored session that turns out signed out shows the menu
+  first, then the page: nothing could know sooner. A code sign-in swaps the
+  page for the signed-in Account and brings the menu back in one frame.
+  In the installed shell (`data-shell="app"`) the dock and footer stay
+  hidden, only the plain wordmark shows, and the safe areas pad the page
+  once.
+- The default `SignInCard` (card with its own h2) has no caller now; only
+  `page` (here) and `plain` (`/oauth/consent`) are used. Kept, unchanged.
+- Installed app: the system bar icons follow `barTheme` in
+  `useSystemBarsTheme.ts`, dark (light icons) under the stamp below 60rem
+  in either theme; WebView below 140 keeps DEFAULT bars as before.
+
+**Unchanged.** Sign-in not configured: no stamp, the ordinary page.
+Returns: Google lands here (or resumes `/oauth/consent`) as before; the
+email code signs in here and the panel switches to the signed-in page in
+the same commit that brings the chrome back. Back and the Android back
+button: the stamp follows the panel, so Back from Analyze to the page
+restores it and Back from the page leaves no hidden chrome. Safe areas pad
+the page itself (`--safe-*`).
+
+**Terms and Privacy links** in the consent line are `next/link` with
+`prefetch={false}` (they were plain anchors, a full reload). Applies on
+`/oauth/consent` too. Typed email is lost on leaving either way, as
+before; Back to `/oauth/consent` keeps `authorization_id` and the
+`videolens-connect-resume` entry (checked).
 
 ## Known limits
 
@@ -924,3 +1031,4 @@ billing.md). Nothing was added there.
 - 2026-11-27 · frontend agent · "Tokens on your key" static row in On this device: last 7 days of own-key token counts from this browser's History (`useOwnKeyTokens`, read in HomeScreen, `ownKeyTokens` prop), only while a key is saved and a counted record exists; `.acct-row-static`
 - 2026-12-27 · Claude (MCP online thread) · `/oauth/consent`, the approval page for connected apps; `SignInCard` is exported and used there too
 - 2026-12-27 · frontend agent · the `data-session` stamp also routes: it runs before the landing redirect, which sends `/` to `/app` when a session is stored; `useStoredSessionHint()` also re-reads on `storage` and `pageshow` and drives the brand link (see landing-page.md)
+- 2026-12-27 · frontend agent · full-screen sign-in page for signed-out Account (no menu/footer/dock; wall of pictures from 60rem, forest green below), `data-sign-in-page` pre-paint stamp + `useSignInPageFrame`, `SignInCard` `page` variant, Terms/Privacy as client-side links, light system-bar icons on the green

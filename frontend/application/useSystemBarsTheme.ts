@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import type { PaintedTheme, ThemeChoice } from "@/domain/ports";
 import { nativeThemeMirror, systemBarsStyler } from "@/infrastructure/container";
+import { SIGN_IN_PAGE_ATTRIBUTE } from "@/infrastructure/authSessionStamp";
 
 /** The user's theme choice, as the caller (components/theme.ts) holds it.
  *  Passed in so this layer does not import presentation code. */
@@ -18,6 +19,16 @@ export type ThemePreferenceSource = {
 
 function paintedTheme(root: HTMLElement): PaintedTheme {
   return root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+/* The full-screen sign-in page (2026-12-27) is dark green in both themes
+   below 60rem: light icons over it, whatever the theme. */
+const SIGN_IN_GREEN = "(width < 60rem)";
+
+/** What the bars sit over: the painted theme, or the sign-in page's green. */
+function barTheme(root: HTMLElement): PaintedTheme {
+  if (root.hasAttribute(SIGN_IN_PAGE_ATTRIBUTE) && window.matchMedia?.(SIGN_IN_GREEN).matches) return "dark";
+  return paintedTheme(root);
 }
 
 /**
@@ -61,7 +72,7 @@ export function useSystemBarsTheme(preference: ThemePreferenceSource): void {
          which under "system" just moved with the OS. Re-resolve even when
          data-theme did not change (the observer below would not fire). */
       if (systemBarsStyler.followsSystemTheme()) {
-        void systemBarsStyler.matchTheme(paintedTheme(document.documentElement));
+        void systemBarsStyler.matchTheme(barTheme(document.documentElement));
       }
     };
     const ask = () => void nativeThemeMirror.systemNight().then(adopt);
@@ -83,7 +94,7 @@ export function useSystemBarsTheme(preference: ThemePreferenceSource): void {
       void nativeThemeMirror.setPreference(choice).then((changed) => {
         if (!changed) return;
         if (systemBarsStyler.followsSystemTheme()) {
-          void systemBarsStyler.matchTheme(paintedTheme(document.documentElement));
+          void systemBarsStyler.matchTheme(barTheme(document.documentElement));
         }
         if (choice === "system") followDevice();
       });
@@ -97,7 +108,7 @@ export function useSystemBarsTheme(preference: ThemePreferenceSource): void {
     let last: PaintedTheme | null = null;
 
     const sync = () => {
-      const theme = paintedTheme(root);
+      const theme = barTheme(root);
       if (theme === last) return;
       last = theme;
       void systemBarsStyler.matchTheme(theme);
@@ -105,15 +116,24 @@ export function useSystemBarsTheme(preference: ThemePreferenceSource): void {
 
     sync();
     const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", SIGN_IN_PAGE_ATTRIBUTE] });
+    /* The sign-in page is green only below 60rem: a rotation or a resize
+       across it changes what the bars sit over. */
+    const narrow = window.matchMedia?.(SIGN_IN_GREEN);
+    narrow?.addEventListener?.("change", sync);
 
     /* WebView < 140 (refinement 2, #2): the bars sit over the native window,
        so their style is resolved from the native night mode, natively, once
        per call (since refinement 5 that is the app's choice, falling back to
        the OS for "system"). Re-apply when that can have changed: an OS theme flip seen by the
        page, and coming back to the foreground (a flip while backgrounded). */
-    if (!systemBarsStyler.followsSystemTheme()) return () => observer.disconnect();
-    const reapply = () => void systemBarsStyler.matchTheme(paintedTheme(root));
+    if (!systemBarsStyler.followsSystemTheme()) {
+      return () => {
+        observer.disconnect();
+        narrow?.removeEventListener?.("change", sync);
+      };
+    }
+    const reapply = () => void systemBarsStyler.matchTheme(barTheme(root));
     const onVisible = () => {
       if (document.visibilityState === "visible") reapply();
     };
@@ -122,6 +142,7 @@ export function useSystemBarsTheme(preference: ThemePreferenceSource): void {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       observer.disconnect();
+      narrow?.removeEventListener?.("change", sync);
       scheme?.removeEventListener?.("change", reapply);
       document.removeEventListener("visibilitychange", onVisible);
     };

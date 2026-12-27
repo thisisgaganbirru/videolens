@@ -83,6 +83,43 @@
   --color-band-green-ink-2:  #CFE3D4;
   --color-band-green-accent: #7EE787;
 
+  /* ---- sign-in green (2026-12-27, owner: "Forest, matched"). The
+     signed-out Account page below 60rem is this page in both themes, no
+     card: forest matched to the primary green's hue (OKLCH 148), a mint
+     email button, light text. The page re-points the ordinary tokens to
+     these (globals.css, SIGN-IN PAGE), so every state of the form follows.
+     Not repeated in the dark block: the same in both themes. Contrast on
+     the forest, computed: ink 12.42, ink-2 10.69, muted 9.35, links 10.33,
+     the error 7.10, the logo dot 5.43; the button against the page 11.67
+     and its text 14.55 (12.87 on its hover); the field edge 4.25. The wells
+     are the field's and the Google button's darker fill. ---- */
+  --color-forest:             #15331B;
+  --color-forest-ink:         #F1F4EC;
+  --color-forest-ink-2:       #DCE5DA;
+  --color-forest-muted:       #CBD8CB;
+  --color-forest-link:        #A9EFB6;
+  --color-forest-button:      #CBF7D0;
+  --color-forest-on-button:   #0B1F14;
+  --color-forest-mark:        #3FB950;
+  --color-forest-danger:      #FFA198;
+  --color-forest-well:        rgba(0, 0, 0, 0.22);
+  --color-forest-well-strong: rgba(0, 0, 0, 0.32);
+  --color-forest-well-solid:  #102815; /* the well flattened, for autofill */
+  --color-forest-line:        rgba(241, 244, 236, 0.28);
+  --color-forest-edge:        rgba(241, 244, 236, 0.5);
+
+  /* ---- sign-in wall (2026-12-27): the pictures and two result tiles to
+     the right of the form from 60rem. Same in both themes: it is a set of
+     pictures, not the page. Notes on pale green (ink 16.24:1), Transcript
+     on the button green (white 5.08:1), white captions over a top scrim. ---- */
+  --color-wall:           #15161A;
+  --color-wall-note:      #DAFBE1;
+  --color-wall-note-ink:  #15161A;
+  --color-wall-green:     #1A7F37;
+  --color-wall-green-ink: #FFFFFF;
+  --color-wall-caption:   #FFFFFF;
+  --color-wall-scrim:     rgba(0, 0, 0, 0.62);
+
   /* ---- poster tints (History placeholders until real thumbnails exist) ---- */
   --poster-1: #D9E6DA;
   --poster-2: #EADFCB;

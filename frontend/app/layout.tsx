@@ -10,7 +10,7 @@ import { FONT_SCALE_INIT_SCRIPT } from "@/application/nativeFontScale";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_NOINDEX, SITE_URL } from "@/infrastructure/siteOrigin";
 import { socialCard } from "@/infrastructure/socialCard";
 import { BYOK_INIT_SCRIPT } from "@/infrastructure/apiKeyStore";
-import { SESSION_INIT_SCRIPT } from "@/infrastructure/authSessionStamp";
+import { SESSION_INIT_SCRIPT, SIGN_IN_PAGE_INIT_SCRIPT } from "@/infrastructure/authSessionStamp";
 import { LAYOUT_HINTS_INIT_SCRIPT } from "@/infrastructure/layoutHints";
 import "./globals.css";
 
@@ -168,6 +168,9 @@ if(r.getAttribute("data-shell")==="web"){document.addEventListener("DOMContentLo
    browser visit to `/` with a stored session goes straight to `/app`.
    `data-session` also lets CSS drop the Gemini key page's held sign-in line
    for a signed-in visit. See infrastructure/authSessionStamp.ts.
+   The sign-in page stamp (2026-12-27) follows it: `data-sign-in-page` on
+   `/app?view=account` with no session stored, so the full-screen sign-in
+   page never shows the menu and footer first (same file).
    The key-presence stamp (2026-11-14, Android QA run 22) depends on
    nothing: `data-byok` lets CSS drop the free-runs strip's reserved height
    before hydration. See infrastructure/apiKeyStore.ts. The layout hints
@@ -179,6 +182,7 @@ const PRE_PAINT_SCRIPT =
   THEME_INIT_SCRIPT +
   SHELL_INIT_SCRIPT +
   SESSION_INIT_SCRIPT +
+  SIGN_IN_PAGE_INIT_SCRIPT +
   LANDING_REDIRECT_SCRIPT +
   SPLASH_INIT_SCRIPT +
   BYOK_INIT_SCRIPT +

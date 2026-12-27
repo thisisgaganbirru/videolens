@@ -3,7 +3,7 @@ import type { AuthUser } from "@/domain/entities";
 import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
 import type { AuthRedirectBrowser, AuthRedirectResult, AuthSession, ConnectionRequest } from "@/domain/ports";
 import { readReturn } from "./authBrowser";
-import { providerStorageKey } from "./authSessionStamp";
+import { GOOGLE_PENDING_KEY, providerStorageKey } from "./authSessionStamp";
 
 /* The identity provider, behind the `AuthSession` port (auth phase 2).
 
@@ -30,13 +30,14 @@ import { providerStorageKey } from "./authSessionStamp";
  *  port) so a run the person owns is never asked for as someone else. */
 const LOAD_WAIT_MS = 4000;
 
-/** Set when Google sign-in starts here, cleared when its answer is read. A
- *  return without it is not acted on: a WebView reload re-reading the app's
- *  launch link, or a stale `?code=` in a bookmarked address, would otherwise
- *  be exchanged again and fail with a message nobody asked for. In
- *  localStorage (not memory) because the answer can arrive in a new page or
- *  a relaunched app; the Android backup rules already exclude it. */
-const GOOGLE_PENDING_KEY = "videolens-google-signin-pending";
+/* GOOGLE_PENDING_KEY (authSessionStamp.ts, where the pre-paint sign-in page
+   stamp also reads it) is set when Google sign-in starts here and cleared
+   when its answer is read. A return without it is not acted on: a WebView
+   reload re-reading the app's launch link, or a stale `?code=` in a
+   bookmarked address, would otherwise be exchanged again and fail with a
+   message nobody asked for. In localStorage (not memory) because the answer
+   can arrive in a new page or a relaunched app; the Android backup rules
+   already exclude it. */
 /** A consent page left open longer than this is treated as abandoned. */
 const GOOGLE_PENDING_MAX_MS = 30 * 60 * 1000;
 /** The settings read before leaving for Google is bounded like the load. */

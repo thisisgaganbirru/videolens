@@ -69,6 +69,28 @@ Contrast (WCAG 2.x, computed, both themes): white on the band 5.08 (the
 heading) and on a tile 8.34; ink-2 (step text) on a tile 6.19; accent (step
 numbers) on a tile 5.43; tile against band 1.64.
 
+| `--color-forest` / `-ink` / `-ink-2` / `-muted` | `#15331B` / `#F1F4EC` / `#DCE5DA` / `#CBD8CB` | same |
+| `--color-forest-link` / `-button` / `-on-button` | `#A9EFB6` / `#CBF7D0` / `#0B1F14` | same |
+| `--color-forest-mark` / `-danger` | `#3FB950` / `#FFA198` | same |
+| `--color-forest-well` / `-well-strong` / `-well-solid` | ink at 22% / 32% / `#102815` | same |
+| `--color-forest-line` / `-edge` | `#F1F4EC` at 28% / 50% | same |
+| `--color-wall` / `-note` / `-note-ink` | `#15161A` / `#DAFBE1` / `#15161A` | same |
+| `--color-wall-green` / `-green-ink` / `-caption` / `-scrim` | `#1A7F37` / `#FFFFFF` / `#FFFFFF` / black at 62% | same |
+
+`--color-forest*` is the signed-out Account page below 60rem
+(`docs/frontend/auth-sign-in.md`, "Sign-in page"; owner's pick "Forest,
+matched", 2026-12-27): a dark green page in both themes, the primary
+green's hue (OKLCH 148) taken dark, with a mint email button and no card.
+The page re-points the ordinary tokens to these inside `.acct-auth`, so
+every state of the form follows. The wells are the darker fill of the field
+and the Google button. Contrast on the forest (WCAG 2.x, computed): ink
+12.42, ink-2 10.69, muted 9.35, links 10.33, error 7.10, logo dot 5.43;
+mint button against the page 11.67, its text 14.55 (12.87 on the hover
+fill); the field's edge 4.25. `--color-wall*` is the picture wall beside
+the form from 60rem, the same in both themes because it is a set of
+pictures: ink on the Notes tile 16.24, white on the Transcript tile 5.08,
+white captions over a top scrim.
+
 ### Contrast (WCAG 2.x, computed)
 
 | Pair | Ratio | Need |
@@ -193,3 +215,4 @@ generated one). Nothing is persisted outside this doc and `frontend/app/tokens.c
 - 2026-12-27 · frontend agent · the phone sticky "Start analyzing" note marked removed; paste box and its button are fully round like the other buttons
 - 2026-12-27 · frontend agent · dark `--color-band-green` / `-raised` lifted to `#1A3D27` / `#224931` (1.29:1 against the tint, was 1.02:1; ink 10.3 / 8.6, ink-2 7.2 / 6.1, step numbers 6.3 / 5.3)
 - 2026-12-27 · frontend agent · owner's choice: green band = button green #1A7F37 in both themes, tiles #125A27 (darker than the band), same band text in both themes (white 5.08:1 on the band, 8.34 on a tile; ink-2 6.19, numbers 5.43 on a tile). Previous values: light #0F3D22 / #17502E; dark #1A3D27 / #224931 with #ECEDE8 / #B9CDBE / #56D364
+- 2026-12-27 · frontend agent · `--color-forest*` (the green sign-in page below 60rem, both themes) and `--color-wall*` (the picture wall beside the sign-in form from 60rem), with computed contrast
