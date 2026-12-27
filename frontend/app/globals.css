@@ -6823,6 +6823,7 @@ h3 {
   line-height: 1.45;
   color: var(--color-ink-2);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .acct-auth-notice {
   margin: 0 0 1.25rem;
