@@ -267,7 +267,8 @@ class ProcessRunUseCase:
                 reached.value = False
                 return False
             await self._runs.set_source_metadata(run_id, details.metadata)
-            await self._record_duration(run_id, duration)
+            # An estimate, so no fractions that would pass for a measurement.
+            await self._record_duration(run_id, float(max(1, round(duration))))
             result = await self._with_links(result, gemini_api_key, context)
             await self._record_visuals(run_id, visuals)
             if not await self._runs.set_result(run_id, result, usage=usage.total):
