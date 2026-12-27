@@ -1,6 +1,7 @@
 import AppBackLink from "@/components/AppBackLink";
 import RouteNav from "@/components/RouteNav";
 import RouteTabBar from "@/components/RouteTabBar";
+import type { LegalRoute } from "@/components/MoreSheet";
 import SiteFooter from "@/components/SiteFooter";
 
 /* Hallmark · theme: editorial (tokens.css) · macrostructure: Long Document
@@ -9,7 +10,7 @@ import SiteFooter from "@/components/SiteFooter";
  * measure — no rules between sections, and no crumb bar: the boards drop it,
  * the shared nav above is the way back)
  *
- * Shared frame for /privacy and /terms. They are one document type, so they
+ * Shared frame for /privacy, /terms and /contact. They are one document type, so they
  * share a shape rather than each inventing one; the page files hold only copy.
  *
  * Chrome is the app's chrome, not a legal-page variant: the same `.shell`
@@ -30,13 +31,14 @@ import SiteFooter from "@/components/SiteFooter";
 
 type LegalShellProps = {
   title: string;
-  effective: string;
-  /** Which legal route this is — marks the footer link / More-sheet row. */
-  current: "privacy" | "terms";
+  /** The muted line under the title: an effective date, or what the page is for. */
+  subtitle: string;
+  /** Which of these routes this is — marks the footer link / More-sheet row. */
+  current: LegalRoute;
   children: React.ReactNode;
 };
 
-export default function LegalShell({ title, effective, current, children }: LegalShellProps) {
+export default function LegalShell({ title, subtitle, current, children }: LegalShellProps) {
   return (
     <div className="shell" data-view="legal">
       <RouteNav activeTab={null} />
@@ -47,7 +49,7 @@ export default function LegalShell({ title, effective, current, children }: Lega
           <article className="select-text">
             <header className="view-head">
               <h1 className="view-title">{title}</h1>
-              <p className="legal-meta">{effective}</p>
+              <p className="legal-meta">{subtitle}</p>
             </header>
             <div className="legal-copy">{children}</div>
           </article>

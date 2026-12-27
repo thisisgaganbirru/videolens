@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import ContactLink from "@/components/ContactLink";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
+import { CONTACT_EMAIL } from "@/components/contactAddress";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy" effective="Effective November 14, 2026" current="privacy">
+    <LegalShell title="Privacy" subtitle="Effective November 14, 2026" current="privacy">
       <LegalSection heading="Media processing">
         Uploaded or downloaded media is used only to perform the requested analysis. Media is temporarily processed by our backend and Gemini, then deleted after the run finishes or fails.
       </LegalSection>
@@ -38,7 +40,13 @@ export default function PrivacyPage() {
         Media analysis uses Google Gemini; payments for Plus use Stripe. Public-link processing may contact the website hosting the submitted URL. Those providers process data under their own policies.
       </LegalSection>
       <LegalSection heading="Contact">
-        Before public release, replace this section with the verified operator contact address used in the store listing.
+        {CONTACT_EMAIL ? (
+          <>
+            For questions about this policy or your data, write to us at <ContactLink email={CONTACT_EMAIL} />.
+          </>
+        ) : (
+          "Our contact address isn’t set up yet. It will appear here and on the Contact page as soon as it works."
+        )}
       </LegalSection>
     </LegalShell>
   );

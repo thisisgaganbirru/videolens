@@ -99,8 +99,9 @@ Complete these items before making the application publicly available.
       deployment.
 - [x] Remove temporary local and object-storage media after success or
       failure.
-- [x] Add privacy and terms pages; replace placeholder operator contact
-      before release.
+- [x] Add privacy, terms and contact pages.
+- [ ] Before release, set the real contact address (`CONTACT_EMAIL` in
+      `frontend/components/contactAddress.ts`).
 - [x] Require a media permission and copyright acknowledgement before
       submission.
 - [x] BYOK: caller-supplied Gemini keys never reach `RunRepository` or logs,

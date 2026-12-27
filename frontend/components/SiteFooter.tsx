@@ -2,7 +2,7 @@ import type { LegalRoute } from "@/components/MoreSheet";
 
 /* The web shell's footer, one copy for every route (it was three identical
  * blocks in HomeScreen, LegalShell and /offline). Hidden only in the
- * phone-width installed-app shell (<= 37.5rem), where Privacy and Terms are
+ * phone-width installed-app shell (<= 37.5rem), where Privacy, Terms and Contact are
  * rows in the More sheet; a wider installed window shows it.
  *
  * Plain <a>, not next/link: /offline renders this from the service-worker
@@ -22,6 +22,9 @@ export default function SiteFooter({ current }: { current?: LegalRoute | "mcp" }
           </a>
           <a href="/terms" aria-current={current === "terms" ? "page" : undefined}>
             Terms
+          </a>
+          <a href="/contact" aria-current={current === "contact" ? "page" : undefined}>
+            Contact
           </a>
         </nav>
       </footer>

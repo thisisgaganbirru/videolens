@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import ContactLink from "@/components/ContactLink";
+import LegalShell, { LegalSection } from "@/components/LegalShell";
+import { CONTACT_EMAIL } from "@/components/contactAddress";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "How to get in touch about VideoLens AI: questions, problems, feedback and privacy requests.",
+  alternates: { canonical: "/contact" },
+};
+
+export default function ContactPage() {
+  return (
+    <LegalShell title="Contact" subtitle="Questions, problems, feedback or privacy requests." current="contact">
+      <LegalSection heading="Email">
+        {CONTACT_EMAIL ? (
+          <>
+            Write to us at <ContactLink email={CONTACT_EMAIL} />.
+          </>
+        ) : (
+          "Our email address is coming soon. It isn’t set up yet, so we can’t receive messages for now. It will appear here as soon as it works."
+        )}
+      </LegalSection>
+      <LegalSection heading="Reporting a problem">
+        It helps to include the link you tried or the type of file, what you expected, the message you saw, and the device and browser you were using. Never send us your Gemini key, an API key or a sign-in code.
+      </LegalSection>
+      <LegalSection heading="Your account and data">
+        You can do most things without writing to us. Under{" "}
+        <a className="text-link" href="/app?view=account">
+          Account
+        </a>{" "}
+        you can manage your plan or delete your account, and under{" "}
+        <a className="text-link" href="/app?view=history">
+          History
+        </a>{" "}
+        you can remove your runs. The{" "}
+        <a className="text-link" href="/privacy">
+          Privacy page
+        </a>{" "}
+        explains what we keep and for how long.
+      </LegalSection>
+    </LegalShell>
+  );
+}
