@@ -3305,6 +3305,10 @@ h3 {
     color: var(--color-ink-2);
     font-variant-numeric: tabular-nums;
   }
+  /* on a phone the line breaks between the two sentences */
+  .byok-tokens > span {
+    display: inline-block;
+  }
   .byok-buttons .btn {
     flex: 1;
     min-height: 3rem;
