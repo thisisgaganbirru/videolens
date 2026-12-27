@@ -533,8 +533,10 @@ holds unless this section says otherwise.
   used to be the Upgrade and Billing groups, see `billing.md`. With a saved
   Gemini key there is no such count, so the card shows the tokens that key
   used instead (`OwnKeyUsage`, `.acct-plan-tokens`; owner, 2026-12-27):
-  "39.6K tokens in", "18.1K tokens out", "Last 7 days in this browser", "No
-  daily limit with your Gemini key". Short form from `formatTokens`. One
+  "Tokens" once in regular text, then "39.6K" with a down arrow and "in",
+  "18.1K" with an up arrow and "out" (read aloud as "tokens in", "tokens
+  out"), "Last 7 days in this browser", "No daily limit with your Gemini
+  key". Short form from `formatTokens`. One
   under the other when the card holds nothing else (`data-roomy`), side by
   side with the Plus offer or a paid plan's lines. No counted run yet: "On
   your own Gemini key" and "Tokens show here after your next run". Every line
@@ -1110,3 +1112,4 @@ billing.md). Nothing was added there.
 - 2026-12-27 · frontend agent · code field has no placeholder (grey `123456` read as a filled-in code); code-step intro now says "Enter the 6-digit code sent to …" (also on `/oauth/consent`); while the sign-in page is pending, static `--color-tint` shapes appear after 500ms (CSS `animation-delay`, no motion) in the exact boxes of the Google button, email field and email button; form stays hidden and inert
 - 2026-12-27 · Claude (project thread) · signed-in Account rebuilt to the owner's pick: green plan card (plan, runs, upgrade or billing) beside large names (Gemini key, API keys, Connect your AI app), Sign out everywhere and Delete account as plain text; History and Information lists removed
 - 2026-12-27 · Claude (project thread) · Account's plan card shows tokens in and out, last 7 days, while a Gemini key is saved; the small tokens line under Gemini key removed
+- 2026-12-27 · Claude (project thread) · plan card on an own key: "Tokens" once above the counts, arrows with "in" and "out", more space between them (owner)
