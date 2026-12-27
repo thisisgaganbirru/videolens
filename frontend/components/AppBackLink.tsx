@@ -19,7 +19,7 @@ import { goToMainTab, isAppPath, mainTabHref } from "@/application/useMainTab";
  * — the attribute is stamped before first paint, so there is no flash, and
  * `display: none` keeps it out of the tab order and the accessibility tree in
  * the web shell, where the browser has its own back. Privacy, Terms,
- * Contact and Releases opt out of that with `everywhere`, so they show it on
+ * Contact, Releases and Gemini key opt out of that with `everywhere`, so they show it on
  * the web too; there the target is `/app`, and in the installed app a cold-open Back
  * still lands on `/app.html` through canonicalizeAppPath (refinement 9).
  *
@@ -29,10 +29,11 @@ import { goToMainTab, isAppPath, mainTabHref } from "@/application/useMainTab";
  * Analyze — in place on `/app`, where the views are a query param, and as an
  * ordinary navigation from the legal routes. */
 type AppBackLinkProps = {
-  /** Refinement 10 (owner): the pages the footer opens (Privacy, Terms,
-   *  Contact, and Releases since 2026-12-27) show it in every shell, the web
-   *  included: a reader who came from the footer wants a way back that does
-   *  not depend on the browser. Gemini key and Account keep it app-only. */
+  /** Refinement 10 (owner): the pages that are not in the menu (Privacy,
+   *  Terms, Contact; Releases and Gemini key since 2026-12-27) show it in
+   *  every shell, the web included: a reader wants a way back that does not
+   *  depend on the browser. Account, which the top bar opens, keeps it
+   *  app-only. */
   everywhere?: boolean;
 };
 

@@ -2932,11 +2932,11 @@ h3 {
     --frame-measure: var(--frame-content);
     padding-bottom: 1.5rem;
   }
-  /* Privacy, Terms, Contact and Releases open with the Back link, so their top
-     padding is small (owner, 2026-12-27: the link floated in empty space
-     under the nav): 24px from the nav's line to the word at every width,
-     then the title. Gemini key opens with it in the installed app only, and
-     gets the same there. */
+  /* Privacy, Terms, Contact, Releases and Gemini key (`.byok-page` sets its
+     own copy of this) open with the Back link, so their top padding is small
+     (owner, 2026-12-27: the link floated in empty space under the nav): 24px
+     from the nav's line to the word at every width, then the title. Account
+     opens with it in the installed app only, and gets the same there. */
   .legal-page,
   .releases,
   :root[data-shell="app"] .key-page {
@@ -3081,7 +3081,7 @@ h3 {
      page only; the `.key-*` pieces above are shared with Account. */
   .byok-page {
     --frame-measure: var(--frame-content);
-    padding-top: clamp(1.75rem, 1.5rem + 0.5vw, 2rem);
+    padding-top: 1.25rem;
     padding-bottom: 0.75rem;
   }
   .byok-rows {
@@ -3380,11 +3380,19 @@ h3 {
   }
 
   @media (min-width: 48rem) {
+    .byok-page {
+      padding-bottom: 0.5rem;
+    }
+    .byok-rows {
+      margin-top: 0.875rem;
+    }
     .byok-row {
       grid-template-columns: 13.75rem minmax(0, 1fr);
       align-items: center;
       gap: 1.25rem;
-      padding-block: 0.875rem;
+      /* with the two values above, the tallest state (empty save) fits a
+         720px-high window under the Back link */
+      padding-block: 0.6875rem;
     }
     .byok-row[data-first] {
       align-items: start;
