@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { socialCard } from "@/infrastructure/socialCard";
 import ContactLink from "@/components/ContactLink";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
+import RouteLink from "@/components/RouteLink";
 import { CONTACT_EMAIL } from "@/components/contactAddress";
 
 const DESCRIPTION = "How to get in touch about VideoLens AI: questions, problems, feedback and privacy requests.";
@@ -39,17 +40,17 @@ export default function ContactPage() {
       </LegalSection>
       <LegalSection heading="Your account and data">
         You can do most things without writing to us. Under{" "}
-        <a className="text-link" href="/app?view=account">
+        <RouteLink className="text-link" href="/app?view=account">
           Account
-        </a>{" "}
+        </RouteLink>{" "}
         you can manage your plan or delete your account, and under{" "}
-        <a className="text-link" href="/app?view=history">
+        <RouteLink className="text-link" href="/app?view=history">
           History
-        </a>{" "}
+        </RouteLink>{" "}
         you can remove your runs. The{" "}
-        <a className="text-link" href="/privacy">
+        <RouteLink className="text-link" href="/privacy">
           Privacy page
-        </a>{" "}
+        </RouteLink>{" "}
         explains what we keep and for how long.
       </LegalSection>
     </LegalShell>

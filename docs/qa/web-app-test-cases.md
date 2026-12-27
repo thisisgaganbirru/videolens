@@ -256,7 +256,8 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | OFF-01 | Install the service worker: visit `/app` online, wait until `navigator.serviceWorker.ready`. | A registration exists for `/`; precache lists the shell routes. |
 | OFF-02 | `context.setOffline(true)`, navigate to `/app`. | The app shell loads from cache. |
 | OFF-03 | Unknown path, online and offline. | Online: the 404 page with the shared chrome and one `<main>`. Offline: `/offline`. |
-| OFF-04 | `/offline` directly (online). | Renders the same page; its links are plain `<a>` (works with no client router); "Try again" retries and returns when online. |
+| OFF-04 | `/offline` directly (online). | Renders the same page; its links are plain `<a>` (works with no client router), footer and More sheet rows included; "Try again" retries and returns when online. |
+| LEG-05 | Set `window.__alive = 1`, then click each footer link and each More sheet page row (MCP, Privacy, Terms, Contact) from `/`, `/app` and a legal page. | `window.__alive` is still set (no reload), the page opens at the top, the sheet is closed, Back returns to the previous page. |
 | OFF-05 | Offline, reload `/`, `/privacy`, `/terms`. | Each loads from the cache. |
 | OFF-06 | Go back online while on `/offline`. | The page recovers (retry works or the app returns on its own); no stuck state. |
 | OFF-07 | Ship an updated build (rebuild with a trivial change, restart `next start`) with a tab open on the old SW. | The new SW takes over without trapping the user on stale assets; a reload gets the new build; no infinite reload. |
@@ -882,3 +883,4 @@ Note: the 63 px figure is the label's inner offset; the box offset I measure is 
 - 2026-11-02 · frontend-43 · run 3: resolved the six harness-artifact FAILs (all PASS) and retested refinement 7 (THM, head scripts, WEB-429, smoke at P390 and D1366): clean
 - 2026-11-02 · frontend-43 · run 4: refinement 8 retest (Browse/drop terms behaviour, redirects, head scripts, 404, smoke, build:mobile segment fix) all PASS
 - 2026-11-02 · frontend-43 · run 5: RUN-R1 started, interrupted by backend killed for memory (BLOCKED); RUN-R2 not attempted
+- 2026-12-27 · frontend agent · LEG-05 (page links do not reload); OFF-04 notes the footer and sheet rows

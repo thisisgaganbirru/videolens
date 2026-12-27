@@ -85,7 +85,7 @@ pre-paint theme / shell / redirect / splash scripts), `manifest.ts`, CSS
 | `/oauth/consent` | `ConnectApp`: "Connect Claude to VideoLens?". Reached only from the sign-in service, not linked or indexed |
 | `/tiktok-transcript`, `/instagram-reel-transcript`, `/youtube-shorts-transcript` | `app/*-transcript/page.tsx`, `PlatformPage`, `LinkStart` |
 | `/privacy`, `/terms`, `/contact` | `LegalShell` |
-| `/offline` | Service-worker fallback; plain `<a>` links on purpose |
+| `/offline` | Service-worker fallback; plain `<a>` links on purpose (the only page: `SiteFooter`/`BottomTabBar` `plainLinks`; elsewhere page links are client-side `RouteLink`) |
 | not found | 404 with the shared chrome; the Capacitor head script sends unknown paths here |
 
 **`components/`** — the presentation. `HomeScreen.tsx` is the page body for
@@ -181,3 +181,4 @@ scale into the WebView before first paint).
 - 2026-11-22 · frontend agent · `AuthRedirectBrowser` port + `SystemAuthBrowser` adapter (`authBrowser.ts`) for Google sign-in, injected into `buildAuthSession`; hooks `useGoogleSignIn`/`useGoogleReturnLanding`; see docs/frontend/auth-sign-in.md
 - 2026-12-27 · frontend agent · `domain/mediaLink.ts` (`parseMediaLink`), pure, used by `UploadForm`
 - 2026-12-27 · frontend agent · `/` sends a browser with a stored session to `/app` (session stamp runs before the redirect); routes table updated
+- 2026-12-27 · frontend agent · `RouteLink` (client-side page links, plain only on /offline); `/offline` row updated

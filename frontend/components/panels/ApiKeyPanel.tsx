@@ -14,6 +14,7 @@ import { useGeminiApiKey } from "@/application/useGeminiApiKey";
 import { isNoticeable } from "@/application/useCapabilities";
 import { CapabilityCallout } from "@/components/CapabilityNotice";
 import AppBackLink from "@/components/AppBackLink";
+import RouteLink from "@/components/RouteLink";
 import { isPlainLeftClick } from "@/components/navClick";
 import { goToMainTab, mainTabHref } from "@/application/useMainTab";
 import type { Capability } from "@/domain/entities";
@@ -219,13 +220,13 @@ export default function ApiKeyPanel({
             Your key is saved only on this device. VideoLens passes it to Google for your own runs
             and never stores it. You’re responsible for your key and any usage on your Google
             account. By saving a key you agree to the{" "}
-            <a className="text-link" href="/terms">
+            <RouteLink className="text-link" href="/terms">
               Terms
-            </a>{" "}
+            </RouteLink>{" "}
             and{" "}
-            <a className="text-link" href="/privacy">
+            <RouteLink className="text-link" href="/privacy">
               Privacy Policy
-            </a>
+            </RouteLink>
             .
           </p>
           {/* Same rule as the nav's Account tab: only where sign-in works and

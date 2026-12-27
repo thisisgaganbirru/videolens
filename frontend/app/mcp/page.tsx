@@ -7,6 +7,7 @@ import ConnectExamples from "@/components/ConnectExamples";
 import { HeroCarousel, HeroReel, Shot } from "@/components/ConnectHeroArt";
 import { AppButtons, ClientSetup, ConnectProvider } from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
+import RouteLink from "@/components/RouteLink";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import { API_BASE_URL } from "@/infrastructure/apiBase";
@@ -111,11 +112,18 @@ const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode 
   },
 ];
 
-const link = (href: string, text: string) => (
-  <a className="text-link" href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
-    {text}
-  </a>
-);
+/* Outside links open a new tab; links to this site's own pages navigate
+   client-side, without reloading it (`RouteLink`, 2026-12-27). */
+const link = (href: string, text: string) =>
+  href.startsWith("http") ? (
+    <a className="text-link" href={href} target="_blank" rel="noreferrer">
+      {text}
+    </a>
+  ) : (
+    <RouteLink className="text-link" href={href}>
+      {text}
+    </RouteLink>
+  );
 
 const QUESTIONS: { q: string; a: ReactNode }[] = [
   {
