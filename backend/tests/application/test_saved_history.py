@@ -17,7 +17,7 @@ from app.application.cleanup import AccountCleanupUseCase
 from app.application.handle_billing_webhook import HandleBillingWebhookUseCase
 from app.application.process_run import ProcessRunUseCase
 from app.application.restore_account import RestoreAccountUseCase
-from app.application.saved_history import SavedHistory, SavedHistoryQueries, encode_cursor
+from app.application.saved_history import MAX_SEARCH_TERMS, SavedHistory, SavedHistoryQueries, encode_cursor, search_terms
 from app.domain.entities import (
     ScreenTextSegment,
     AnalysisCompleteness,
@@ -734,6 +734,14 @@ class FreeLimitTests(unittest.IsolatedAsyncioTestCase):
         self.h.clock.now += timedelta(days=20)
         await self.h.history.rearm_after_restore(ACCOUNT)
         self.assertEqual(await self.h.saved.expiry(ACCOUNT), self.h.clock.now + timedelta(days=30))
+
+
+class SearchTermsTests(unittest.TestCase):
+    def test_distinct_lower_case_words_up_to_the_limit(self) -> None:
+        self.assertEqual(search_terms(None), ())
+        self.assertEqual(search_terms(" Pasta\x00RICE pasta "), ("pasta", "rice"))
+        words = [f"w{i}" for i in range(MAX_SEARCH_TERMS + 5)]
+        self.assertEqual(search_terms("w0 w0 " + " ".join(words)), tuple(words[:MAX_SEARCH_TERMS]))
 
 
 class CursorTests(unittest.TestCase):

@@ -58,7 +58,7 @@ first. Send the same three with every `cursor`.
 | Parameter | Values | Meaning |
 |---|---|---|
 | `source` | `all`, `instagram`, `tiktok`, `youtube`, `files` | `files` is any upload: `source_kind` `file`, or an `audio_file` / `video_file` platform. Anything else is 422 |
-| `q` | at most 200 characters | every word must appear, in any case, in the title or `summary_snippet` (not the transcript); `%` and `_` are ordinary characters |
+| `q` | at most 200 characters | every word must appear, in any case, in the title or `summary_snippet` (not the transcript); `%` and `_` are ordinary characters. Only the first 10 different words count (`MAX_SEARCH_TERMS`): each is matched against every saved run |
 | `sort` | `newest`, `oldest` | by `created_at` |
 
 No column or index was added: `ix_saved_runs_account_created` finds the
@@ -445,3 +445,4 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 - 2026-12-27 · Claude (project thread) · `source`, `q` and `sort` on `GET /api/history`, over the whole list (`SavedRunView`); no migration
 - 2026-12-27 · Claude (project thread) · free signed-in accounts save their newest 50 runs (`FREE_SAVED_RUNS`), `limit` and `used` on `/api/history` and `/api/me`; after Plus everything stays 30 days, then the newest 50 instead of none; no migration (owner)
 - 2026-12-28 · Claude (project thread) · the two reads accept a connected app (`require_history_reader`), not API keys; deleting stays with the person
+- 2026-12-28 · Claude (security check thread) · `q` uses its first 10 different words: 100 words over 5,000 saved runs took 2 seconds
