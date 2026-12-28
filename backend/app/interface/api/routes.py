@@ -26,6 +26,7 @@ from .dependencies import (
     get_principal,
     get_run_creator,
     get_signed_in_principal,
+    require_history_reader,
     require_person,
     require_person_even_if_deleted,
 )
@@ -385,8 +386,8 @@ async def restore_me(
 
 # ----------------------------------------------------------- saved history
 # docs/backend/saved-history.md. A signed-in account's results, saved by the
-# worker; a signed-in session only (`require_person`), always the caller's
-# own account. Readable and deletable in the post-cancel window too.
+# worker. The person or an app they connected may read them, only the person
+# (`require_person`) may delete, always the caller's own account. Readable and deletable in the post-cancel window too.
 
 
 def _source(source: SavedRunSource) -> SavedRunSourceResponse:
@@ -403,7 +404,7 @@ async def list_history(
     source: SavedRunFilter = Query(default=SavedRunFilter.ALL),
     q: str | None = Query(default=None, max_length=200),
     sort: Literal["newest", "oldest"] = Query(default="newest"),
-    principal: Principal = Depends(require_person),
+    principal: Principal = Depends(require_history_reader),
 ) -> SavedRunListResponse:
     """The caller's saved runs, newest first unless `sort` says otherwise,
     light fields only. `source` and `q` narrow the whole list, not one page
@@ -439,7 +440,7 @@ async def list_history(
 @router.get("/api/history/{run_id}", response_model=SavedRunResponse)
 @limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
 async def get_history_run(
-    request: Request, run_id: str, principal: Principal = Depends(require_person)
+    request: Request, run_id: str, principal: Principal = Depends(require_history_reader)
 ) -> SavedRunResponse:
     """One saved run in full (transcript, notes, on-screen text). 404 when
     the caller's account has no saved run with that id."""

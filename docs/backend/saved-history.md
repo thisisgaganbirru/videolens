@@ -44,7 +44,9 @@ removing a subscriber's runs.
 
 All of these need a signed-in session (`require_person`): anonymous is 401,
 an API key is 403 (owner decision 2026-11-14: API keys cannot read saved
-history). They always act on the caller's own account; another
+history). The two `GET`s also answer an app the person connected by signing
+in (`require_history_reader`, `AuthMethod.MCP`; owner decision 2026-12-28,
+`docs/mcp-online.md`); such an app cannot delete. They always act on the caller's own account; another
 account's run id is a plain 404. Rate limit: the read limit.
 
 ### `GET /api/history?limit=20&cursor=&source=&q=&sort=`
@@ -442,3 +444,4 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 - 2026-12-05 · frontend agent · noted that slide pictures now go out in the user's own Share and Download (client-side, owner decision 2026-12-05); still never saved in `saved_runs`. Doc only
 - 2026-12-27 · Claude (project thread) · `source`, `q` and `sort` on `GET /api/history`, over the whole list (`SavedRunView`); no migration
 - 2026-12-27 · Claude (project thread) · free signed-in accounts save their newest 50 runs (`FREE_SAVED_RUNS`), `limit` and `used` on `/api/history` and `/api/me`; after Plus everything stays 30 days, then the newest 50 instead of none; no migration (owner)
+- 2026-12-28 · Claude (project thread) · the two reads accept a connected app (`require_history_reader`), not API keys; deleting stays with the person

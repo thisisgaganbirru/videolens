@@ -88,7 +88,10 @@ export default function ConnectApp() {
         </li>
         <li>
           <FileText aria-hidden="true" />
-          <span>See the results of videos it analyzed in the last hour</span>
+          <span>
+            Search and read your saved History
+            <small>All your saved runs, not only the ones it made</small>
+          </span>
         </li>
         <li>
           <UserRoundSearch aria-hidden="true" />
@@ -103,7 +106,7 @@ export default function ConnectApp() {
         </li>
       </ul>
       <p className="consent-cannot">
-        It can&rsquo;t see your saved history, change your plan, make API keys or delete your account.
+        It can&rsquo;t delete your saved runs, change your plan, make API keys or delete your account.
       </p>
       {!claude && (
         <p className="consent-warning">

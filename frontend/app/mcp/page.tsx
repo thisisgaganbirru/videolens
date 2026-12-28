@@ -94,7 +94,10 @@ const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode 
   },
   {
     title: "Look back",
-    text: "A list of what you analyzed in the last hour, newest first.",
+    // Saved History is for apps connected by signing in, not for API keys.
+    text: MCP_ADDRESS
+      ? "In Claude, it searches your saved History and opens any result again. On your computer, it lists the last hour."
+      : "A list of what you analyzed in the last hour, newest first.",
     ask: "What did we look at earlier?",
     picture: (
       <ul className="mini-list">

@@ -25,7 +25,7 @@ The person's token never goes past the MCP service. It was issued for that servi
 
 ## Rules it enforces
 
-**An account, its daily runs, never a bill.** `AuthMethod.MCP` is treated like a VideoLens API key everywhere (`Principal.is_agent`): every run counts toward the account's daily runs, shared with the app, and past them it is refused with the app's message on every plan. Routes that need the person's own session (`require_person`) refuse it: saved history, API keys, Checkout and Portal, account deletion.
+**An account, its daily runs, never a bill.** `AuthMethod.MCP` is treated like a VideoLens API key everywhere (`Principal.is_agent`): every run counts toward the account's daily runs, shared with the app, and past them it is refused with the app's message on every plan. Routes that need the person's own session (`require_person`) refuse it: deleting saved history, API keys, Checkout and Portal, account deletion.
 
 **A connected app's token is not a session.** The API refuses any Supabase token that carries a `client_id`. Without that, Claude's token would pass as the person, who can delete the account or be billed. This is why the backend must be live before the OAuth server is switched on.
 
@@ -45,7 +45,9 @@ Privacy says this under "AI apps you connect". Change both when a tool or the to
 
 - Through the tools: full results of the runs it makes, their pictures on request, the last hour's runs of `mcp:<account_id>` (every connected app of the account, never the website's), and public Instagram reel lists.
 - Through the token itself: the email address, and Supabase's `user_metadata`, which for a Google sign-in holds the name and picture link (Supabase's OAuth docs show the claim; not checked on a real token). The approval page says so too.
-- Never: saved history (`/api/history*` is `require_person`, a 403 for `AuthMethod.MCP` and API keys, and no tool calls it), runs made on the website, the Gemini key, billing. Its own runs are saved to the account.
+- Saved History, read only: `search_saved_runs` (`GET /api/history`; title and short summary, not the transcript) and `get_saved_run` (`GET /api/history/{run_id}`). Every saved run, the website's too (owner, 2026-12-28). `require_history_reader` lets `AuthMethod.MCP` in and still refuses API keys, so the local server does not have these two tools. The backend must be deployed before the MCP service, or they answer with the API's refusal.
+- Never: deleting anything, runs kept only in a browser, the Gemini key, billing. Its own runs are saved to the account.
+- An app connected before this change gets History without being asked again. Only the owner's own Claude on dev was connected then.
 
 ### Showing what is connected
 
@@ -111,3 +113,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (project thread) · "What a connected app gets", and the Privacy section that says it
 - 2026-12-27 · Claude (project thread) · the approval page names the name and profile picture beside the email, as Privacy does
 - 2026-12-27 · Claude (project thread) · Privacy section rechecked against the routes: an API key also reads the plan's renewal date, the saved count, pictures and Instagram reels
+- 2026-12-28 · Claude (project thread) · connected apps can search and open saved History (`search_saved_runs`, `get_saved_run`); the approval page, Privacy and `/mcp` say so; API keys have their own Privacy section

@@ -1012,3 +1012,4 @@ share the one column, and nothing (no rule or divider) runs past it.
 - 2026-12-27 · frontend agent · Privacy "Signing in": new paragraph after the account-record one, saying Google shares the name and profile picture link, Supabase keeps them, we do not use or save them; the deletion paragraph now says copies of the name and picture link (Google sign-in) can also stay up to about 7 days in backups and logs. Wording approved by the owner; effective date unchanged
 - 2026-12-27 · Claude (project thread) · the legal pages' `select-text` now matters only in the installed app; website text is selectable everywhere
 - 2026-12-27 · Claude (project thread) · Privacy has "AI apps you connect": what a connected AI app or an API key can see and how to end it (draft for the owner; source: docs/mcp-online.md)
+- 2026-12-28 · Claude (project thread) · Privacy: connected apps can search and open saved runs; "API keys" is its own section

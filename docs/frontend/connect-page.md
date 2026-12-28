@@ -73,3 +73,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · Claude (project thread) · linked from the menu for everyone instead of the footer (app-shell-layout.md)
 - 2026-12-27 · Claude (connected apps thread) · signed-in people with an allowed app see it in the hero and "Connect another app" in place of "Connect your AI"
 - 2026-12-27 · Claude (connected apps thread) · Disconnect button with a confirmation; questions corrected for the online version where `NEXT_PUBLIC_MCP_URL` is set
+- 2026-12-28 · Claude (project thread) · "Look back" mentions saved History when `NEXT_PUBLIC_MCP_URL` is set

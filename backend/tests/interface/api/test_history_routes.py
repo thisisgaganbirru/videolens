@@ -3,6 +3,11 @@ FastAPI (docs/backend/saved-history.md). Identity, billing and saved runs
 are in-memory; the bearer token is whatever the fake verifier says."""
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import time
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -18,6 +23,7 @@ from app.application.identify_caller import IdentifyCallerUseCase
 from app.application.saved_history import SavedHistory, SavedHistoryQueries
 from app.container import container
 from app.domain.entities import SavedRun, SavedRunSource, SubscriptionSnapshot
+from app.infrastructure.auth.mcp_assertions import HmacMcpAssertions
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.account_directory import InMemoryAccountDirectory
 from app.infrastructure.persistence.api_key_repository import InMemoryApiKeyRepository
@@ -26,10 +32,19 @@ from app.infrastructure.persistence.run_repository import RunStore
 from app.infrastructure.persistence.saved_run_repository import InMemorySavedRuns
 from app.interface.api.app import app
 
-SETTINGS = Settings(_env_file=None, gemini_api_key="k")
+MCP_SECRET = "s" * 40
+SETTINGS = Settings(_env_file=None, gemini_api_key="k", mcp_service_secret=MCP_SECRET)
 TOKEN = {"Authorization": "Bearer eyJhbGciOi.payload.signature"}
 ANON = {"X-Client-ID": "test-client-0123456789"}
 NOW = datetime.now(timezone.utc)
+
+
+def _connected_app(subject: str) -> dict:
+    """The online MCP server's headers for a person (`mcp/src/online/assertion.ts`)."""
+    claims = json.dumps({"sub": subject, "exp": int(time.time()) + 60}).encode()
+    signed = "vl_mcp_" + base64.urlsafe_b64encode(claims).rstrip(b"=").decode()
+    digest = hmac.new(MCP_SECRET.encode(), signed.encode(), hashlib.sha256).digest()
+    return {"Authorization": f"Bearer {signed}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"}
 
 
 class FakeTokenVerifier:
@@ -86,7 +101,8 @@ class HistoryRoutesTests(unittest.TestCase):
         history = SavedHistory(runs=RunStore(SETTINGS), saved_runs=self.saved, plans=plans, free_limit=50)
         replacements = {
             "identify_caller_use_case": IdentifyCallerUseCase(
-                accounts=self.accounts, api_keys=keys, verifier=self.verifier, allow_anonymous=True
+                accounts=self.accounts, api_keys=keys, verifier=self.verifier, allow_anonymous=True,
+                mcp=HmacMcpAssertions(SETTINGS),
             ),
             "get_account_use_case": GetAccountUseCase(
                 accounts=self.accounts,
@@ -132,6 +148,26 @@ class HistoryRoutesTests(unittest.TestCase):
             with self.subTest(path=path, method=method):
                 self.assertEqual(getattr(self.client, method)(path, headers=ANON).status_code, 401)
                 self.assertEqual(getattr(self.client, method)(path, headers={"X-Api-Key": secret}).status_code, 403)
+
+    def test_a_connected_app_reads_its_own_persons_history_and_deletes_nothing(self) -> None:
+        self._save(self.account_id, "mine", minutes_ago=5)
+        self._save(self.account_id, "mine-too")
+        self._save("someone-else", "theirs")
+        connected = _connected_app("user-123")
+        found = self.client.get("/api/history?q=too", headers=connected)
+        self.assertEqual([i["run_id"] for i in found.json()["items"]], ["mine-too"], found.text)
+        opened = self.client.get("/api/history/mine", headers=connected)
+        self.assertEqual(opened.json()["result"]["transcript"], "Words", opened.text)
+        self.assertEqual(self.client.get("/api/history/theirs", headers=connected).status_code, 404)
+
+        stranger = _connected_app("user-456")
+        self.assertEqual(self.client.get("/api/history", headers=stranger).json()["items"], [])
+        self.assertEqual(self.client.get("/api/history/mine", headers=stranger).status_code, 404)
+
+        for path in ("/api/history", "/api/history/mine", "/api/me"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.delete(path, headers=connected).status_code, 403)
+        self.assertEqual(self.client.get("/api/history", headers=TOKEN).json()["used"], 2)
 
     def test_a_free_account_reads_its_own_runs_and_its_limit(self) -> None:
         response = self.client.get("/api/history", headers=TOKEN)

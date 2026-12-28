@@ -170,8 +170,10 @@ test("offers no local files and never reads the server's own", async () => {
   assert.deepEqual(tools.map(({ name }) => name).sort(), [
     "analyze_video",
     "get_run_media",
+    "get_saved_run",
     "list_instagram_reels",
     "list_recent_runs",
+    "search_saved_runs",
   ]);
   assert.doesNotMatch(JSON.stringify(tools), /file_path/);
   for (const file_path of [SERVER, "/etc/passwd"]) {
@@ -227,6 +229,47 @@ test("a dropped connection stops the waiting and keeps the run", async () => {
   const sent = requests.filter(({ method }) => method === "POST").map(({ sent }) => /idempotency_key"\r\n\r\n([^\r]+)/.exec(sent)[1]);
   assert.equal(sent.length, 2);
   assert.equal(sent[0], sent[1]);
+});
+
+test("searches and opens the person's saved history, without the posters", async () => {
+  const saved = {
+    run_id: "r/1",
+    title: "Pasta",
+    summary_snippet: "Boil it",
+    completeness: "full",
+    created_at: "2026-12-01T00:00:00Z",
+    source: { source_kind: "link", platform: "tiktok", source_url: "https://x.test/v", uploader: "u", duration_seconds: 9 },
+    thumbnail: "data:image/jpeg;base64,AAAA",
+  };
+  const shown = {
+    run_id: "r/1",
+    title: "Pasta",
+    summary_snippet: "Boil it",
+    created_at: "2026-12-01T00:00:00Z",
+    platform: "tiktok",
+    source_url: "https://x.test/v",
+    uploader: "u",
+    duration_seconds: 9,
+  };
+  reply = (req) => ({
+    body: req.url.startsWith("/api/history?") ? { items: [saved], next_cursor: "n" } : { ...saved, result: RESULT },
+  });
+  const page = await call("search_saved_runs", { query: "pasta & rice", source: "tiktok", cursor: "c=" }, await token(BEN));
+  assert.deepEqual(JSON.parse(page.content[0].text), { items: [shown], next_cursor: "n" });
+  const run = await call("get_saved_run", { run_id: "r/1" }, await token(BEN));
+  assert.deepEqual(JSON.parse(run.content[0].text), { ...shown, result: RESULT });
+  await call("search_saved_runs", {}, await token(BEN));
+  assert.deepEqual(
+    requests.map(({ method, url, caller }) => [method, url, caller]),
+    [
+      ["GET", "/api/history?source=tiktok&q=pasta+%26+rice&cursor=c%3D", "ben"],
+      ["GET", "/api/history/r%2F1", "ben"],
+      ["GET", "/api/history?source=all", "ben"],
+    ],
+  );
+  reply = () => ({ status: 404, body: { detail: "That saved run was not found." } });
+  const missing = await call("get_saved_run", { run_id: "x" }, await token(BEN));
+  assert.deepEqual([missing.isError, missing.content[0].text], [true, "That saved run was not found."]);
 });
 
 test("passes on the app's own message when the runs are used up", async () => {
