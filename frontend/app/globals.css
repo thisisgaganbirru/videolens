@@ -1958,13 +1958,14 @@ h3 {
     line-height: 1.5;
     color: var(--color-ink-2);
   }
-  /* A free account's room beside the title (owner, 2026-12-27: "make it
-     small"). Drops under the title when the line does not fit (full, on a
+  /* A free account's room, small, at the right end of the title's row
+     (owner, 2026-12-27). Drops under the title when the line does not fit (full, on a
      phone, or large text). */
   .history-head__row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 0 1.25rem;
   }
   .saved-meter {

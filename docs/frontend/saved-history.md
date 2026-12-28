@@ -81,7 +81,7 @@ finishes while saving, and after a restore.
   where you sign in." (`window`: "Runs saved to your account, on any device
   where you sign in.")
 - **Free account: the counter** (owner, 2026-12-27, in place of the "Your
-  last 20 runs on this device." line). Small and to the right of the title:
+  last 20 runs on this device." line). Small, at the right end of the title's row:
   "32 saved, 18 left" over a thin bar, and an "Upgrade" link to Account,
   only where the server sells Plus. Full, it says "50 saved. New runs replace
   the oldest."; that and a 320 px screen drop it under the title. Not shown
@@ -261,3 +261,4 @@ finishes while saving, and after a restore.
 - 2026-12-27 · Claude (project thread) · Account no longer has a History row (owner); see auth-sign-in.md
 - 2026-12-27 · Claude (project thread) · runs still going are listed with the saved runs and swapped for the saved copy when they finish (owner)
 - 2026-12-27 · Claude (project thread) · free accounts use the saved page: counter beside the title with Upgrade, `limit`/`used`, plan-ended and "Only in this browser" wording, Privacy and Terms (drafts for the owner), Plus offer, MCP page and landing FAQ; `paidHint` is gone (owner)
+- 2026-12-27 · Claude (project thread) · the counter and Upgrade sit at the right end of the title's row (owner)
