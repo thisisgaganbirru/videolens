@@ -18,7 +18,9 @@ page (2026-12-27); the look and words are ours.
 **Reached from** the menu ("MCP", since 2026-12-27; before that the footer) and Account, Information, "Connect your AI app". Also in `app/sitemap.ts` and in `landingRedirect.ts`'s `EXPORTED_ROUTES`, which the installed app needs to open it. Not in the service worker's offline list: every step needs the network.
 
 **Decisions**
-- The three steps are the local install: clone, build, run. No one-click button is shown because none works. With `NEXT_PUBLIC_MCP_URL` set (`infrastructure/mcpAddress.ts`, inlined at build), the questions also say how to add the online version in Claude, with that address; blank, they say it does not work there. So a deployment without the online server never promises it.
+- Two versions, chosen at build by `NEXT_PUBLIC_MCP_URL` (`infrastructure/mcpAddress.ts`). **Set**: the three steps are Claude's (paste the address, sign in, ask), with no key, and the local install, which needs an API key, is folded into "Other apps" (`OtherApps`, `#other-apps`; owner, 2026-12-28: API keys are not for MCP). Claude Desktop has no tab there, since it connects by signing in; Claude Code keeps one for files on the computer. The hero's app buttons unfold it. **Blank**: the three steps are the local install, for five apps, and the questions say it does not work on claude.ai.
+- Cursor and Codex need a key because the approval page accepts only Claude and Claude Code (`../mcp-online.md`). Claude Code could sign in too; that has not been tried, so its tab still uses the key.
+- No one-click button is shown because none works. So a deployment without the online server never promises it.
 - The API address in the snippets is the build's own, so dev shows dev's and production shows production's. A VideoLens key belongs to one deployment, so the two must match. It is the only key: no Gemini key since 2026-12-27.
 - Visitors never type a key into the page.
 - `PATH_FROM_STEP_1` has no quotes because step 1 prints the path quoted and escaped, which is valid in JSON, TOML and a shell, Windows backslashes included.
@@ -74,3 +76,5 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-27 · Claude (connected apps thread) · signed-in people with an allowed app see it in the hero and "Connect another app" in place of "Connect your AI"
 - 2026-12-27 · Claude (connected apps thread) · Disconnect button with a confirmation; questions corrected for the online version where `NEXT_PUBLIC_MCP_URL` is set
 - 2026-12-28 · Claude (project thread) · "Look back" mentions saved History when `NEXT_PUBLIC_MCP_URL` is set
+- 2026-12-28 · Claude (project thread) · with the online server, the steps are "paste the address, sign in, ask" in Claude and the key setup is folded into "Other apps"
+- 2026-12-28 · Claude (project thread) · on desktop the buttons that jump to the steps stop below the sticky nav instead of under it

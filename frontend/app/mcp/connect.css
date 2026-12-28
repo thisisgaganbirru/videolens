@@ -394,7 +394,7 @@
 
 .connect-block {
   margin-top: 4rem;
-  /* Below 32rem the page scrolls under a sticky nav. */
+  /* The page scrolls under a sticky nav. */
   scroll-margin-top: 5.5rem;
 }
 .connect-h2 {
@@ -517,6 +517,54 @@
 }
 .connect-code + .connect-text {
   margin-top: var(--space-xs);
+}
+
+/* The key setup under Claude's steps: folded, and quieter than them. */
+.connect-others {
+  margin-top: var(--space-sm);
+  /* The page scrolls under a sticky nav. */
+  scroll-margin-top: 5.5rem;
+}
+.connect-others > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 3.5rem;
+  padding: 0.75rem 1.25rem;
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.connect-others > summary::-webkit-details-marker {
+  display: none;
+}
+.connect-others > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.connect-others > summary small {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.connect-others > summary svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-muted);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+.connect-others[open] > summary svg {
+  transform: rotate(180deg);
+}
+.connect-others > .connect-sub {
+  margin-top: var(--space-md);
 }
 
 .connect-code {
@@ -872,7 +920,6 @@
   }
   .connect-block {
     margin-top: 5.5rem;
-    scroll-margin-top: var(--space-lg);
   }
 }
 @media (min-width: 64rem) {

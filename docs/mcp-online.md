@@ -95,7 +95,6 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - Retry memory is per process. After a redeploy, "call again" for a video still being analyzed starts a new run.
 - Supabase's OAuth server is in beta.
 - The image is not in the Grype scan; `npm audit` in the `mcp` CI job covers its packages, and the Alpine floors are copied from the frontend's.
-- Before production: the three steps on `/mcp` are still the local install; the online version is in its questions (`frontend/connect-page.md`).
 
 ## Tests
 
