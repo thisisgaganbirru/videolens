@@ -96,7 +96,10 @@ export default function ConnectApp() {
         </li>
         <li>
           <AtSign aria-hidden="true" />
-          <span>See your email address</span>
+          <span>
+            See your email address
+            <small>And your name and profile picture, if you signed in with Google</small>
+          </span>
         </li>
       </ul>
       <p className="consent-cannot">
