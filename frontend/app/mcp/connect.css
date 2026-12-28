@@ -956,8 +956,8 @@
     width: 2rem;
     height: 2rem;
   }
-  /* The fifth has no neighbour, so it takes the row. */
-  .connect-jump:last-child {
+  /* An odd last one has no neighbour, so it takes the row. */
+  .connect-jump:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }

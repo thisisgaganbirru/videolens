@@ -14,6 +14,7 @@ import {
   ConnectProvider,
   DisconnectedNote,
   OtherApps,
+  OtherAppsFirst,
   WhenConnected,
 } from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
@@ -256,7 +257,18 @@ export default function ConnectPage() {
 
             <section id="connect" className="connect-block" aria-labelledby="connect-steps-title">
               {MCP_ADDRESS ? (
-                <>
+                <WhenConnected
+                  app="Claude"
+                  connected={
+                    <>
+                      <h2 id="connect-steps-title" className="connect-h2">
+                        Connect another app in three steps
+                      </h2>
+                      <p className="connect-sub">These run VideoLens on your computer. {LOCAL_NEEDS}</p>
+                      <OtherAppsFirst apiBaseUrl={API_BASE_URL} mcpAddress={MCP_ADDRESS} />
+                    </>
+                  }
+                >
                   <h2 id="connect-steps-title" className="connect-h2">
                     Connect Claude in three steps
                   </h2>
@@ -265,7 +277,7 @@ export default function ConnectPage() {
                   <OtherApps apiBaseUrl={API_BASE_URL}>
                     <p className="connect-sub">These run VideoLens on your computer. {LOCAL_NEEDS}</p>
                   </OtherApps>
-                </>
+                </WhenConnected>
               ) : (
                 <>
                   <h2 id="connect-steps-title" className="connect-h2">
@@ -327,7 +339,7 @@ export default function ConnectPage() {
               {/* One button, not a third row of the five apps (2026-12-27): the
                   hero and the steps already offer them, and this goes to the
                   steps, where the app is chosen. */}
-              <BandButton online={!!MCP_ADDRESS} />
+              <BandButton />
             </section>
           </div>
         </ConnectProvider>

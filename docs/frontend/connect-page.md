@@ -33,7 +33,12 @@ app, "Claude is connected" with the date takes the lede's place in the hero,
 and the labels over the app buttons, the steps and the closing band say
 "Connect another app". `ConnectProvider` reads it once; `WhenConnected` and
 `ConnectedApps` in `ConnectSetup.tsx` draw it. Everyone else, and any failed or
-slow check, gets the ordinary page. Rules: `../mcp-online.md`, "Showing what
+slow check, gets the ordinary page. With the online server and Claude itself
+connected, nothing asks for Claude again (2026-12-28): its hero button goes, the
+other apps' steps lead under "Connect another app in three steps"
+(`OtherAppsFirst`), and Claude's steps are folded under "Removed VideoLens from
+Claude?", because removing it there leaves the approval here. Only Claude Code
+signed in does not count: Claude's steps stay. Rules: `../mcp-online.md`, "Showing what
 is connected". Each app has a Disconnect button
 that asks first (`ConfirmDialog`); afterwards a line in the hero says
 it is disconnected and can take up to an hour to lose access.
@@ -78,3 +83,4 @@ unchanged. The page has its own link preview (`public/og/mcp.png`, see
 - 2026-12-28 · Claude (project thread) · "Look back" mentions saved History when `NEXT_PUBLIC_MCP_URL` is set
 - 2026-12-28 · Claude (project thread) · with the online server, the steps are "paste the address, sign in, ask" in Claude and the key setup is folded into "Other apps"
 - 2026-12-28 · Claude (project thread) · on desktop the buttons that jump to the steps stop below the sticky nav instead of under it
+- 2026-12-28 · Claude (connected apps thread) · with Claude connected, the online page leads with the other apps instead of "Connect Claude in three steps"

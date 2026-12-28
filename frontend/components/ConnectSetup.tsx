@@ -121,10 +121,24 @@ export function ConnectProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** `connected` in place of the children once an allowed app is confirmed. */
-export function WhenConnected({ connected, children }: { connected: ReactNode; children: ReactNode }) {
-  return useContext(ConnectedContext).apps.length > 0 ? connected : children;
+/** `connected` in place of the children once an allowed app is confirmed: any
+ *  app, or the one named. */
+export function WhenConnected({
+  app,
+  connected,
+  children,
+}: {
+  app?: string;
+  connected: ReactNode;
+  children: ReactNode;
+}) {
+  const { apps } = useContext(ConnectedContext);
+  return apps.some(({ name }) => !app || name === app) ? connected : children;
 }
+
+/** Claude has signed in already, so nothing asks for it again and the other
+ *  apps' steps are the page's own. */
+const useClaudeConnected = () => useContext(ConnectedContext).apps.some(({ name }) => name === "Claude");
 
 /** The apps the signed-in account has allowed, in the hero. */
 export function ConnectedApps() {
@@ -208,10 +222,11 @@ export function DisconnectedNote() {
 /** One link per app: picks its tab and jumps to the steps. */
 export function AppButtons({ label, online }: { label: string; online: boolean }) {
   const { choose, openOthers } = useContext(ClientContext);
+  const claudeDone = useClaudeConnected();
   const withKey = online ? KEY_CLIENTS.map((client) => ({ ...client, how: "With an API key" })) : CLIENTS;
   return (
     <nav className="connect-apps" aria-label={label}>
-      {online && (
+      {online && !claudeDone && (
         <a href="#connect" className="connect-jump">
           <span className="connect-jump__icon">
             <AppIcon app="claude-desktop" />
@@ -225,7 +240,7 @@ export function AppButtons({ label, online }: { label: string; online: boolean }
       {withKey.map((client) => (
         <a
           key={client.id}
-          href={online ? "#other-apps" : "#connect"}
+          href={online && !claudeDone ? "#other-apps" : "#connect"}
           className="connect-jump"
           onClick={() => {
             choose(client.id);
@@ -245,17 +260,10 @@ export function AppButtons({ label, online }: { label: string; online: boolean }
   );
 }
 
-/** The closing band's one button. With Claude already connected, the steps
- *  worth showing on the online page are the other apps'. */
-export function BandButton({ online }: { online: boolean }) {
-  const { openOthers } = useContext(ClientContext);
-  const toOthers = useContext(ConnectedContext).apps.length > 0 && online;
+/** The closing band's one button, to whichever steps the page leads with. */
+export function BandButton() {
   return (
-    <a
-      href={toOthers ? "#other-apps" : "#connect"}
-      className="btn btn-primary btn-pill connect-band__btn"
-      onClick={() => toOthers && openOthers(true)}
-    >
+    <a href="#connect" className="btn btn-primary btn-pill connect-band__btn">
       <WhenConnected connected="Connect another app">Connect your AI</WhenConnected>
     </a>
   );
@@ -318,6 +326,27 @@ export function OtherApps({ apiBaseUrl, children }: { apiBaseUrl: string; childr
       {children}
       <ClientSetup apiBaseUrl={apiBaseUrl} clients={KEY_CLIENTS} />
     </details>
+  );
+}
+
+/** The other apps' steps, once Claude is connected. Claude's own stay folded
+ *  underneath: removing VideoLens inside Claude leaves the approval here, and
+ *  then the address is needed again. */
+export function OtherAppsFirst({ apiBaseUrl, mcpAddress }: { apiBaseUrl: string; mcpAddress: string }) {
+  return (
+    <>
+      <ClientSetup apiBaseUrl={apiBaseUrl} clients={KEY_CLIENTS} />
+      <details className="connect-others">
+        <summary>
+          <span>
+            Removed VideoLens from Claude?
+            <small>How to add it back</small>
+          </span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        <ClaudeSteps mcpAddress={mcpAddress} />
+      </details>
+    </>
   );
 }
 
