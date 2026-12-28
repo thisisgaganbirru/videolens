@@ -59,11 +59,11 @@ export default function PrivacyPage() {
       <LegalSection
         heading="AI apps you connect"
         paragraphs={[
-          <>You can connect an AI app, such as Claude, to your VideoLens account. Nothing is shared until you press Connect. A connected app can analyze the links you ask it about and gets the full result: the transcript, on-screen text, summary and notes and, if it asks for them, pictures from the video or post. It can also list the runs your connected apps made in the last hour (their titles, summaries and status) and look up reels from public Instagram business and creator accounts.</>,
+          <>You can connect an AI app, such as Claude, to your VideoLens account. Nothing is shared until you press Connect. A connected app can analyze the links you ask it about and gets the full result: the transcript, on-screen text, summary and notes and, if it asks for them, pictures from the video or post. It can also list the runs your connected apps made in about the last hour (their titles, summaries and status) and look up reels from public Instagram business and creator accounts.</>,
           <>The app receives your email address. If you signed in with Google, it can also receive your name and the link to your profile picture.</>,
-          <>It can’t see the runs you make on this website or in our app, your saved runs, your Gemini key or your payment details, and it can’t change your plan, create API keys or delete your account. The runs it makes are saved to your account like your other runs.</>,
+          <>It can’t see the runs you make on this website or in our app, your saved runs, your Gemini key or your payment details, and it can’t change your plan, create API keys or delete your account. The runs it makes are saved to your account like your other runs, but after about an hour the app can’t open them again.</>,
           <>What an app has received is handled under its own provider’s policy, and we can’t take it back. You can disconnect an app on the <RouteLink className="text-link" href="/mcp">MCP page</RouteLink>; it can take up to an hour to lose access. Removing VideoLens inside the app does not end the access here.</>,
-          <>An API key you give to an app or script lets it start runs, read the results of runs made with that key for about an hour, and see your plan and how many runs you have left. It works until you revoke it under Account.</>,
+          <>An API key you give to an app or script lets it start runs, get the results and pictures of runs made with that key for about an hour, and look up Instagram reels. It can also see your plan and when it renews, how many runs you have left and how many are saved, but it can’t open your saved runs. It works until you revoke it under Account.</>,
         ]}
       />
       <LegalSection heading="Your own Gemini key">

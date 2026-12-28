@@ -45,7 +45,7 @@ Privacy says this under "AI apps you connect". Change both when a tool or the to
 
 - Through the tools: full results of the runs it makes, their pictures on request, the last hour's runs of `mcp:<account_id>` (every connected app of the account, never the website's), and public Instagram reel lists.
 - Through the token itself: the email address, and Supabase's `user_metadata`, which for a Google sign-in holds the name and picture link (Supabase's OAuth docs show the claim; not checked on a real token). The approval page says so too.
-- Never: saved history, runs made on the website, the Gemini key, billing. Its own runs are saved to the account.
+- Never: saved history (`/api/history*` is `require_person`, a 403 for `AuthMethod.MCP` and API keys, and no tool calls it), runs made on the website, the Gemini key, billing. Its own runs are saved to the account.
 
 ### Showing what is connected
 
@@ -110,3 +110,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (connected apps thread) · Disconnect on `/mcp`, and `NEXT_PUBLIC_MCP_URL` as the last setup step
 - 2026-12-27 · Claude (project thread) · "What a connected app gets", and the Privacy section that says it
 - 2026-12-27 · Claude (project thread) · the approval page names the name and profile picture beside the email, as Privacy does
+- 2026-12-27 · Claude (project thread) · Privacy section rechecked against the routes: an API key also reads the plan's renewal date, the saved count, pictures and Instagram reels
