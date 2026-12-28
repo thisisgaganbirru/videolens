@@ -90,6 +90,15 @@ async def require_person(principal: Principal = Depends(get_principal)) -> Princ
     return principal
 
 
+async def require_history_reader(principal: Principal = Depends(get_principal)) -> Principal:
+    """Who may read saved history: the signed-in person, or an app they
+    connected (the online MCP server, docs/mcp-online.md; owner decision
+    2026-12-28). An API key is still 403, and deleting is `require_person`."""
+    if principal.method is AuthMethod.MCP:
+        return principal
+    return await require_person(principal)
+
+
 async def require_person_even_if_deleted(
     request: Request,
     authorization: str = Header(default=""),

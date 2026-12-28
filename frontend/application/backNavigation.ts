@@ -27,9 +27,12 @@ type NavigationLike = { currentEntry: NavigationEntryLike | null };
  * 2. The marker `goToMainTab` writes into each entry it pushes: an entry that
  *    was pushed in place by a tab switch has, by construction, an app view
  *    under it. Covers older iOS standalone for API key and Releases.
- * 3. A same-origin referrer: Privacy and Terms are document navigations
- *    (plain `<a>` from the More sheet), so the page that linked here is the
- *    previous entry.
+ * 3. A same-origin referrer: a page reached by a document navigation (a
+ *    reload, a link from /offline) names the page that linked to it. Since
+ *    2026-12-27 the footer, the More sheet and the text links to Privacy and
+ *    Terms navigate client-side (`RouteLink`), which leaves the referrer
+ *    unchanged, so those entries get the marker of signal 2 instead
+ *    (`noteInAppNavigation` + `stampInAppEntry`).
  */
 export function hasInAppPrevious(): boolean {
   const navigation = (window as Window & { navigation?: NavigationLike }).navigation;
@@ -49,12 +52,48 @@ export function hasInAppPrevious(): boolean {
   }
 }
 
+/* ---- Client-side page links (2026-12-27) --------------------------------
+
+   `RouteLink` opens another page without a document load. Without a Navigation
+   API (older iOS), `hasInAppPrevious` would then have neither the referrer nor
+   the marker on that new entry, and the Back link on Privacy and Terms would
+   go to Analyze instead of the page the user came from. So the click notes
+   where it is going, and the page it opens stamps its own entry once it is
+   on screen. A module variable, not storage: it only has to live through one
+   client-side navigation in this document, and a document load (including
+   Next's fallback when a client navigation fails) clears it. */
+
+let pendingInAppEntry: string | null = null;
+
+/** A `RouteLink` was clicked: the next entry is reached from inside the app. */
+export function noteInAppNavigation(href: string): void {
+  pendingInAppEntry = href;
+}
+
+/** Mark the current entry as in-app if a `RouteLink` click opened it. */
+export function stampInAppEntry(): void {
+  const pending = pendingInAppEntry;
+  pendingInAppEntry = null;
+  if (!pending) return;
+  try {
+    const target = new URL(pending, window.location.href);
+    if (target.pathname !== window.location.pathname || target.search !== window.location.search) return;
+    const state: unknown = window.history.state;
+    const current = state && typeof state === "object" ? (state as Record<string, unknown>) : {};
+    if (current[IN_APP_ENTRY_KEY]) return;
+    window.history.replaceState({ ...current, [IN_APP_ENTRY_KEY]: true }, "");
+  } catch {
+    /* No marker: Back falls back to Analyze, as on a cold open. */
+  }
+}
+
 /* ---- Android hardware back (refinement 1, #4) ---------------------------
 
    On the Capacitor shell a tab switch *replaces* the history entry (see
    `goToMainTab`), so the WebView's history holds only the moves that are real
-   "go deeper" steps: opening a run from History, and the document navigations
-   to Privacy/Terms. Back then reads, in order: */
+   "go deeper" steps: opening a run from History, and the page links
+   to Privacy/Terms (pushed entries, client-side since 2026-12-27). Back then
+   reads, in order: */
 
 export type BackAction = "close-dialog" | "history-back" | "go-analyze" | "exit";
 

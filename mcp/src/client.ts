@@ -61,6 +61,37 @@ export interface InstagramReelPage {
   next_cursor: string | null;
 }
 
+export const SAVED_RUN_SOURCES = ["all", "instagram", "tiktok", "youtube", "files"] as const;
+
+export interface SavedRunSummary {
+  run_id: string;
+  title: string;
+  summary_snippet: string | null;
+  created_at: string;
+  platform: string | null;
+  source_url: string | null;
+  uploader: string | null;
+  duration_seconds: number | null;
+}
+
+export interface SavedRunPage {
+  items: SavedRunSummary[];
+  next_cursor: string | null;
+}
+
+export interface SavedRun extends SavedRunSummary {
+  result: VideoAnalysis;
+}
+
+type SavedRunSource = Pick<SavedRunSummary, "platform" | "source_url" | "uploader" | "duration_seconds">;
+type SavedRunRow = Omit<SavedRunSummary, keyof SavedRunSource> & { source: SavedRunSource };
+
+/** Picked field by field: the API also sends the poster, up to 20 KB of base64 a run. */
+function savedRunSummary({ run_id, title, summary_snippet, created_at, source }: SavedRunRow): SavedRunSummary {
+  const { platform, source_url, uploader, duration_seconds } = source;
+  return { run_id, title, summary_snippet, created_at, platform, source_url, uploader, duration_seconds };
+}
+
 export interface StartedRun extends RunCreateResponse {
   /** Call once the outcome has reached the assistant: the next start of the same source is then a new run. */
   delivered(): void;
@@ -162,6 +193,29 @@ export class VideoLensClient {
 
   async listRuns(): Promise<RunSummary[]> {
     return (await this.request<{ runs: RunSummary[] }>("list runs", "/api/runs")).runs;
+  }
+
+  async searchSavedRuns(input: {
+    query?: string;
+    source: (typeof SAVED_RUN_SOURCES)[number];
+    cursor?: string;
+  }): Promise<SavedRunPage> {
+    const query = new URLSearchParams({ source: input.source });
+    if (input.query) query.set("q", input.query);
+    if (input.cursor) query.set("cursor", input.cursor);
+    const page = await this.request<{ items: SavedRunRow[]; next_cursor: string | null }>(
+      "search the saved runs",
+      `/api/history?${query}`,
+    );
+    return { items: page.items.map(savedRunSummary), next_cursor: page.next_cursor };
+  }
+
+  async getSavedRun(runId: string): Promise<SavedRun> {
+    const run = await this.request<SavedRunRow & { result: VideoAnalysis }>(
+      "open the saved run",
+      `/api/history/${encodeURIComponent(runId)}`,
+    );
+    return { ...savedRunSummary(run), result: run.result };
   }
 
   async listAccountReels(input: { username: string; posts: number; cursor?: string }): Promise<InstagramReelPage> {

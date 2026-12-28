@@ -8,7 +8,10 @@ import SiteFooter from "@/components/SiteFooter";
  * (design/phase4-boards/Privacy*.png, Terms*.png: serif title, a muted date
  * line right under it, then serif section heads over Hanken body at a reading
  * measure — no rules between sections, and no crumb bar: the boards drop it,
- * the shared nav above is the way back)
+ * the shared nav above is the way back). That holds on phones and narrow
+ * windows. From 60rem (owner, 2026-12-27: "full width, not a narrow
+ * column") the page runs the nav's full width and each section is a row
+ * between hairlines: heading left, text filling the rest (globals.css).
  *
  * Shared frame for /privacy, /terms and /contact. They are one document type, so they
  * share a shape rather than each inventing one; the page files hold only copy.
@@ -23,9 +26,8 @@ import SiteFooter from "@/components/SiteFooter";
  * `aria-current` on a legal route, because none of them is where you are.
  *
  * Scrolling is HomeScreen's model (Phase 4): the section is a `.view-scroll`
- * band — from 32rem up it scrolls between the fixed nav and footer, only when
- * the document is taller than the band; below, `.viewport` scrolls under the
- * sticky bar. `data-frame="fixed"` and the inner `.legal-doc` scroller went,
+ * band, `.viewport` scrolls it under the sticky bar and the footer ends the
+ * page. `data-frame="fixed"` and the inner `.legal-doc` scroller went,
  * so the scrollbar sits at the window edge on every route alike.
  */
 
@@ -62,12 +64,35 @@ export default function LegalShell({ title, subtitle, current, children }: Legal
   );
 }
 
-/** A single titled clause. Kept here so both routes get identical section rhythm. */
-export function LegalSection({ heading, children }: { heading: string; children: React.ReactNode }) {
+/** A single titled clause. Kept here so both routes get identical section rhythm.
+ *  `children` is one paragraph. A long clause passes `paragraphs` instead
+ *  (2026-12-27), one entry per paragraph, each its own `<p>`: children with
+ *  their own `<p>` would nest a paragraph in a paragraph, which is invalid
+ *  HTML and a hydration error. */
+export function LegalSection({
+  heading,
+  children,
+  paragraphs,
+}: {
+  heading: string;
+  children?: React.ReactNode;
+  paragraphs?: React.ReactNode[];
+}) {
   return (
     <section className="legal-section">
       <h2 className="legal-heading">{heading}</h2>
-      <p className="legal-text">{children}</p>
+      {/* The text column of the two-column layout from 60rem (globals.css). */}
+      <div className="legal-body">
+        {paragraphs ? (
+          paragraphs.map((paragraph, index) => (
+            <p key={index} className="legal-text">
+              {paragraph}
+            </p>
+          ))
+        ) : (
+          <p className="legal-text">{children}</p>
+        )}
+      </div>
     </section>
   );
 }

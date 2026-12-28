@@ -436,7 +436,7 @@ fails or un-bills the run. The webhook (`HandleBillingWebhookUseCase`)
 calls `SavedHistory.sync_expiry` after each subscription change: an ended
 plan (`policies.subscription_has_ended`: not paid, and not `past_due` /
 `incomplete`) starts the 30-day post-cancel window, a resubscribe clears
-it. The cleanup cron arms any window the webhook missed.
+it. After it the newest `FREE_SAVED_RUNS` stay (2026-12-27). The cleanup cron arms any window the webhook missed.
 
 ### Complimentary Plus (`accounts.complimentary_plus`, 2026-11-14)
 
@@ -661,3 +661,4 @@ Billing:
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
 - 2026-12-27 · claude (project thread) · API key runs stop at the included runs and are never billed
+- 2026-12-27 · Claude (project thread) · the end of a plan leaves the newest 50 saved runs after the window, not none (saved-history.md)

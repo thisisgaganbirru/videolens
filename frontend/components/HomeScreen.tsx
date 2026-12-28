@@ -7,7 +7,10 @@ import { accountEntryFrom } from "@/application/useAccountEntry";
 import BottomTabBar from "@/components/BottomTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import CapabilityNotice from "@/components/CapabilityNotice";
-import FreeRunsBanner from "@/components/FreeRunsBanner";
+import Link from "next/link";
+import { isPlainLeftClick } from "@/components/navClick";
+import FreeRunsBanner, { FreeRunsSignInLink } from "@/components/FreeRunsBanner";
+import { ACCOUNT_FREE_RUNS_PER_DAY } from "@/application/accountAllowance";
 import type { FreeRunsBanner as FreeRunsBannerState } from "@/application/useFreeRuns";
 import ReachabilityNotice from "@/components/ReachabilityNotice";
 import { useServerReachability } from "@/application/serverReachability";
@@ -16,6 +19,7 @@ import UploadForm, { type IntakeHandoff } from "@/components/UploadForm";
 import { MEDIA_FILE_ACCEPT, readTermsAccepted } from "@/components/mediaTerms";
 import RunStatusView from "@/components/RunStatusView";
 import ResultsView, { FileSourceCard, SourceCard, creatorInitials } from "@/components/ResultsView";
+import { SAMPLE_ANALYSIS, SAMPLE_SOURCE_METADATA } from "@/components/sampleAnalysis";
 import ApiKeyPanel from "@/components/panels/ApiKeyPanel";
 import HistoryPanel from "@/components/panels/HistoryPanel";
 import VersionLogPanel from "@/components/panels/VersionLogPanel";
@@ -31,7 +35,7 @@ import { useBilling } from "@/application/useBilling";
 import { formatPrice, formatTokenCounts } from "@/components/format";
 import { useOwnKeyTokens } from "@/application/useOwnKeyTokens";
 import { useSharedUrl, type SharedUrl } from "@/application/useSharedUrl";
-import { canonicalizeAppPath, goToMainTab, useMainTab, type MainTab } from "@/application/useMainTab";
+import { canonicalizeAppPath, goToMainTab, mainTabHref, useMainTab, type MainTab, type SelectTab } from "@/application/useMainTab";
 import type { RunSourceKind, SavedRunSummary } from "@/domain/entities";
 import { platformName } from "@/domain/platforms";
 import { useRememberPlan, useRememberRunsSpent } from "@/application/useLayoutHints";
@@ -45,10 +49,11 @@ import { useRememberPlan, useRememberRunsSpent } from "@/application/useLayoutHi
  * has to be a real Analyze view, not a placeholder.
  */
 /* The stand-in the free-runs slot sizes itself with before the first read
-   (2026-11-14, Android QA run 22): a signed-out device with runs left and
-   sign-in offered, the first-visit case and the longest "runs left" line, so
-   the real strip is the same height or a line shorter, never taller. Never
-   seen: the slot hides it and it is inert. */
+   (2026-11-14, Android QA run 22): a signed-out device with runs left, the
+   first-visit case and the longest "runs left" sentence, so the real one is
+   the same height or shorter, never taller. Its "Sign in for 10 a day" is a
+   separate stand-in on the links line since 2026-12-27 (HomeScreen head).
+   Never seen: the slot hides it and it is inert. */
 const FREE_RUNS_GHOST: FreeRunsBannerState = {
   scope: "device",
   period: "day",
@@ -207,11 +212,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      plan is not read there), and the Account panel adds `/api/me`. */
   const complimentary = billing?.complimentary === true || freeRuns.banner?.complimentary === true;
   const extraRunPrice = billing?.prices.extraRun ? formatPrice(billing.prices.extraRun) : null;
-  /* Paid saved history (2026-11-14): whether this account saves its runs,
-     read once someone is signed in where sign-in works. Off for everyone
+  /* Saved history (2026-11-14): whether this account saves its runs, read
+     once someone is signed in where sign-in works. Off for everyone
      else, and on a backend without the routes, so nothing changes there. */
-  const savedHistory = useSavedHistory(authUser.ready ? (authUser.user?.id ?? null) : null, showAccount, paid);
-  const savingRuns = savedHistory.mode === "saving";
+  const savedHistory = useSavedHistory(authUser.ready ? (authUser.user?.id ?? null) : null, showAccount);
+  const savingRuns = savedHistory.saves;
+  /* A free account keeps this many (2026-12-27); null on Plus. */
+  const savedLimit = savedHistory.status?.limit ?? null;
   /* Upload limits (2026-11-13): the paid plan, or signed in on their own key,
      gets the larger tier. Read once per app load here, recomputed on
      sign-in/out, on a plan change, and when the key is saved or removed. The
@@ -232,6 +239,20 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      never lands short and then grows a "Sign in" sentence (a measured 0.037
      layout shift at 412 px, UX fix spec 3.6). */
   const stripKnown = capabilitiesSettled && authUser.ready;
+  /* The head's stand-ins are up (the slot's sentence and the sign-in link). */
+  const stripPending = !(freeRuns.banner && stripKnown) && (freeRuns.pending || freeRuns.banner !== null);
+  /* "Sign in for 10 a day", next to the sample link (owner, 2026-12-27; it
+     used to end the allowance sentence): a signed-out device with runs left,
+     where sign-in works. Spent, the way out is in the card instead. */
+  const offerSignIn =
+    stripKnown &&
+    freeRuns.banner !== null &&
+    freeRuns.banner.scope === "device" &&
+    freeRuns.banner.plan === "free" &&
+    !freeRuns.banner.exhausted &&
+    showAccount &&
+    authUser.ready &&
+    !authUser.user;
   /* The out-of-runs offer, in order: sign in, upgrade, key. */
   const blockedOffer =
     showAccount && authUser.ready && !authUser.user
@@ -314,6 +335,12 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      during render, no effect: the form itself applies whatever it is handed. */
   const [againPrefill, setAgainPrefill] = useState<SharedUrl | null>(null);
   const [fromHistory, setFromHistory] = useState(false);
+  /* The built-in sample, stamped with the share that was current when it was
+     opened. A link shared in while it is up is a different object, so the
+     sample gives way to the intake holding that link. Derived during render,
+     like the prefill above: the share effect's `reset()` leaves an idle run
+     idle, so nothing else would close it. */
+  const [sample, setSample] = useState<{ openedWith: SharedUrl | null } | null>(null);
   /* Opened from the account's saved runs, rather than this browser's own
      (2026-11-14): decides which "where it is kept" line the result shows. */
   const [openedSaved, setOpenedSaved] = useState(false);
@@ -327,6 +354,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const startOver = () => {
     setFromHistory(false);
     setOpenedSaved(false);
+    setSample(null);
     setDismissedShare(sharedUrl);
     setAgainPrefill(null);
     reset();
@@ -336,6 +364,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   const analyzeAgain = () => {
     setFromHistory(false);
     setOpenedSaved(false);
+    setSample(null);
     setDismissedShare(sharedUrl);
     setAgainPrefill(againUrl ? { url: againUrl, receivedAt: Date.now() } : null);
     reset();
@@ -367,10 +396,19 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      failed) starts at the top. The view swaps inside the same scroller, so
      without this a result opened from a long intake scroll, or a failure
      shown under a scrolled progress view, began part-way down. Layout effect:
-     before paint, so the old offset is never drawn. Both scrollers — the
-     section from 32rem up, `.viewport` below it. */
+     before paint, so the old offset is never drawn. Both scrollers: `.viewport`,
+     and the section in the installed app with the dock. */
+  const showingSample = status === "idle" && sample !== null && sample.openedWith === sharedUrl;
   const runPhase =
-    status === "idle" ? "intake" : status === "complete" ? "result" : status === "failed" ? "failed" : "progress";
+    status === "idle"
+      ? showingSample
+        ? "result"
+        : "intake"
+      : status === "complete"
+        ? "result"
+        : status === "failed"
+          ? "failed"
+          : "progress";
   const analyzeRef = useRef<HTMLElement>(null);
   const lastPhase = useRef(runPhase);
   useLayoutEffect(() => {
@@ -383,6 +421,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     if (viewport) viewport.scrollTop = 0;
   }, [runPhase]);
 
+  /* The same for a tab switch. `.viewport` outlives the views, so without this
+     a tab opened from far down another one started part-way down. */
+  useLayoutEffect(() => {
+    const viewport = document.querySelector(".viewport");
+    if (viewport) viewport.scrollTop = 0;
+  }, [activeTab]);
+
   const handleOpenRun = (runId: string, sourceKind?: RunSourceKind | null) => {
     /* Pushes a history entry, so back from a run lands on the list it was
        opened from rather than dropping out of the app. The summary's
@@ -391,6 +436,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     goToMainTab("analyze", { push: true });
     setFromHistory(true);
     setOpenedSaved(false);
+    /* A run that fails to open returns to idle: the intake shows why, the
+       sample would hide it. */
+    setSample(null);
     void openRun(runId, sourceKind);
   };
 
@@ -402,6 +450,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     if (outcome.kind === "shown" || outcome.kind === "gone") {
       goToMainTab("analyze", { push: true });
       setFromHistory(true);
+      setSample(null);
       setOpenedSaved(outcome.kind === "shown");
     }
     return outcome;
@@ -424,6 +473,19 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     setFromHistory(false);
     setOpenedSaved(false);
     return submit(...args);
+  };
+
+  /* Clicking Analyze while already on it, with a finished run up (a result,
+     the sample, or a failed or expired run), goes back to New analysis, as
+     "Analyze another" does (owner, 2026-12-27). A run still going, or a link
+     typed into the form, is left alone, and from another tab the click only
+     switches back, so the result is still there. */
+  const selectTab: SelectTab = (tab, options) => {
+    if (tab === "analyze" && activeTab === "analyze" && (runPhase === "result" || runPhase === "failed")) {
+      startOver();
+      return;
+    }
+    goToMainTab(tab, options);
   };
 
   /* UX fix spec 4.6: the tab title names the view and the run state. */
@@ -452,15 +514,14 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   useDocumentTitle(titleLabel);
 
   /* No `data-frame` here any more. Phase 2 retired the inner results pane:
-     the whole Analyze band is the one scroller (from 32rem up it scrolls
-     between the fixed nav and footer; below, `.viewport` scrolls under the
-     sticky nav and footer/dock) — see app-shell-layout.md. `fixed` survives
-     only on the standalone routes that still opt into it. */
+     `.viewport` scrolls the page under the sticky nav and the footer ends it;
+     in the installed app with the dock the Analyze band is the one scroller.
+     See app-shell-layout.md. `fixed` survives only on the standalone routes that still opt into it. */
   return (
     <div className="shell" data-view={activeTab}>
       <AppNav
         activeTab={activeTab}
-        onSelectTab={goToMainTab}
+        onSelectTab={selectTab}
         showAccount={showAccount}
         accountState={accountState}
         accountInitial={accountInitial}
@@ -468,7 +529,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
 
       {activeTab === "analyze" && (
         <main ref={analyzeRef} className="view-scroll" data-view="analyze" aria-label="Analyze">
-          {status === "idle" && (
+          {status === "idle" && !showingSample && (
             <div className="intake-layout">
               {/* Always in the DOM, empty and zero-height when the deployment
                   is healthy, so the polite live region exists *before* the
@@ -485,45 +546,70 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                 )}
               </div>
               <div className="intake">
-                {/* Free runs (Phase 5b, IntakeFreeApp / IntakeLimitApp), above
-                    the title on every shell. The wrapper is always in the DOM
-                    so the polite status region exists before the count lands
-                    and can announce it (and the switch to "used"); empty and
-                    zero-height when a key is saved, the deployment has no
-                    limit, or the allowance could not be read.
+                {/* The head (owner, 2026-12-27): "New analysis" on the left;
+                    on the right, level with it, two right-aligned lines: the
+                    allowance sentence, then "Sign in for 10 a day" and "See a
+                    sample result". Nothing has a line of its own under the
+                    title, so the card sits right under it. Phones and narrow
+                    windows stack the two lines under the title.
+                    Line 1 is the polite status region (Phase 5b). It is
+                    always in the DOM so it exists before the count lands and
+                    can announce it (and the switch to "used"); it holds the
+                    sentence only, so the links are never announced. Empty
+                    when a key is saved, the deployment has no limit, or the
+                    allowance could not be read; the sample link stays.
                     Until the first read answers (2026-11-14, Android QA run
-                    22) it holds an invisible, inert stand-in strip with the
-                    commonest sentence, so the real one lands in space already
-                    taken at every width instead of pushing the page down. */}
-                {/* Desktop (60rem up, 2026-11-14 owner): the allowance sits at
-                    the right end of the title's row, sized to its words; the
-                    title row's height is the title's, so the card does not
-                    move when the count lands. Phones keep the strip stacked
-                    above the title (DOM order: status first). */}
+                    22) it holds an invisible, inert stand-in sentence, and
+                    line 2 an invisible sign-in link, picked by the pre-paint
+                    stamps, so the real ones land in space already taken.
+                    The sample link is last, so it never moves when the
+                    sign-in link arrives or goes. */}
                 <div className="intake-head">
-                  <div className="free-runs-slot" role="status" data-pending={freeRuns.pending || undefined}>
-                    {freeRuns.banner && stripKnown ? (
-                      <FreeRunsBanner
-                        banner={freeRuns.banner}
-                        offerSignIn={showAccount && authUser.ready && !authUser.user}
-                        offerUpgrade={billing !== null && billing.plan === "free"}
-                        extraRunPrice={extraRunPrice}
-                      />
-                    ) : freeRuns.pending || freeRuns.banner ? (
-                      <>
-                        <div className="free-runs-ghost" data-variant="signed-out" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST} offerSignIn />
-                        </div>
-                        <div className="free-runs-ghost" data-variant="signed-in" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST_SIGNED_IN} />
-                        </div>
-                        <div className="free-runs-ghost" data-variant="spent" aria-hidden="true" inert>
-                          <FreeRunsBanner banner={FREE_RUNS_GHOST_SPENT} />
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
                   <h1 className="intake-title">New analysis</h1>
+                  <div className="intake-head-aside">
+                    <div className="free-runs-slot" role="status" data-pending={freeRuns.pending || undefined}>
+                      {freeRuns.banner && stripKnown ? (
+                        <FreeRunsBanner banner={freeRuns.banner} extraRunPrice={extraRunPrice} />
+                      ) : stripPending ? (
+                        <>
+                          <div className="free-runs-ghost" data-variant="signed-out" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST} />
+                          </div>
+                          <div className="free-runs-ghost" data-variant="signed-in" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST_SIGNED_IN} />
+                          </div>
+                          <div className="free-runs-ghost" data-variant="spent" aria-hidden="true" inert>
+                            <FreeRunsBanner banner={FREE_RUNS_GHOST_SPENT} />
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                    <div className="intake-head-links">
+                      {offerSignIn ? (
+                        <>
+                          <FreeRunsSignInLink />
+                          <span className="intake-head-sep" aria-hidden="true">
+                            ·
+                          </span>
+                        </>
+                      ) : stripPending ? (
+                        <span className="intake-signin-ghost" aria-hidden="true" inert>
+                          <span className="intake-head-link">Sign in for {ACCOUNT_FREE_RUNS_PER_DAY} a day</span>
+                          <span className="intake-head-sep">·</span>
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="intake-head-link intake-sample-link"
+                        onClick={() => {
+                          setSourceOpen(false);
+                          setSample({ openedWith: sharedUrl });
+                        }}
+                      >
+                        See a sample result
+                      </button>
+                    </div>
+                  </div>
                 </div>
                 <UploadForm
                   onSubmit={submitFresh}
@@ -547,13 +633,36 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   paidRunsPerDay={mediaLimits.paidRunsPerDay}
                   signInForMinutes={signInForMinutes}
                 />
-                {/* Paid saved history (2026-11-14): for an account that saves
+                {/* Saved history (2026-11-14): for an account that saves
                     its runs the result is kept on the account, not for an hour. */}
                 <p className="intake-retention">
                   {savingRuns
-                    ? "Your video is deleted from our servers when the run finishes. The result is saved to your account until you delete it."
+                    ? savedLimit !== null
+                      ? `Your video is deleted from our servers when the run finishes. Your account keeps the results of your last ${savedLimit} runs.`
+                      : "Your video is deleted from our servers when the run finishes. The result is saved to your account until you delete it."
                     : "Your video is deleted from our servers when the run finishes. The result is kept for up to an hour, then deleted."}
                 </p>
+                {/* The Gemini key page is not in the menu (2026-12-27), so this
+                    is the way to it for anyone without the Account page: no
+                    sign-in is needed to use a key. A signed-in person has it
+                    on Account; the `data-session` stamp hides it there before
+                    the first paint. Out of runs, the card offers it itself. */}
+                {!blockedShown && (!storedSessionHint || (capabilitiesSettled && !showAccount)) && (
+                  <p className="intake-own-key" data-always={(capabilitiesSettled && !showAccount) || undefined}>
+                    <Link
+                      className="text-link"
+                      href={mainTabHref("api-key")}
+                      prefetch={false}
+                      onClick={(event) => {
+                        if (!isPlainLeftClick(event)) return;
+                        event.preventDefault();
+                        goToMainTab("api-key", { push: true });
+                      }}
+                    >
+                      {mediaLimits.hasKey ? "Manage your Gemini key" : "Use your own Gemini key"}
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -582,11 +691,24 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                 onBackToHistory={fromHistory ? backToHistory : undefined}
                 mediaKind={mediaKind}
                 freeRunRefunded={freeRunRefunded}
+                onSignIn={
+                  showAccount && authUser.ready && !authUser.user
+                    ? () => goToMainTab("account", { push: true })
+                    : undefined
+                }
+                maxDurationSeconds={mediaLimits.limits.maxDurationSeconds}
               />
             </div>
           )}
 
-          {status === "complete" && result && (
+          {((status === "complete" && result) || showingSample) && (() => {
+            const activeResult = status === "complete" && result ? result : SAMPLE_ANALYSIS;
+            const activeSource = status === "complete" && result ? sourceMetadata : SAMPLE_SOURCE_METADATA;
+            const activeCompleteness = status === "complete" && result ? completeness : "full";
+            const activeSlides = status === "complete" && result ? slides : null;
+            const activeUsage = status === "complete" && result ? usage : null;
+            const activeFileSource = status === "complete" && result ? fileSource : null;
+            return (
             <div className="results-layout">
               <div className="source-col">
                 <p className="section-label">Source</p>
@@ -594,7 +716,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     (ResultsMobile.png), so the results are the first thing on
                     screen. From 56rem the column stands beside the results and
                     the pill is display:none — the panel is always open there. */}
-                {(sourceMetadata || fileSource) && (
+                {(activeSource || activeFileSource) && (
                   <button
                     type="button"
                     className="source-toggle"
@@ -602,29 +724,29 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     aria-expanded={sourceOpen}
                     aria-controls="source-panel"
                   >
-                    {sourceMetadata?.uploader && (
+                    {activeSource?.uploader && (
                       <span className="source-card__monogram" aria-hidden="true">
-                        {creatorInitials(sourceMetadata.uploader)}
+                        {creatorInitials(activeSource.uploader)}
                       </span>
                     )}
                     <span className="source-toggle__text">
-                      {sourceMetadata ? (
+                      {activeSource ? (
                         <>
-                          Source: {platformName(sourceMetadata.platform)}
-                          {sourceMetadata.uploader ? `, ${sourceMetadata.uploader}` : ""}
+                          Source: {platformName(activeSource.platform)}
+                          {activeSource.uploader ? `, ${activeSource.uploader}` : ""}
                         </>
                       ) : (
-                        <>Source: {fileSource?.name ?? "uploaded file"}</>
+                        <>Source: {activeFileSource?.name ?? "uploaded file"}</>
                       )}
                     </span>
                     <ChevronDown className="source-toggle__chevron" aria-hidden="true" />
                   </button>
                 )}
                 <div className="source-panel" id="source-panel" data-open={sourceOpen ? "true" : "false"}>
-                  {sourceMetadata ? (
-                    <SourceCard metadata={sourceMetadata} slides={slides} />
-                  ) : fileSource ? (
-                    <FileSourceCard name={fileSource.name} durationSeconds={fileSource.durationSeconds} />
+                  {activeSource ? (
+                    <SourceCard metadata={activeSource} slides={activeSlides} />
+                  ) : activeFileSource ? (
+                    <FileSourceCard name={activeFileSource.name} durationSeconds={activeFileSource.durationSeconds} />
                   ) : (
                     <p className="pending-note">
                       No source details for this run — it was an uploaded file.
@@ -637,18 +759,18 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   </button>
                 ) : null}
                 <button type="button" className="btn btn-secondary btn-block reset-wide" onClick={startOver}>
-                  Analyze another
+                  {showingSample ? "Analyze your own" : "Analyze another"}
                 </button>
               </div>
 
               <div className="results-col">
-                <p className="section-label">Results</p>
+                <p className="section-label">{showingSample ? "Sample result" : "Results"}</p>
                 <article className="result-card">
                   <ResultsView
-                    result={result}
-                    sourceMetadata={sourceMetadata}
-                    completeness={completeness}
-                    slides={slides}
+                    result={activeResult}
+                    sourceMetadata={activeSource}
+                    completeness={activeCompleteness}
+                    slides={activeSlides}
                   />
                 </article>
                 {/* UX fix spec 4.4: where the result is kept. Static text, so
@@ -659,9 +781,13 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     finished while saving, or opened from its saved runs) says
                     so; anything else is this browser's copy, as before. */}
                 <p className="result-saved">
-                  {(fromHistory ? openedSaved : savingRuns)
-                    ? "Saved to your account. Open it from History on any device where you sign in."
-                    : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
+                  {showingSample
+                    ? "Sample preview · Not saved to History."
+                    : (fromHistory ? openedSaved : savingRuns)
+                      ? "Saved to your account. Open it from History on any device where you sign in."
+                      : authUser.user
+                        ? `History keeps your last ${HISTORY_LIMIT} runs on this device.`
+                        : `History keeps your last ${HISTORY_LIMIT} runs in this browser. Not synced.`}
                 </p>
                 {/* 2026-11-27 (owner): the Gemini tokens an own-key run used,
                     as counts only, never a cost. `usage` is non-null only for
@@ -669,9 +795,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                     (useAnalysisRun); a shared-key, Plus or saved run shows
                     nothing here. Outside the card and outside `result`, so
                     Copy, Share and the .md report never include it. */}
-                {usage && (
+                {activeUsage && (
                   <p className="result-tokens">
-                    Tokens on your key · {formatTokenCounts(usage.input_tokens, usage.output_tokens)}
+                    Tokens on your key · {formatTokenCounts(activeUsage.input_tokens, activeUsage.output_tokens)}
                   </p>
                 )}
                 {/* The same actions, placed under the card on a phone where
@@ -683,18 +809,18 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
                   </button>
                 ) : null}
                 <button type="button" className="btn btn-secondary btn-block reset-narrow" onClick={startOver}>
-                  Analyze another
+                  {showingSample ? "Analyze your own" : "Analyze another"}
                 </button>
               </div>
             </div>
-          )}
+            );
+          })()}
         </main>
       )}
 
-      {/* Every view below is its own `.view-scroll` band: from 32rem up the
-          band itself is the scroller, full-bleed between the fixed nav and
-          footer, scrolling only when its content is taller than that band
-          (see app-shell-layout.md). Each page carries its own serif header —
+      {/* Every view below is its own `.view-scroll` band, full-bleed
+          between the sticky nav and the footer that ends the page (see
+          app-shell-layout.md). Each page carries its own serif header —
           the Terminal-era `.col-label`/`.surface`/`.pane` frame is gone.
           Each band is a `<main>` (refinement 6, A11-02): exactly one view
           renders at a time, so a page has exactly one main landmark. */}
@@ -705,6 +831,8 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             onAnalyze={() => goToMainTab("analyze")}
             saved={savedHistory}
             paid={paid}
+            canUpgrade={Boolean(billing) && !paid}
+            sessionPending={!authUser.ready && storedSessionHint}
             onOpenSaved={handleOpenSaved}
             onOpenAccount={() => goToMainTab("account")}
           />
@@ -720,6 +848,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             signInForMinutes={showAccount && authUser.ready && !authUser.user ? mediaLimits.upgradeMinutes : null}
             signInPending={keySignInPending}
             signInStandInMinutes={mediaLimits.byokMinutes ?? 10}
+            ownKeyTokens={ownKeyTokens}
           />
         </main>
       )}
@@ -744,8 +873,6 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
             complimentary={complimentary}
             checkoutReturn={checkoutReturn}
             limits={mediaLimits}
-            savedHistory={savedHistory.mode}
-            savedUntil={savedHistory.status?.expires_at ?? null}
             ownKeyTokens={ownKeyTokens}
           />
         </main>
@@ -754,8 +881,20 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
       {/* Both shells' chrome is always rendered; `<html data-shell>` decides
           which shows (footer in a browser tab and a wide installed window,
           dock in a phone-width installed app). */}
-      <SiteFooter />
-      <BottomTabBar activeTab={activeTab} onSelectTab={goToMainTab} showAccount={showAccount} />
+      <SiteFooter
+        current={activeTab === "releases" ? "releases" : undefined}
+        onSelectReleases={() => {
+          /* `push`: a step deeper, like a More sheet row, so Back returns here
+             in the Android app too. */
+          selectTab("releases", { push: true });
+          /* The footer ends the page, so the page is scrolled down when it
+             is used. The tab effect above covers a switch; this covers
+             pressing Releases on Releases. */
+          const viewport = document.querySelector(".viewport");
+          if (viewport) viewport.scrollTop = 0;
+        }}
+      />
+      <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and
           the accessibility tree: the visible control is the button. */}

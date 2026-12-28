@@ -213,14 +213,15 @@ never a deployment manifest. See `docs/container-workflows.md`.
   run. See `docs/backend/run-media.md`.
 - `GET /api/runs` — the caller's runs still on the server, newest first,
   capped at 20.
-- `GET /api/history?limit=&cursor=` — a paid account's saved results
-  (signed-in person only), newest first: `{ saving, expires_at, items:
+- `GET /api/history?limit=&cursor=` — an account's saved results
+  (signed-in person only), newest first: `{ saving, expires_at, limit, used, items:
   [{ run_id, title, summary_snippet, completeness, created_at, source,
   thumbnail }], next_cursor }` (`thumbnail` is the same poster data URL a
   finished run returns, or null). `GET /api/history/{run_id}` adds `result`;
   `DELETE /api/history/{run_id}` (204) and `DELETE /api/history`
-  (`{ deleted }`). Free accounts get `items: []`, `saving: false`; after the
-  plan ends `expires_at` says when they go (30 days).
+  (`{ deleted }`). A free account keeps its newest `limit` (50) and has
+  `used`; both null on Plus. After the plan ends `expires_at` says when the
+  ones past the limit go (30 days).
   `docs/backend/saved-history.md`.
 - `GET /api/me`, `DELETE /api/me`, `POST /api/me/restore` — the signed-in
   account (with `saved_history`); deletion is a 30-day hold (`200 {status:

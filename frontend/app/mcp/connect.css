@@ -2,10 +2,14 @@
  * landing's own sheet is not loaded here, so the few shapes they have in
  * common are declared again under these names. */
 
+/* Between the nav's content edges, as on the landing (2026-12-27): the
+   shell's content width from --frame-content (globals.css), because the
+   scroller's own box is a classic scrollbar narrower on its right. The end
+   margin goes negative by that bar so it never scrolls sideways. */
 .connect {
-  width: 100%;
-  max-width: 68rem;
-  margin-inline: auto;
+  width: var(--frame-content);
+  max-width: none;
+  margin-inline: 0 calc(100% - var(--frame-content));
   padding-block: var(--space-lg) var(--space-xl);
   min-width: 0;
 }
@@ -58,6 +62,10 @@
   color: var(--color-ink);
   text-wrap: balance;
 }
+/* Focused only by script, once the last connected app is gone. */
+.connect-title:focus {
+  outline: none;
+}
 .connect-title mark {
   display: inline-block;
   padding: 0.22em 0.14em 0;
@@ -73,6 +81,87 @@
   line-height: 1.6;
   color: var(--color-ink-2);
   text-wrap: balance;
+}
+/* In the lede's place once an app is connected: about the lede's height, so
+   the hero stays put when the answer arrives. */
+.connect-on {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-md) auto 0;
+}
+.connect-on__apps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.connect-on__apps > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  text-align: left;
+}
+.connect-on__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.connect-on__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.connect-on__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.connect-on__text strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.connect-on__end {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-left: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.connect-on__end:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.connect-gone {
+  margin: var(--space-sm) auto 0;
+  max-width: 33rem;
+  font-weight: 600;
+  color: var(--color-accent-strong);
+  text-wrap: balance;
+}
+.connect-on__next {
+  margin: 0.625rem 0 0;
+  color: var(--color-ink-2);
 }
 .connect-choose__label {
   margin: 0;
@@ -305,7 +394,7 @@
 
 .connect-block {
   margin-top: 4rem;
-  /* Below 32rem the page scrolls under a sticky nav. */
+  /* The page scrolls under a sticky nav. */
   scroll-margin-top: 5.5rem;
 }
 .connect-h2 {
@@ -428,6 +517,54 @@
 }
 .connect-code + .connect-text {
   margin-top: var(--space-xs);
+}
+
+/* The key setup under Claude's steps: folded, and quieter than them. */
+.connect-others {
+  margin-top: var(--space-sm);
+  /* The page scrolls under a sticky nav. */
+  scroll-margin-top: 5.5rem;
+}
+.connect-others > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 3.5rem;
+  padding: 0.75rem 1.25rem;
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.connect-others > summary::-webkit-details-marker {
+  display: none;
+}
+.connect-others > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.connect-others > summary small {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.connect-others > summary svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-muted);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+.connect-others[open] > summary svg {
+  transform: rotate(180deg);
+}
+.connect-others > .connect-sub {
+  margin-top: var(--space-md);
 }
 
 .connect-code {
@@ -726,55 +863,18 @@
   font-size: 1.125rem;
   line-height: 1.4;
   color: var(--color-ink);
+  /* The opening quote hangs into the card's padding, so the first word
+     lines up with the text above it, and so do wrapped lines (2026-12-27).
+     A negative indent, not hanging-punctuation, which only Safari has (and
+     using both would hang it twice there). 0.42em is the measured width of
+     the italic serif “ at 18px (7.15 to 7.63px with kerning), so the word
+     lands within 0.3px of the edge. */
+  text-indent: -0.42em;
 }
 
-/* ---- questions ---- */
-.connect-faq {
-  margin: var(--space-sm) auto 0;
-  max-width: 48rem;
-}
-.connect-faq details {
-  border-bottom: var(--rule-w) solid var(--color-border-strong);
-}
-.connect-faq summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 3.5rem;
-  padding-block: 0.75rem;
-  cursor: pointer;
-  list-style: none;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--color-ink);
-}
-.connect-faq summary::-webkit-details-marker {
-  display: none;
-}
-.connect-faq summary:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.connect-faq summary svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-muted);
-  transition: transform var(--dur-short) var(--ease-out);
-}
-.connect-faq details[open] summary svg {
-  transform: rotate(180deg);
-}
-.connect-faq p {
-  margin: 0;
-  padding-bottom: 1.25rem;
-  max-width: var(--measure);
-  line-height: 1.65;
-  color: var(--color-ink-2);
-}
+/* ---- questions ----
+   The list's rules are shared with the homepage FAQ: `.faq-list` in
+   globals.css (2026-12-27). */
 
 /* ---- closing band ---- */
 .connect-band {
@@ -788,6 +888,12 @@
 }
 .connect-band .connect-h2 {
   color: var(--color-band-ink);
+}
+/* The band's one way on: to the steps, where the app is chosen (2026-12-27).
+   The hero and the steps already list the five apps. */
+.connect-band__btn {
+  margin-top: var(--space-md);
+  white-space: nowrap;
 }
 
 @media (min-width: 40rem) {
@@ -814,7 +920,6 @@
   }
   .connect-block {
     margin-top: 5.5rem;
-    scroll-margin-top: var(--space-lg);
   }
 }
 @media (min-width: 64rem) {
@@ -822,8 +927,6 @@
     grid-template-columns: 14rem minmax(0, 1fr) 14rem;
     gap: var(--space-lg) var(--space-md);
     align-items: center;
-    /* As wide as the page allows, past the text column. */
-    margin-inline: calc(-1 * clamp(0rem, (100vw - 74rem) / 2, 3rem));
   }
   .connect-intro {
     grid-column: 2;
@@ -853,8 +956,8 @@
     width: 2rem;
     height: 2rem;
   }
-  /* The fifth has no neighbour, so it takes the row. */
-  .connect-jump:last-child {
+  /* An odd last one has no neighbour, so it takes the row. */
+  .connect-jump:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }

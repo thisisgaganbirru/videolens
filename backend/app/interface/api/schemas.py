@@ -245,12 +245,15 @@ class EntitlementResponse(BaseModel):
 
 class SavedHistoryResponse(BaseModel):
     """Server-side saved history (docs/backend/saved-history.md). `saving`:
-    new runs are saved (the account is on the paid plan now). `expires_at`:
-    the paid plan ended and the saved runs are removed for good at this time
-    (null while paid, and when there is nothing to remove)."""
+    new runs are saved. `limit`: how many a free account keeps, newest first,
+    and `used` how many it has now (both null on the paid plan, which has no
+    limit). `expires_at`: the paid plan ended, and at this time all but the
+    newest `limit` runs are removed for good (null otherwise)."""
 
     saving: bool = False
     expires_at: Optional[datetime] = None
+    limit: Optional[int] = None
+    used: Optional[int] = None
 
 
 class AccountResponse(BaseModel):

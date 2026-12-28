@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
@@ -14,6 +16,7 @@ from ...domain.entities import (
     ReleaseIndex,
     Run,
     SavedHistoryStatus,
+    SavedRunFilter,
     SavedRunSource,
 )
 from ...domain.errors import WebhookSignatureError
@@ -23,6 +26,7 @@ from .dependencies import (
     get_principal,
     get_run_creator,
     get_signed_in_principal,
+    require_history_reader,
     require_person,
     require_person_even_if_deleted,
 )
@@ -348,7 +352,9 @@ async def me(request: Request, principal: Principal = Depends(get_signed_in_prin
 
 
 def _saved_history(status: SavedHistoryStatus) -> SavedHistoryResponse:
-    return SavedHistoryResponse(saving=status.saving, expires_at=status.expires_at)
+    return SavedHistoryResponse(
+        saving=status.saving, expires_at=status.expires_at, limit=status.limit, used=status.used
+    )
 
 
 @router.delete("/api/me", response_model=AccountDeletionResponse)
@@ -379,9 +385,9 @@ async def restore_me(
 
 
 # ----------------------------------------------------------- saved history
-# docs/backend/saved-history.md. A paid account's results, saved by the
-# worker; a signed-in session only (`require_person`), always the caller's
-# own account. Readable and deletable in the post-cancel window too.
+# docs/backend/saved-history.md. A signed-in account's results, saved by the
+# worker. The person or an app they connected may read them, only the person
+# (`require_person`) may delete, always the caller's own account. Readable and deletable in the post-cancel window too.
 
 
 def _source(source: SavedRunSource) -> SavedRunSourceResponse:
@@ -395,17 +401,26 @@ async def list_history(
     request: Request,
     limit: int = Query(default=20, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=200),
-    principal: Principal = Depends(require_person),
+    source: SavedRunFilter = Query(default=SavedRunFilter.ALL),
+    q: str | None = Query(default=None, max_length=200),
+    sort: Literal["newest", "oldest"] = Query(default="newest"),
+    principal: Principal = Depends(require_history_reader),
 ) -> SavedRunListResponse:
-    """The caller's saved runs, newest first, light fields only. A free
-    account that never paid gets `items: []` and `saving: false`; in the
-    post-cancel window `expires_at` says when they go."""
+    """The caller's saved runs, newest first unless `sort` says otherwise,
+    light fields only. `source` and `q` narrow the whole list, not one page
+    of it; send them again with each `cursor`. A free
+    account keeps its newest `limit` runs and `used` says how many it has; in
+    the post-cancel window `expires_at` says when the ones past that go."""
     queries = container.saved_history_queries
     status = await queries.status(principal)
-    page = await queries.list(principal, limit=limit, cursor=cursor)
+    page = await queries.list(
+        principal, limit=limit, cursor=cursor, source=source, search=q, oldest_first=sort == "oldest"
+    )
     return SavedRunListResponse(
         saving=status.saving,
         expires_at=status.expires_at,
+        limit=status.limit,
+        used=status.used,
         items=[
             SavedRunSummaryResponse(
                 run_id=item.run_id,
@@ -425,7 +440,7 @@ async def list_history(
 @router.get("/api/history/{run_id}", response_model=SavedRunResponse)
 @limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
 async def get_history_run(
-    request: Request, run_id: str, principal: Principal = Depends(require_person)
+    request: Request, run_id: str, principal: Principal = Depends(require_history_reader)
 ) -> SavedRunResponse:
     """One saved run in full (transcript, notes, on-screen text). 404 when
     the caller's account has no saved run with that id."""

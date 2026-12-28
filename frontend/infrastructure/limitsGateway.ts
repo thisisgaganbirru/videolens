@@ -21,7 +21,7 @@ import { API_BASE_URL } from "./apiBase";
    (signed_in_byok to the body's own standard), so a half-readable answer can
    never advertise more than the server is known to allow. */
 
-const UNREACHABLE = "Can't reach the server. It may be offline, or your connection dropped.";
+const UNREACHABLE = "Can’t reach the server. It may be offline, or your connection dropped.";
 const UNREADABLE = "The server replied with something this app could not read.";
 
 function positive(value: unknown): number | null {

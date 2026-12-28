@@ -863,9 +863,44 @@ class PendingAccountPurge:
     external_id: str
 
 
+class SavedRunFilter(str, Enum):
+    """Where a saved run came from, as History's filter bar names it."""
+
+    ALL = "all"
+    INSTAGRAM = "instagram"
+    TIKTOK = "tiktok"
+    YOUTUBE = "youtube"
+    FILES = "files"
+
+
+# An upload's platform when the row has no `source_kind` to say "file".
+UPLOAD_PLATFORMS = ("audio_file", "video_file")
+
+
+@dataclass(frozen=True)
+class SavedRunView:
+    """Which of an account's saved runs a list asks for, and in what order.
+    `terms` are lower-case; every one must appear in the title or the summary
+    snippet. The default is everything, newest first."""
+
+    source: SavedRunFilter = SavedRunFilter.ALL
+    terms: tuple[str, ...] = ()
+    oldest_first: bool = False
+
+    def matches(self, *, title: str, summary_snippet: Optional[str], source: "SavedRunSource") -> bool:
+        if self.source is SavedRunFilter.FILES:
+            if source.source_kind != "file" and source.platform not in UPLOAD_PLATFORMS:
+                return False
+        elif self.source is not SavedRunFilter.ALL and source.platform != self.source.value:
+            return False
+        text = f"{title}\n{summary_snippet or ''}".lower()
+        return all(term in text for term in self.terms)
+
+
 @dataclass(frozen=True)
 class SavedRunCursor:
-    """Keyset position: list rows strictly older than this one."""
+    """Keyset position: list the rows strictly after this one in the order
+    asked for (older ones, or newer ones when the oldest come first)."""
 
     created_at: datetime
     saved_id: str
@@ -879,10 +914,13 @@ class SavedRunPage:
 
 @dataclass(frozen=True)
 class SavedHistoryStatus:
-    """Whether new runs are being saved (`saving`: the account is on the
-    paid plan now) and, once the paid plan ended, when the saved runs are
-    removed for good (`expires_at`). Both off for a free account that never
-    paid, and on a deployment with no database or billing."""
+    """Whether new runs are being saved (`saving`). `limit` is how many a
+    free account keeps, newest first, and `used` how many it has; both None
+    on the paid plan, which has no limit. Once a paid plan ended,
+    `expires_at` is when the runs past `limit` are removed for good. All off
+    on a deployment with no database or billing."""
 
     saving: bool = False
     expires_at: Optional[datetime] = None
+    limit: Optional[int] = None
+    used: Optional[int] = None
