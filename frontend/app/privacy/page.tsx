@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { socialCard } from "@/infrastructure/socialCard";
 import ContactLink from "@/components/ContactLink";
 import LegalShell, { LegalSection } from "@/components/LegalShell";
+import RouteLink from "@/components/RouteLink";
 import { CONTACT_EMAIL } from "@/components/contactAddress";
 
 const DESCRIPTION =
@@ -43,7 +44,7 @@ export default function PrivacyPage() {
           <>Clearing this site’s data in your browser removes it. Your browser may also clear it on its own: Safari, for example, can remove it after seven days without a visit unless VideoLens is added to your Home Screen.</>,
         ]}
       />
-      {/* Draft for the owner's legal review (docs/frontend/saved-history.md). */}
+      {/* 50 runs and 30 days: wording approved by the owner, 2026-12-27 (docs/frontend/saved-history.md). */}
       <LegalSection
         heading="Runs saved to your account"
         paragraphs={[
@@ -51,6 +52,18 @@ export default function PrivacyPage() {
           <>A free account keeps your 50 most recent saved runs; when a newer one is saved, the oldest is deleted. Plus keeps all of them. When a Plus plan ends, everything stays for 30 days, and after that only the 50 most recent are kept. If you subscribe again within those 30 days, they all stay.</>,
           <>You can delete saved runs yourself at any time under History, one at a time or all at once. They are also deleted when the deletion of your account completes.</>,
           <>Runs made while signed out are not saved to an account, and neither are runs a free account made before we started saving them. Those stay only in the browser that made them.</>,
+        ]}
+      />
+      {/* Draft for the owner's legal review. Follows what the online MCP server
+          and the API allow (docs/mcp-online.md, "What a connected app gets"). */}
+      <LegalSection
+        heading="AI apps you connect"
+        paragraphs={[
+          <>You can connect an AI app, such as Claude, to your VideoLens account. Nothing is shared until you press Connect. A connected app can analyze the links you ask it about and gets the full result: the transcript, on-screen text, summary and notes and, if it asks for them, pictures from the video or post. It can also list the runs your connected apps made in the last hour (their titles, summaries and status) and look up reels from public Instagram business and creator accounts.</>,
+          <>The app receives your email address. If you signed in with Google, it can also receive your name and the link to your profile picture.</>,
+          <>It can’t see the runs you make on this website or in our app, your saved runs, your Gemini key or your payment details, and it can’t change your plan, create API keys or delete your account. The runs it makes are saved to your account like your other runs.</>,
+          <>What an app has received is handled under its own provider’s policy, and we can’t take it back. You can disconnect an app on the <RouteLink className="text-link" href="/mcp">MCP page</RouteLink>; it can take up to an hour to lose access. Removing VideoLens inside the app does not end the access here.</>,
+          <>An API key you give to an app or script lets it start runs, read the results of runs made with that key for about an hour, and see your plan and how many runs you have left. It works until you revoke it under Account.</>,
         ]}
       />
       <LegalSection heading="Your own Gemini key">

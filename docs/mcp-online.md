@@ -39,6 +39,14 @@ Anyone can register an app with Supabase under any name, "Claude" included, so t
 
 The list protects people who use our page. A Supabase access token also works on Supabase's own user endpoints, which is why it is kept this short.
 
+### What a connected app gets
+
+Privacy says this under "AI apps you connect". Change both when a tool or the token changes.
+
+- Through the tools: full results of the runs it makes, their pictures on request, the last hour's runs of `mcp:<account_id>` (every connected app of the account, never the website's), and public Instagram reel lists.
+- Through the token itself: the email address, and Supabase's `user_metadata`, which for a Google sign-in holds the name and picture link (Supabase's OAuth docs show the claim; not checked on a real token). The approval page names only the email.
+- Never: saved history, runs made on the website, the Gemini key, billing. Its own runs are saved to the account.
+
 ### Showing what is connected
 
 `/mcp` and Account tell a signed-in person which apps they have already allowed, instead of asking them to connect again (owner, 2026-12-27). `application/useConnectedApps.ts` asks Supabase (`auth.oauth.listGrants`, behind `AuthSession.allowedApps`), which lists approvals that have not been revoked.
@@ -85,7 +93,7 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - Retry memory is per process. After a redeploy, "call again" for a video still being analyzed starts a new run.
 - Supabase's OAuth server is in beta.
 - The image is not in the Grype scan; `npm audit` in the `mcp` CI job covers its packages, and the Alpine floors are copied from the frontend's.
-- Before production: the privacy page should say what a connected app gets. The three steps on `/mcp` are still the local install; the online version is in its questions (`frontend/connect-page.md`).
+- Before production: the three steps on `/mcp` are still the local install; the online version is in its questions (`frontend/connect-page.md`).
 
 ## Tests
 
@@ -100,3 +108,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (UX audit thread) · merged into the UX audit branch: this page's own card and sheet replace the short-lived `.consent-page` column, whose styles are removed from globals.css
 - 2026-12-27 · Claude (connected apps thread) · `/mcp` and Account show the apps an account has already allowed (`useConnectedApps`, `AuthSession.allowedApps`)
 - 2026-12-27 · Claude (connected apps thread) · Disconnect on `/mcp`, and `NEXT_PUBLIC_MCP_URL` as the last setup step
+- 2026-12-27 · Claude (project thread) · "What a connected app gets", and the Privacy section that says it
