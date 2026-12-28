@@ -374,10 +374,16 @@ class SavedHistory:
         return removed
 
 
+# Each word is one more text match against every saved run of the account.
+MAX_SEARCH_TERMS = 10
+
+
 def search_terms(search: str | None) -> tuple[str, ...]:
-    """What was typed, as distinct lower-case words. A NUL is dropped:
-    Postgres refuses one in text, and no saved run contains it."""
-    return tuple(dict.fromkeys((search or "").replace("\x00", " ").lower().split()))
+    """What was typed, as distinct lower-case words, the first
+    `MAX_SEARCH_TERMS` of them. A NUL is dropped: Postgres refuses one in
+    text, and no saved run contains it."""
+    words = dict.fromkeys((search or "").replace("\x00", " ").lower().split())
+    return tuple(words)[:MAX_SEARCH_TERMS]
 
 
 class SavedHistoryQueries:
