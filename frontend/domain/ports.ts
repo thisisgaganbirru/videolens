@@ -7,6 +7,7 @@ import type {
   AccountResponse,
   SavedRunDetail,
   SavedRunPage,
+  SavedRunView,
   BillingInterval,
   BillingStatus,
   ApiKeyCreated,
@@ -35,7 +36,9 @@ export type AsOwner<T> = T & { owner: string | null };
 export type CreatedRun = AsOwner<RunCreateResponse> & { byok: boolean };
 
 export interface RunsGateway {
-  /** `signal` aborts the upload (cancel, or the screen going away). */
+  /** `signal` aborts the upload (cancel, or the screen going away). Calling
+   *  again with the same source after a call that got no answer returns the
+   *  run the first one started, if it did, so its status may be any. */
   createRun(source: MediaSource, signal?: AbortSignal): Promise<CreatedRun>;
   getRun(runId: string): Promise<RunStatusResponse>;
   listRuns(): Promise<AsOwner<RunListResponse>>;
@@ -102,9 +105,26 @@ export interface ActiveRunStore {
   clear(): void;
 }
 
+/** What this browser remembers about the stored key, beside the key itself.
+ *  Never sent anywhere. */
+export interface ApiKeyInfo {
+  /** The person's own label for it; "" when they gave none. */
+  name: string;
+  /** Google refused this key on the last run that used it. */
+  refused: boolean;
+}
+
 export interface ApiKeyStore {
   get(): string;
-  set(apiKey: string): void;
+  /** Saves the key, or removes it (and its info) when blank. A saved key
+   *  starts with nothing known against it; `name` is kept when omitted. */
+  set(apiKey: string, name?: string): void;
+  /** Same object until something changes, so it can be a store snapshot. */
+  info(): ApiKeyInfo;
+  rename(name: string): void;
+  /** How a run made on the person's own key ended. Ignored for a run started
+   *  before the stored key was saved: that run used an earlier key. */
+  noteOutcome(outcome: { startedAt: string; refused: boolean }): void;
   /** Notifies after the stored key changes — from this tab (the API key page
    *  saving or removing it) or another. The free-run banner listens, so it
    *  disappears the moment a key is saved. Returns unsubscribe. */
@@ -181,6 +201,16 @@ export interface UpdateDismissalStore {
   /** The dismissed build's `versionCode`, or null. */
   dismissedCode(): number | null;
   dismiss(versionCode: number): void;
+}
+
+/** How History lays its runs out: pictures in a grid, or one line a run. */
+export type HistoryLayout = "grid" | "list";
+
+/** The layout this device last chose. Best-effort: unreadable storage reads
+ *  as the grid. */
+export interface HistoryLayoutStore {
+  read(): HistoryLayout;
+  write(layout: HistoryLayout): void;
 }
 
 /**
@@ -402,10 +432,32 @@ export interface AuthSession {
    *  access token until it expires (the API verifies tokens by JWKS only),
    *  and VideoLens API keys are not touched. */
   signOutEverywhere(): Promise<void>;
+  /** What an app (Claude) asks for when it sends the signed-in person here to
+   *  connect their account, by the id in the address. Once they have agreed
+   *  to the same app before, it is only where to send them back. Rejects with
+   *  `AuthFlowError`; `unknown` covers an id that is used up or expired. */
+  connectionRequest(id: string): Promise<ConnectionRequest>;
+  /** Records the person's answer and resolves to where to send them back. */
+  answerConnection(id: string, allow: boolean): Promise<string>;
+  /** The apps this person has allowed to use their account and not taken it
+   *  back from, newest first. An approval, not activity: the provider cannot
+   *  say whether the app still uses it. Rejects with `AuthFlowError`. */
+  allowedApps(): Promise<AllowedApp[]>;
+  /** Takes back one approval, by its `id`. The app cannot renew its access
+   *  from then on; an access token it already holds works until it expires
+   *  (up to an hour). Rejects with `AuthFlowError`. */
+  disallowApp(id: string): Promise<void>;
   /** Called whenever the session changes (sign-in, sign-out, a token
    *  refresh, another tab). Returns unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
+
+/** `returnTo` is the app's address the answer goes to; `appName` is what the
+ *  app calls itself, which nobody has checked. */
+export type ConnectionRequest = { agreed: boolean; returnTo: string; appName: string | null };
+
+/** `name` is what the app calls itself; `allowedAt` is an ISO instant. */
+export type AllowedApp = { id: string; name: string; allowedAt: string };
 
 /** How a provider redirect (Google sign-in) came back. `id` tells one answer
  *  from the next, so a screen acts on each once. */
@@ -502,8 +554,10 @@ export interface AccountGateway {
  *  Signed-in sessions only (401 anonymous, 403 an API key, 410 a held
  *  account). An older backend answers 404 to all of it. */
 export interface SavedHistoryGateway {
-  /** `GET /api/history?limit=&cursor=`, newest first. */
-  list(limit: number, cursor: string | null): Promise<SavedRunPage>;
+  /** `GET /api/history?limit=&cursor=`, newest first, or the runs `view`
+   *  asks for (`&source=&q=&sort=`; the same view with every cursor). An
+   *  older backend ignores a view and answers with everything. */
+  list(limit: number, cursor: string | null, view?: SavedRunView): Promise<SavedRunPage>;
   /** `GET /api/history/{run_id}`; `ApiError` 404 when it is not saved. */
   get(runId: string): Promise<SavedRunDetail>;
   /** `DELETE /api/history/{run_id}`; 204. */

@@ -3,7 +3,13 @@ FastAPI (docs/backend/saved-history.md). Identity, billing and saved runs
 are in-memory; the bearer token is whatever the fake verifier says."""
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import time
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -17,6 +23,7 @@ from app.application.identify_caller import IdentifyCallerUseCase
 from app.application.saved_history import SavedHistory, SavedHistoryQueries
 from app.container import container
 from app.domain.entities import SavedRun, SavedRunSource, SubscriptionSnapshot
+from app.infrastructure.auth.mcp_assertions import HmacMcpAssertions
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.account_directory import InMemoryAccountDirectory
 from app.infrastructure.persistence.api_key_repository import InMemoryApiKeyRepository
@@ -25,10 +32,19 @@ from app.infrastructure.persistence.run_repository import RunStore
 from app.infrastructure.persistence.saved_run_repository import InMemorySavedRuns
 from app.interface.api.app import app
 
-SETTINGS = Settings(_env_file=None, gemini_api_key="k")
+MCP_SECRET = "s" * 40
+SETTINGS = Settings(_env_file=None, gemini_api_key="k", mcp_service_secret=MCP_SECRET)
 TOKEN = {"Authorization": "Bearer eyJhbGciOi.payload.signature"}
 ANON = {"X-Client-ID": "test-client-0123456789"}
 NOW = datetime.now(timezone.utc)
+
+
+def _connected_app(subject: str) -> dict:
+    """The online MCP server's headers for a person (`mcp/src/online/assertion.ts`)."""
+    claims = json.dumps({"sub": subject, "exp": int(time.time()) + 60}).encode()
+    signed = "vl_mcp_" + base64.urlsafe_b64encode(claims).rstrip(b"=").decode()
+    digest = hmac.new(MCP_SECRET.encode(), signed.encode(), hashlib.sha256).digest()
+    return {"Authorization": f"Bearer {signed}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"}
 
 
 class FakeTokenVerifier:
@@ -82,10 +98,11 @@ class HistoryRoutesTests(unittest.TestCase):
             extra_runs_monthly_cap=200,
         )
         self.saved = InMemorySavedRuns(SETTINGS, accounts=self.accounts)
-        history = SavedHistory(runs=RunStore(SETTINGS), saved_runs=self.saved, plans=plans)
+        history = SavedHistory(runs=RunStore(SETTINGS), saved_runs=self.saved, plans=plans, free_limit=50)
         replacements = {
             "identify_caller_use_case": IdentifyCallerUseCase(
-                accounts=self.accounts, api_keys=keys, verifier=self.verifier, allow_anonymous=True
+                accounts=self.accounts, api_keys=keys, verifier=self.verifier, allow_anonymous=True,
+                mcp=HmacMcpAssertions(SETTINGS),
             ),
             "get_account_use_case": GetAccountUseCase(
                 accounts=self.accounts,
@@ -132,12 +149,45 @@ class HistoryRoutesTests(unittest.TestCase):
                 self.assertEqual(getattr(self.client, method)(path, headers=ANON).status_code, 401)
                 self.assertEqual(getattr(self.client, method)(path, headers={"X-Api-Key": secret}).status_code, 403)
 
-    def test_a_free_account_gets_an_empty_list_and_saving_false(self) -> None:
+    def test_a_connected_app_reads_its_own_persons_history_and_deletes_nothing(self) -> None:
+        self._save(self.account_id, "mine", minutes_ago=5)
+        self._save(self.account_id, "mine-too")
+        self._save("someone-else", "theirs")
+        connected = _connected_app("user-123")
+        found = self.client.get("/api/history?q=too", headers=connected)
+        self.assertEqual([i["run_id"] for i in found.json()["items"]], ["mine-too"], found.text)
+        opened = self.client.get("/api/history/mine", headers=connected)
+        self.assertEqual(opened.json()["result"]["transcript"], "Words", opened.text)
+        self.assertEqual(self.client.get("/api/history/theirs", headers=connected).status_code, 404)
+
+        stranger = _connected_app("user-456")
+        self.assertEqual(self.client.get("/api/history", headers=stranger).json()["items"], [])
+        self.assertEqual(self.client.get("/api/history/mine", headers=stranger).status_code, 404)
+
+        for path in ("/api/history", "/api/history/mine", "/api/me"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.delete(path, headers=connected).status_code, 403)
+        self.assertEqual(self.client.get("/api/history", headers=TOKEN).json()["used"], 2)
+
+    def test_a_free_account_reads_its_own_runs_and_its_limit(self) -> None:
         response = self.client.get("/api/history", headers=TOKEN)
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json(), {"saving": False, "expires_at": None, "items": [], "next_cursor": None})
+        standing = {"saving": True, "expires_at": None, "limit": 50, "used": 0}
+        self.assertEqual(response.json(), {**standing, "items": [], "next_cursor": None})
         me = self.client.get("/api/me", headers=TOKEN).json()
-        self.assertEqual(me["saved_history"], {"saving": False, "expires_at": None})
+        self.assertEqual(me["saved_history"], standing)
+
+        self._save(self.account_id, "mine", minutes_ago=5)
+        self._save(self.account_id, "mine-too")
+        self._save("someone-else", "theirs")
+        body = self.client.get("/api/history", headers=TOKEN).json()
+        self.assertEqual((body["used"], [i["run_id"] for i in body["items"]]), (2, ["mine-too", "mine"]))
+        found = self.client.get("/api/history?q=too&source=youtube&sort=oldest", headers=TOKEN).json()
+        self.assertEqual(([i["run_id"] for i in found["items"]], found["used"]), (["mine-too"], 2))
+        self.assertEqual(self.client.get("/api/history/theirs", headers=TOKEN).status_code, 404)
+        self.assertEqual(self.client.delete("/api/history/theirs", headers=TOKEN).status_code, 404)
+        self.assertEqual(self.client.delete("/api/history/mine", headers=TOKEN).status_code, 204)
+        self.assertEqual(self.client.get("/api/history", headers=TOKEN).json()["used"], 1)
 
     def test_a_paid_account_lists_pages_gets_and_deletes(self) -> None:
         self._subscribe()
@@ -148,6 +198,7 @@ class HistoryRoutesTests(unittest.TestCase):
 
         first = self.client.get("/api/history?limit=2", headers=TOKEN).json()
         self.assertTrue(first["saving"])
+        self.assertEqual((first["limit"], first["used"]), (None, None))
         self.assertEqual([i["run_id"] for i in first["items"]], ["run-0", "run-1"])
         item = first["items"][0]
         self.assertEqual(item["title"], "Title run-0")
@@ -168,6 +219,35 @@ class HistoryRoutesTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/history/theirs", headers=TOKEN).status_code, 404)
         self.assertEqual(self.client.delete("/api/history", headers=TOKEN).json(), {"deleted": 2})
         self.assertEqual(self._run(self.saved.count("someone-else")), 1)
+
+    def test_the_list_filters_searches_and_sorts_past_the_first_page(self) -> None:
+        self._subscribe()
+        for index in range(4):
+            self._save(self.account_id, f"run-{index}", minutes_ago=index)
+        upload = replace(
+            _saved(self.account_id, "upload", minutes_ago=60),
+            title="Voice memo",
+            source=SavedRunSource(source_kind="file", platform="audio_file"),
+        )
+        self._run(self.saved.save(upload))
+
+        def ids(query: str) -> list[str]:
+            response = self.client.get(f"/api/history?{query}", headers=TOKEN)
+            self.assertEqual(response.status_code, 200, response.text)
+            return [item["run_id"] for item in response.json()["items"]]
+
+        self.assertEqual(ids("limit=2&source=files"), ["upload"])
+        self.assertEqual(ids("limit=2&source=instagram"), [])
+        self.assertEqual(ids("limit=2&q=MEMO%20%20voice"), ["upload"])
+        self.assertEqual(ids("limit=2&q=%00"), ["run-0", "run-1"])
+        self.assertEqual(ids("limit=2&sort=oldest"), ["upload", "run-3"])
+        first = self.client.get("/api/history?limit=3&source=youtube&sort=oldest", headers=TOKEN).json()
+        self.assertEqual(
+            ids(f"limit=3&source=youtube&sort=oldest&cursor={first['next_cursor']}"), ["run-0"]
+        )
+        for bad in ("source=vimeo", "sort=title", f"q={'a' * 201}"):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.client.get(f"/api/history?{bad}", headers=TOKEN).status_code, 422)
 
     def test_the_poster_is_on_list_items_and_the_detail_as_thumbnail(self) -> None:
         self._subscribe()
@@ -191,7 +271,7 @@ class HistoryRoutesTests(unittest.TestCase):
         self._run(self.saved.arm_expiry(self.account_id, expires))
 
         body = self.client.get("/api/history", headers=TOKEN).json()
-        self.assertFalse(body["saving"])
+        self.assertEqual((body["saving"], body["limit"], body["used"]), (True, 50, 1))
         self.assertEqual([i["run_id"] for i in body["items"]], ["run-1"])
         self.assertEqual(datetime.fromisoformat(body["expires_at"].replace("Z", "+00:00")), expires)
         me = self.client.get("/api/me", headers=TOKEN).json()["saved_history"]

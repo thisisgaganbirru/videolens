@@ -487,9 +487,9 @@ class _Pipeline:
             extra_runs=billing.extra_runs,
         )
 
-    async def intake(self, key: str | None = None) -> str:
+    async def intake(self, key: str | None = None, method: AuthMethod = AuthMethod.TOKEN) -> str:
         run = await self.create.execute(
-            principal=_person(),
+            principal=_person(method=method),
             accept_terms=True,
             file=None,
             url=URL,
@@ -577,6 +577,27 @@ class PaidAdmissionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ExtraRunsCapReachedError) as caught:
             await self.pipeline.intake()
         self.assertEqual(caught.exception.limit, 2)
+
+    async def test_the_online_mcp_server_is_never_billed(self) -> None:
+        for _ in range(self.billing.plans.paid_runs_per_day):
+            await self.pipeline.intake(None, AuthMethod.MCP)
+        with self.assertRaises(FreeRunsExhaustedError):
+            await self.pipeline.intake(None, AuthMethod.MCP)
+        self.assertEqual(await self.billing.ledger.count(ACCOUNT, "2026-11"), 0)
+
+    async def test_an_api_key_stops_at_the_included_runs_and_is_never_billed(self) -> None:
+        included = self.billing.plans.paid_runs_per_day
+        for number in range(included):
+            await self.pipeline.intake("user-key" if number % 2 else None, AuthMethod.API_KEY)
+        for key in ("user-key", None):
+            with self.assertRaises(FreeRunsExhaustedError) as caught:
+                await self.pipeline.intake(key, AuthMethod.API_KEY)
+            self.assertEqual((caught.exception.limit, caught.exception.used), (included, included))
+            self.assertEqual(str(caught.exception), "You have used today's Plus runs. Come back tomorrow.")
+        self.assertEqual(await self.billing.ledger.count(ACCOUNT, "2026-11"), 0)
+        # The person in the app still goes on to extra runs, as before.
+        run_id = await self.pipeline.intake()
+        self.assertEqual(self.billing.ledger.state(run_id), HELD)
 
     async def test_byok_is_never_counted_or_billed(self) -> None:
         for _ in range(5):

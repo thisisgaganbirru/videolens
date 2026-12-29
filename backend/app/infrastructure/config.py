@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # only, no extra call. "off": no links (the notes' markers are still
     # removed).
     resource_links: Literal["off", "search", "verified"] = "verified"
+    # How a YouTube link is analyzed (docs/backend/youtube-links.md).
+    # "gemini": Gemini opens the public video itself, and the download is the
+    # fallback. "download": always download, as before.
+    youtube_links: Literal["gemini", "download"] = "gemini"
     # At most this many resources a run are looked up; the rest get search
     # links. Bounds the grounded queries (billed per query) and the checks.
     resource_links_max: int = Field(default=10, ge=0, le=25)
@@ -189,6 +193,9 @@ class Settings(BaseSettings):
     auth_jwks_url: str = ""
     auth_issuer: str = ""
     auth_audience: str = ""
+    # Shared with the online MCP server only (docs/mcp-online.md): it signs
+    # who it is calling for. Blank = that server is refused.
+    mcp_service_secret: str = ""
     allow_anonymous: bool = True
 
     # Accounts, workspaces, members and API keys. Blank = no database: the
@@ -235,10 +242,15 @@ class Settings(BaseSettings):
     # /app?view=account&billing=success|cancel.
     billing_return_origin: str = ""
     # Shared-key runs included per UTC day on the paid plan (owner decision
-    # 2026-11-14: 30 a day; it was PAID_RUNS_PER_MONTH=100, which is no
+    # 2026-12-26: 60 a day, was 30. The older PAID_RUNS_PER_MONTH is no
     # longer read). Counted on the account's daily row, the same one the
     # free plan uses. Runs past it are extra runs, billed after success.
-    paid_runs_per_day: int = 30
+    paid_runs_per_day: int = 60
+    # Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
+    # At least PAID_RUNS_PER_DAY, so the hourly limit never stands between a paid
+    # account and its included runs. A value at or below RATE_LIMIT_PER_HOUR
+    # means RATE_LIMIT_PER_HOUR: the paid plan is never the slower one.
+    paid_rate_limit_per_hour: int = 60
     # Media limits on the paid plan, with or without the person's own key.
     # <= 0 = the SIGNED_IN_BYOK_* values; never below the standard limits.
     paid_max_duration_seconds: int = 0
@@ -246,9 +258,12 @@ class Settings(BaseSettings):
     # Safety net on extra runs per account per UTC month: past it a paid run
     # is refused (402 extra_runs_cap) instead of growing the bill. <= 0 = no cap.
     paid_extra_runs_monthly_cap: int = 200
-    # Saved history (docs/backend/saved-history.md). A paid account's run
-    # results are saved on the server; once its paid plan ends they stay
-    # readable and deletable this many days, then are removed for good.
+    # Saved history (docs/backend/saved-history.md). A signed-in account's
+    # run results are saved on the server: every one on the paid plan, the
+    # newest FREE_SAVED_RUNS on the free plan. <= 0 = free runs are not saved.
+    free_saved_runs: int = 50
+    # Once a paid plan ends everything it saved stays readable and deletable
+    # this many days, then all but the newest FREE_SAVED_RUNS are removed.
     paid_saved_runs_grace_days: int = 30
     # Largest result one saved run may store, in bytes of JSON. Over it the
     # segment lists are dropped first; a result still over it is not saved

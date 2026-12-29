@@ -102,9 +102,9 @@ Source of truth: `design/shots/HistoryA.png`, `HistoryADark.png`,
 
 - **Header**: `h1.history-title` "History" in Newsreader (36→48px; shares the `.view-title` rule with API key, Releases and the legal pages since Phase 4), lede
   "Your last {HISTORY_LIMIT} runs, saved in this browser. Not synced." (since 2026-11-14, UX fix spec batch d)
-- **Controls** (populated state only): filter pills All / Instagram / TikTok /
-  YouTube / Files (`button[aria-pressed]` in a `role="group"`; active = filled
-  ink pill), search (`input[type=search].field.field-pill`, matches title +
+- **Controls** (populated state only): filter tabs All / Instagram / TikTok /
+  YouTube / Files (`button[aria-pressed]` in a `role="group"`; active = ink with an
+  underline), search (`input[type=search].field.field-pill`, matches title +
   `summary_snippet`, every whitespace term must match), sort (native `<select>`
   styled as a pill: Newest / Oldest). From 48rem: pills left, search (260px) +
   sort right. Phone (below 48rem, Phase 4): search alone, full width, on its own
@@ -372,9 +372,56 @@ view offer "Back to History", which is `goToMainTab("history")`.
 
 ## UX fix spec, batch d (2026-11-14)
 
-- Lede: "Your last 20 runs, saved in this browser. Not synced." (`HISTORY_LIMIT`), on every state.
+- Lede: "Your last 20 runs, saved in this browser. Not synced." (`HISTORY_LIMIT`), on every state. Signed in without saved history: "Your last 20 runs on this device." (owner, 2026-12-27).
 - The empty state and the storage state's "Analyze a video" is the filled `btn btn-primary` (the one way forward); "Show all runs" and the read-failure "Try again" stay outline.
 - Measured: below the lede the populated grid is unchanged at 320, 412 and 1280 (every control, label and poster at the same offset from the lede's bottom); at 412 the lede is now one line, so the grid starts 24px higher.
+
+## Latest run first, grid or list (2026-12-27)
+
+The owner's choice from drawn options. Both Histories (this browser's runs
+and a Plus account's) use the same parts, all in `HistoryPanel.tsx`.
+
+- **`LatestRun`**: the run that finished last, on a large card with its picture, title,
+  summary and one "Open notes" button. The whole card presses that button
+  (its `::after` covers the card, so `.btn`'s own `:active` transform is off
+  there: it would pull the cover away mid-press). Only while everything is
+  shown newest first; under a filter, a search or "Oldest" the page is just
+  the runs. Runs still going (there can be several) and failed ones stay
+  below; a run takes the card only when it finishes (owner, 2026-12-27), so
+  the card is never empty and never leaves while something is processing.
+  "Last" is `finished_at`, the time this browser saw the run finish. Runs it
+  learns of together share one time, and then (as for older records and
+  another device's saved runs, which have none) the start time decides. The
+  runs below stay in start order.
+- **Runs still going** (`useFollowUnfinished`, `followUnfinished`): while
+  History is on screen it asks the server about each of them every 5 seconds or slower
+  (not while the tab is hidden), because Analyze watches one run at most and
+  stops at "Stop watching". Without it a card read "Processing" until a
+  reload.
+- **`Runs`**: the rest, without the run on the card. As a **grid** they are
+  one unbroken `.poster-grid` with no day headings (each card has its date).
+  As a **list** (`data-layout="list"`) they are rows under the day headings,
+  with platform, length or state, and date as words (`.run-facts`).
+- **The switch** (`LayoutSwitch`): two buttons from 40rem up, one button that
+  goes to the other layout below it. Kept per device in localStorage
+  (`videolens-history-layout`, `HistoryLayoutStore`, `useHistoryLayout`).
+- **Filter kept**: opening a run remembers the filter, search and sort until
+  History next mounts, for the same person, in memory only (`leftFor`).
+- **Plain tabs** (the owner's pick of three drawings, replacing the white
+  card with pills): the sources are words on one line across the page, the
+  chosen one in ink with an underline on that line. No green here, so "Open
+  notes" is the only green on the page. All five fit on a phone from 320px
+  and spread across it; from 40rem they sit together at the left. With large
+  text the row scrolls sideways. Search and sort are tinted with no border.
+  The class is still `.filter-pill`.
+- **Bar width**: all controls share one row from 56rem (was 48rem).
+
+Laws of UX (owner, same day), where they changed something: with a mouse the
+bin or cross shows only on the card under the pointer or focus (Occam's
+razor); the phone card is short enough for the next runs to show under it
+(Zeigarnik); "Load more" is full width on phones (Fitts); the Plus list ends
+with "That's every saved run." instead of only "Delete all" (peak-end). A
+filter over loaded runs repaints in about 30 ms (Doherty).
 
 ## Paid saved history (2026-11-14)
 
@@ -610,6 +657,43 @@ both to null, so a record written before them loads unchanged and reads as
   (results-view.md) and Account's 7-day total (auth-sign-in.md). The poster
   grid shows nothing about tokens.
 
+## Smaller posters, summary line, one toolbar card (2026-12-27, owner)
+
+Max compared the page with a version made by Google Stitch and kept this
+grid. This section supersedes what the Phase 3 layout above says about the
+controls, the column counts, the play disc and the remove button.
+
+- **Toolbar.** Pills, search and sort sit in one `--color-surface` card
+  (`.history-controls`), the one part taken from Stitch's look. Pills are
+  borderless `--color-tint`, 36px drawn with a 44px press area; the chosen
+  one is `--color-accent`. Search and sort are filled with `--color-paper`;
+  search has a magnifier. The five filters are unchanged. On a phone the pill
+  row slides under the card's edge, not the page's. The card is a wrapping
+  flex row at every width (no grid): with large text the search and sort drop
+  to a second row from 48rem up too. The search floor is `12ch + 3rem` (icon).
+- **Grid.** 2 columns, then 4 (40rem), 5 (52rem), 6 (64rem). Pictures are
+  square below 40rem and 3:4 above; landscape runs still span two at 16:9.
+- **Summary.** `summary_snippet` under the title, clamped to two lines
+  (`.poster-summary`), and the button's `aria-describedby`. Runs without one
+  (failed, unfinished) show nothing there. Search already matched it.
+- **No play disc.** A card opens the notes, not the video. `hasNothingToPlay`
+  and `HistoryEntry.slide_kinds` existed only for the disc and are gone.
+  Audio without a picture keeps a bare waveform.
+- **Remove and delete.** The cross (and Plus's bin) is a 24px dim disc on
+  `--color-picture-scrim`, the same in both themes because it sits on the
+  picture; hover turns it surface and red. The press area is still 44px.
+- **Empty states** are centered, and "No runs yet." says that notes and the
+  transcript will appear there.
+
+- **Width.** `.history` is `--frame-content` wide, like the legal pages, so
+  the toolbar ends where the nav does beside a classic scrollbar.
+- **"Show all runs"** moves focus to the "All" pill, because the button
+  itself disappears. Not to the search field, which would open a phone's
+  keyboard over the runs.
+
+Checked with made-up runs at nine widths, text sizes up to 200%, both themes
+and the Plus page. Not checked: Safari, the installed app, real runs.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported HistoryPanel to day-grouped rows with status dots; fixed duplicate React keys on non-adjacent "Undated" groups
@@ -640,3 +724,10 @@ both to null, so a record written before them loads unchanged and reads as
 - 2026-11-27 · Claude (frontend agent) · poster drops the centre play disc for photo-only posts (`hasNothingToPlay`: all slide kinds image, or `slide_count` 1 when kinds are unknown); `HistoryEntry.slide_kinds` from the record
 - 2026-11-27 · frontend agent · `HistoryRecord.byok` (filed at submit from `CreatedRun.byok`) and `HistoryRecord.usage` (from the complete poll); store keeps usage only on `byok === true` records; no schema bump, old records read as not own-key
 - 2026-12-05 · frontend agent · slide pictures: "Never sent anywhere" reworded to "Never uploaded to the server"; a reopened run's pictures go out only in the user's own Share and Download (owner decision 2026-12-05). Doc only
+- 2026-12-27 · Claude (project thread) · toolbar card with tinted pills and green selection, smaller posters (up to 6 across), summary under the title, no play disc, quieter remove and delete, centered empty states (owner)
+- 2026-12-27 · Claude (project thread) · the filter bar is shared (`HistoryControls`, `useHistoryView`) with the saved page, see `saved-history.md` (owner)
+- 2026-12-27 · Claude (project thread) · latest run on a large card, grid or list switch, filter kept after opening a run, Laws of UX pass (owner)
+- 2026-12-27 · Claude (project thread) · the filter bar is plain tabs, no card and no green (owner)
+- 2026-12-27 · Claude (project thread) · the large card keeps the newest finished run while others are processing; History follows unfinished runs by itself; shorter line under the title when signed in (owner)
+- 2026-12-27 · Claude (project thread) · signed in, the account's saved runs show for free accounts too, with a counter in place of "Your last 20 runs on this device." (saved-history.md); that line stays only where the server saves nothing (owner)
+- 2026-12-27 · Claude (project thread) · the large card goes by finish time (`finished_at`), not start time (owner)

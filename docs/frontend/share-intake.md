@@ -56,3 +56,4 @@ A share is now destructive to what is on screen, so a *replayed* one would wipe 
 
 - 2026-08-21 · main session · moved the share listener out of UploadForm into HomeScreen (via a SharedUrlSource port/adapter and useSharedUrl), made every carrier consume-once, and fixed reset() leaving its poll running
 - 2026-11-01 · frontend agent (Phase 5c/5d) · share_target now lands on /app (legacy / redirected); added SharedUrlSource.pending() for the first-run Welcome
+- 2026-12-27 · frontend agent · note: this extractor still keeps trailing punctuation; it only prefills the field, and `parseMediaLink` (`domain/mediaLink.ts`) cleans the link on submit

@@ -58,6 +58,29 @@ class RunStatusResponse(BaseModel):
     usage: Optional[TokenUsage] = None
 
 
+class RunImageResponse(BaseModel):
+    """`index` is 1-based: a frame's place in time order, or the slide number
+    (as `screen_text_segments[].slide`). `at_seconds` is set for frames only.
+    `image` is a `data:image/jpeg;base64,...` URL (longest side <= 1000 px),
+    null for a slide whose picture could not be made."""
+
+    index: int
+    kind: Literal["image", "video"]
+    at_seconds: Optional[float] = None
+    image: Optional[str] = None
+
+
+class RunMediaResponse(BaseModel):
+    """`GET /api/runs/{run_id}/media`. `kind` is null and `images` empty until
+    `status` is "complete", for a run created without `include_media`, and
+    for one with no picture (audio, captions only)."""
+
+    run_id: str
+    status: RunStatus
+    kind: Optional[Literal["frames", "slides"]] = None
+    images: list[RunImageResponse] = []
+
+
 class RunSummary(BaseModel):
     """One history card. Every field past `created_at` is optional: runs
     stored before they existed have none of them, and the derivations live in
@@ -85,15 +108,21 @@ class MediaLimitsResponse(BaseModel):
     max_file_size_mb: int
 
 
+class PaidLimitsResponse(MediaLimitsResponse):
+    # The plan's included runs (PAID_RUNS_PER_DAY), so the upgrade copy a free
+    # account reads follows the setting instead of a number in the frontend.
+    runs_per_day: int
+
+
 class LimitsResponse(BaseModel):
     """`GET /api/limits`. The media-limit sets: `standard` for everyone,
     `signed_in_byok` for a signed-in caller who sends their own Gemini key,
     `paid` for a paid-plan account (with or without a key;
-    docs/backend/billing.md)."""
+    docs/backend/billing.md), with the plan's included runs a day."""
 
     standard: MediaLimitsResponse
     signed_in_byok: MediaLimitsResponse
-    paid: MediaLimitsResponse
+    paid: PaidLimitsResponse
 
 
 class FreeRunsResponse(BaseModel):
@@ -216,12 +245,15 @@ class EntitlementResponse(BaseModel):
 
 class SavedHistoryResponse(BaseModel):
     """Server-side saved history (docs/backend/saved-history.md). `saving`:
-    new runs are saved (the account is on the paid plan now). `expires_at`:
-    the paid plan ended and the saved runs are removed for good at this time
-    (null while paid, and when there is nothing to remove)."""
+    new runs are saved. `limit`: how many a free account keeps, newest first,
+    and `used` how many it has now (both null on the paid plan, which has no
+    limit). `expires_at`: the paid plan ended, and at this time all but the
+    newest `limit` runs are removed for good (null otherwise)."""
 
     saving: bool = False
     expires_at: Optional[datetime] = None
+    limit: Optional[int] = None
+    used: Optional[int] = None
 
 
 class AccountResponse(BaseModel):

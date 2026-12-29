@@ -1,6 +1,9 @@
 # Release notes / version log panel
 
-Shows the "Releases" tab: a list of GitHub releases for this repo, most recent first.
+Shows the "Releases" view (`/app?view=releases`): one line per released
+version, newest first. Reached from the footer, or the More sheet in the
+installed app; not in the menu since 2026-12-27. The
+current layout is "One line per version" below.
 
 **Why this comes from our own backend, not GitHub and not a static file**: the
 repo is private, and GitHub's REST API 404s (not 403s) on unauthenticated
@@ -29,6 +32,8 @@ makes.
 - `frontend/infrastructure/versionLogGateway.ts` — `FetchVersionLogGateway`, does `fetch("${API_BASE_URL}/api/releases")` and maps the endpoint's snake_case rows (`published_at`) to `VersionLogEntry`'s camelCase (`publishedAt`), so `domain/` never sees the wire shape. A body whose `releases` is not an array is rendered as empty rather than raised as an error.
 - `frontend/application/useVersionLog.ts` — fetches on mount; owns the retry (an `attempt` counter the effect is keyed on, mirroring `useRunHistory`).
 - `frontend/components/panels/VersionLogPanel.tsx` — renders loading/error/empty/list states.
+- `frontend/components/releases.ts` — pure helpers: which releases become rows, and in what order.
+- `frontend/components/releaseNotes.ts` — the plain line per version, written by hand.
 - `GET /api/releases` — the producer, documented in `../backend/releases.md`. Reads GitHub with a server-held token, caches 300s, serves the last good answer if a refresh fails, and returns `{"releases": []}` rather than an error when no token is configured.
 
 **Shared with** `frontend/infrastructure/updateCheck.ts` (native-Android in-app
@@ -53,7 +58,30 @@ on the wrong row is worse than none. The Terminal-era `.h-text`/`.h-sub`/
 `.surface`/`.pane` vocabulary is gone; loading/empty are `.pending-note`
 lines in `.view-state`, the error keeps `.error-inline` with its retry.
 
-## Layout — `design/phase4-boards/Releases*.png` (2026-11-01, current)
+## One line per version (owner, 2026-12-27, current)
+
+The owner picked this from seven designs ("Occam's razor", option D). Each row
+is the version in serif, one plain line on what changed, and the date, with a
+hairline under it. The newest version is in the accent. The whole row links to
+that version's notes on GitHub (new tab, said in sr-only text). On a phone the
+line sits under the version and date. The page runs the nav's full content
+width, and seven rows fit a 1529 x 726 window without scrolling.
+
+- **Adding a version: write its line in `releaseNotes.ts`** in the same pull
+  request that bumps `package.json`. The endpoint has no release text, and
+  GitHub's notes are pull request titles. A version with no line shows "See
+  what changed on GitHub.", which is also what an installed app shows for a
+  release newer than itself.
+- **One row per version** (`listVersions`). Each build publishes a release, so
+  2.5.0 has four; the newest build gives the row its link, the first build its
+  date (the day the version came out, so a rebuild never moves it; Max,
+  2026-12-27). `dev-`
+  tags (builds from the dev branch, up to 2.1.0) are left out.
+- **The sentence under the title** says "You're on the latest version, X." only
+  when that is true. Behind the newest release it is "You're on version X. The
+  latest is Y."; ahead of it, or while loading or failed, "You're on version X."
+
+## Layout — `design/phase4-boards/Releases*.png` (2026-11-01, superseded 2026-12-27)
 
 Lede: "What changed in each version. You are on version X." — X is
 `NEXT_PUBLIC_APP_VERSION`, inlined by `next.config.mjs` from `package.json`'s
@@ -201,7 +229,7 @@ Separately, `next.config.mjs` currently sets `output: "standalone"`, so
 routes) — the export in `out/` served over a plain static server is the working
 harness.
 
-## UX fix spec 6.3 (2026-11-14)
+## UX fix spec 6.3 (2026-11-14, superseded 2026-12-27)
 
 The Releases lede is "Each version and its date. Release notes open on
 GitHub." followed by the existing " You are on version X.Y.Z." when the build
@@ -219,3 +247,7 @@ knows its version.
 - 2026-11-01 · frontend agent (Phase 4, boards) · rebuilt as per-release cards to design/phase4-boards/Releases*.png: "Version X.Y.Z" serif title, Latest pill on the newest, date; client-side newest-first sort (components/releases.ts) because the endpoint does not guarantee order (supersedes the earlier "no Latest badge" call); lede names the running version via NEXT_PUBLIC_APP_VERSION from next.config.mjs; no bullet notes (endpoint has no body) — release name + GitHub link instead
 - 2026-11-14 · frontend agent · error string "Could not load the releases." (UX fix spec batch a)
 - 2026-11-14 · frontend agent · UX fix spec batch e: Releases lede says what the list holds and where the notes open
+- 2026-12-27 · cloud session · one line per version instead of a card per build (owner's pick, option D): `releaseNotes.ts`, `listVersions`, whole-row links, full content width; the version sentence only says "latest" when it is
+- 2026-12-27 · Claude (project thread) · reached from the footer, no longer in the menu (Max)
+- 2026-12-27 · Claude (project thread) · Back link above the title in every shell (Max)
+- 2026-12-27 · Claude (project thread) · each version shows the day it first came out, not its latest rebuild (Max)

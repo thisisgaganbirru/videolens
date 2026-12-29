@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResultExport } from "@/application/useResultExport";
+import { useScrollEdges } from "@/application/useScrollEdges";
 import type { ExportImage, MarkdownDocument } from "@/domain/ports";
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -836,7 +837,7 @@ export function FileSourceCard({ name, durationSeconds }: { name: string | null;
    children rather than another wrapper: title band, completeness note, tab
    row, panels. Nothing in here scrolls on its own — the Analyze band does
    (see app-shell-layout.md), so a long transcript simply makes the page
-   longer between the fixed nav and the fixed footer/dock. */
+   longer under the sticky nav. */
 export default function ResultsView({
   result,
   sourceMetadata,
@@ -855,7 +856,8 @@ export default function ResultsView({
   const [active, setActive] = useState<TabKey>(DEFAULT_TAB);
   const summary = splitTakeaway(result.summary);
   const [copied, setCopied] = useState(false);
-  const { canShare, share, save } = useResultExport();
+  const [downloaded, setDownloaded] = useState(false);
+  const { canShare, savesViaShareSheet, share, save } = useResultExport();
   const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
   const content = result[active];
@@ -873,31 +875,11 @@ export default function ResultsView({
   /* Refinement 11 (D-R10-2): with large text on a narrow phone the four tabs
      do not fit, and a scroller with a hidden scrollbar just cut "Transcript"
      off mid-word, which read as broken. The row still scrolls, but now says
-     so: an edge fade with a chevron appears on whichever side has more, and
-     tapping it pages the row. The state is written straight onto the
-     wrapper's data attributes (no React state, so no re-render per scroll
-     event); CSS shows the chevrons from those. */
-  const scrollerCleanup = useRef<(() => void) | null>(null);
-  const tabScroller = useCallback((wrap: HTMLDivElement | null) => {
-    scrollerCleanup.current?.();
-    scrollerCleanup.current = null;
-    const list = wrap?.querySelector<HTMLElement>(".tab-list");
-    if (!wrap || !list) return;
-    const update = () => {
-      const max = list.scrollWidth - list.clientWidth;
-      /* scrollLeft is negative in an RTL row; the row here is always LTR. */
-      wrap.dataset.moreStart = String(list.scrollLeft > 1);
-      wrap.dataset.moreEnd = String(max - list.scrollLeft > 1);
-    };
-    update();
-    list.addEventListener("scroll", update, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(list);
-    scrollerCleanup.current = () => {
-      list.removeEventListener("scroll", update);
-      observer?.disconnect();
-    };
-  }, []);
+     so: the side with more fades out (a mask on the row, 2026-12-27) with a
+     chevron on it, and tapping the chevron pages the row. The scroll state
+     is written onto the wrapper's data attributes by the shared hook (no
+     React state, so no re-render per scroll event); CSS reads them. */
+  const tabScroller = useScrollEdges(".tab-list");
   const pageTabs = (direction: 1 | -1) => (event: { currentTarget: HTMLElement }) => {
     const list = event.currentTarget.parentElement?.querySelector<HTMLElement>(".tab-list");
     list?.scrollBy({ left: direction * list.clientWidth * 0.7, behavior: "smooth" });
@@ -942,7 +924,15 @@ export default function ResultsView({
   const hasSlideImages = exportImages.length > 0;
   const exportDocument = () => markdownDocument(result, sourceMetadata, completeness, slides, exportImages);
   const shareContent = () => share(exportDocument());
-  const saveContent = () => save(exportDocument());
+  const saveContent = async () => {
+    await save(exportDocument());
+    /* On Android, save opens the system share sheet (which may be dismissed),
+       so only confirm "Downloaded" on browsers that actually save the file. */
+    if (!savesViaShareSheet) {
+      setDownloaded(true);
+      window.setTimeout(() => setDownloaded(false), 2000);
+    }
+  };
 
   return (
     <>
@@ -996,8 +986,11 @@ export default function ResultsView({
             onClick={() => void saveContent()}
             className="btn btn-primary btn-pill result-download"
           >
-            {hasSlideImages ? "Download .zip" : "Download .md"}
+            {downloaded ? "Downloaded" : hasSlideImages ? "Download .zip" : "Download .md"}
           </button>
+          <span className="sr-only" role="status">
+            {downloaded ? "Report downloaded." : ""}
+          </span>
         </div>
       </div>
 
@@ -1062,9 +1055,10 @@ export default function ResultsView({
         </div>
       </div>
 
-      {/* The body is `select-none` (app chrome); the four panels are the
-          content, so they opt back in to selection (2026-11-20), as the
-          legal pages' article does. Their own controls stay unselectable.
+      {/* In the installed app the body is unselectable (globals.css, "Text
+          selection"); the four panels are the content, so they opt back in
+          (2026-11-20), as the legal pages' article does. Their own controls
+          stay unselectable.
           All four panels stay mounted; `.panel` hides the inactive ones with
           `display: none`, which also keeps them out of the a11y tree, and
           `[data-active="true"]` drives the fade-in. Mounted, not remounted, is

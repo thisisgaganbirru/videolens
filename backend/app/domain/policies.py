@@ -48,6 +48,16 @@ def is_well_formed_api_key(value: str) -> bool:
     return bool(API_KEY_PATTERN.fullmatch(value))
 
 
+# What the online MCP server sends as its bearer: `vl_mcp_<payload>.<signature>`
+# (infrastructure/auth/mcp_assertions.py). Its own prefix, so it is never
+# mistaken for an API key or an identity-provider JWT.
+MCP_ASSERTION_PREFIX = "vl_mcp_"
+
+
+def looks_like_mcp_assertion(value: str) -> bool:
+    return value.startswith(MCP_ASSERTION_PREFIX)
+
+
 # Longer than any real share link, and short enough that a pasted blob is
 # turned away before it reaches a counter or the queue.
 MAX_SOURCE_URL_LENGTH = 2048
@@ -85,7 +95,7 @@ def quota_key(principal: Principal, client_ip: str) -> str:
     Anonymous callers stay keyed by IP, never by the self-reported
     X-Client-ID, which is free to regenerate.
     """
-    if principal.method in (AuthMethod.TOKEN, AuthMethod.API_KEY):
+    if principal.method is not AuthMethod.ANONYMOUS:
         if principal.account_id:
             return f"account:{principal.account_id}"
         # No account directory (DATABASE_URL blank in a deployed API): the

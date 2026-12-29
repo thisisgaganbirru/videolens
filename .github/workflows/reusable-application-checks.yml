@@ -13,6 +13,16 @@ on:
         required: false
         default: true
         type: boolean
+      mcp:
+        description: Run the MCP server job. Callers pass false when a change touches no mcp/ files.
+        required: false
+        default: true
+        type: boolean
+      enforce_mcp_audit:
+        description: Fail the MCP job on a high or critical vulnerability in its packages. false only warns.
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -97,3 +107,46 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run build
       - run: npm run build:mobile
+
+  mcp:
+    name: MCP server
+    if: inputs.mcp
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Check Node version pins agree
+        # Same check as the frontend job's, for mcp/Dockerfile.
+        working-directory: ${{ github.workspace }}
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc | sed 's/^v//')"
+          got="$(sed -n 's/^FROM node:\([0-9]*\)-alpine@.*/\1/p' mcp/Dockerfile)"
+          if [ "$want" != "$got" ]; then
+            echo "::error::.nvmrc is '${want}' but mcp/Dockerfile has FROM node:'${got}'"
+            exit 1
+          fi
+          echo "Node pin agrees: ${want}"
+      - run: npm ci
+      # Builds first (tsc), so this is the typecheck too.
+      - run: npm test
+      # The Grype scan does not cover mcp/Dockerfile's image, so this is the
+      # only check its packages get.
+      # Same policy as that scan: advisory into dev, enforced into main.
+      - name: Check packages for high and critical vulnerabilities
+        env:
+          ENFORCE: ${{ inputs.enforce_mcp_audit }}
+        run: |
+          if npm audit --audit-level=high; then exit 0; fi
+          if [ "$ENFORCE" = "true" ]; then
+            echo "::error title=MCP packages::npm audit failed. See the table above."
+            exit 1
+          fi
+          echo "::warning title=MCP packages::npm audit failed. Advisory here; the production promotion will fail on it."

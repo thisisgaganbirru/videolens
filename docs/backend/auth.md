@@ -37,6 +37,8 @@ The order is fixed:
 
 1. **API key.** This means `X-Api-Key: vl_live_...`, or `Authorization: Bearer vl_live_...`. The prefix routes it, so an agent can use either header. `X-Api-Key` wins over a bearer token. The key is looked up by SHA-256. A key that is unknown or revoked, or whose workspace no longer exists, gets a 401. The result is `Principal(subject="key:<id>", method=API_KEY, workspace_id=<key's workspace>, account_id=<workspace owner>)`.
 2. **Bearer token.** Anything else after `Bearer ` is verified by `JwtVerifier`. On success the `sub` resolves an account: the first sign-in creates the account, a "Personal" workspace and an owner membership, and later sign-ins keep the email current. The result is `Principal(subject="user:<sub>", method=TOKEN, account_id, workspace_id, email)`. Any verification failure becomes a generic `401 "Invalid access token."`, and only the exception class is logged. An unconfigured verifier is the exception: it gives `503` (`AuthNotConfiguredError`, now a domain error so the interface no longer imports the adapter). So is a JWKS outage with no usable key set: `503 {"detail": "Sign-in is unavailable right now. Try again in a moment."}` with `Retry-After: 30` (`AuthUnavailableError`, since 2026-11-20). Neither is an `AuthenticationError`, so the failed-credential limiter never counts them. A blank `Bearer ` header counts as no credential.
+   - **A statement from the online MCP server** (`vl_mcp_...`, `mcp_assertions.py`) is told apart by its prefix and checked against `MCP_SERVICE_SECRET` instead. The result is `Principal(subject="mcp:<account_id>", method=MCP, ...)`. It counts as an agent (`Principal.is_agent`), like an API key: `require_person` routes refuse it. See `../mcp-online.md`.
+   - **A Supabase token with a `client_id` claim is a 401.** It was issued to a connected app, not to the person's own session.
 3. **Anonymous.** This needs `ALLOW_ANONYMOUS` (default true) and a valid `X-Client-ID`. It resolves to `Principal(subject="client:<id>", method=ANONYMOUS)`. A missing or malformed id gets a 400. The client id is self-reported, so it scopes which runs a browser sees. It is never a quota identity.
 
 `get_principal` leaves the principal on `request.state.principal` for the rate limiter (see below).
@@ -74,7 +76,7 @@ A 401 carries `WWW-Authenticate: Bearer`.
 
 | Route | Who | Returns |
 |---|---|---|
-| `GET /api/me` | person or key | `subject`, `method`, `email`, `account_id`, `workspace {workspace_id, name}`, `entitlement {plan, max_duration_seconds, max_file_size_mb, metered, api_access, library}`, `accounts_enabled`, `saved_history {saving, expires_at}` (`saved-history.md`) |
+| `GET /api/me` | person or key | `subject`, `method`, `email`, `account_id`, `workspace {workspace_id, name}`, `entitlement {plan, max_duration_seconds, max_file_size_mb, metered, api_access, library}`, `accounts_enabled`, `saved_history {saving, expires_at, limit, used}` (`saved-history.md`) |
 | `GET /api/keys` | person (workspace owner) | `{keys: [...]}`, newest first, including revoked keys (`active: false`, `revoked_at`) |
 | `POST /api/keys` `{name}` | person (workspace owner) | 201 with the key and its `secret`, shown once. Names are trimmed to 80 characters and default to "Unnamed key" |
 | `DELETE /api/keys/{key_id}` | person (workspace owner) | 204. A key from another workspace or an unknown key gets 404 |
@@ -302,6 +304,7 @@ The deployed `DATABASE_URL` then uses `videolens_api`, not `postgres`. The Docke
 `rate_limiter.quota_key` keys on `request.state.principal`. slowapi's decorator checks the limit inside the endpoint wrapper, after FastAPI has resolved the dependencies. This contradicts the plan's assumption, and was verified in the slowapi source.
 
 - A person gets `account:<account_id>`, so one bucket survives hourly token refreshes. Without an account store it falls back to the stable `user:<sub>`.
+- An MCP server older than 2026-12-27 without an API key (client id `mcp:...`) gets a 401 that says to add one (`docs/mcp.md`).
 - An API key spends from its workspace owner's `account:<id>`, so ten keys share one quota.
 - An anonymous caller gets `ip:<ip>`.
 - A request with no resolved principal falls back to the old header key: the token hash, else the IP.
@@ -379,3 +382,5 @@ The application code has not yet run against a real Supabase project: the SQL ad
 - 2026-11-20 · Claude (backend agent) · tests: `nbf` rules, the real verifier at route level (future `nbf`, HS256/none/no `kid` before key lookup), the held-account gate across every authenticated route family
 - 2026-11-20 · Claude (backend agent) · re-review: single-flight JWKS fetch (others serve the last good set or wait for the one fetch, then 503); `DATABASE_URL` parameters asyncpg cannot take refuse startup and `sslrootcert` with `verify-full`/`verify-ca` becomes an SSL context
 - 2026-11-26 · prod-db agent · `videolens-prod` (ref `lslepkhscayqxmsnckns`, `us-west-1`, PG 17.12): `videolens_api` role, 0001..0010 via offline render through the connector, `alembic_version` RLS + grant + read policy; schema matches dev; pooler host recorded; no `ensure_rls` trigger on prod
+- 2026-12-27 · claude (project thread) · keyless MCP servers get a 401 that says to add an API key
+- 2026-12-27 · Claude (MCP online thread) · `AuthMethod.MCP`: the online MCP server's signed statement; tokens issued to a connected app (`client_id`) are refused

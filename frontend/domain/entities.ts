@@ -251,6 +251,11 @@ export interface HistoryRecord {
    *  true (the store drops it otherwise). Absent on older records. Stays in
    *  IndexedDB; never sent anywhere and never in Copy, Share or the .md. */
   usage?: TokenUsage | null;
+  /** When this browser saw the run finish (2026-12-27), which decides the
+   *  large card on History. Set once; runs learned of in one go share one
+   *  time. Absent on older records and on runs imported already finished:
+   *  their start time stands in. */
+  finished_at?: string | null;
   updated_at: string;
 }
 
@@ -377,6 +382,9 @@ export interface MediaLimitsTable {
   /** The paid plan's limits, which need no key; null from a server that does
    *  not report them (then the paid plan gets the other tiers' rules). */
   paid: MediaLimits | null;
+  /** The paid plan's included runs a day; null from a server that does not
+   *  report it. */
+  paidRunsPerDay: number | null;
 }
 
 /* ---- billing (2026-11-13, "Level 3, one paid plan") ----
@@ -493,7 +501,7 @@ export interface AccountResponse {
   /** False when the server has nowhere to keep accounts: sign-in works, but
    *  there is no workspace and `/api/keys` answers 503. */
   accounts_enabled: boolean;
-  /** Paid saved history (2026-11-14). Absent on older backends. */
+  /** Saved history (2026-11-14). Absent on older backends. */
   saved_history?: SavedHistoryStatus | null;
 }
 
@@ -519,16 +527,20 @@ export interface ApiKeyListResponse {
   keys: ApiKeySummary[];
 }
 
-/* ---- saved history (paid, 2026-11-14; contract in docs/backend/saved-history.md) ----
+/* ---- saved history (2026-11-14, free accounts since 2026-12-27; contract in docs/backend/saved-history.md) ----
    A paid account's successful runs are saved on the server. Every field is
    optional-tolerant: an older backend has no `/api/history` (404) and no
    `saved_history` on `/api/me`, and the gateways cast rather than validate. */
 
-/** Whether the account is saving runs now, and when its saved runs are
- *  removed after a plan ended (ISO, or null while paid / never paid). */
+/** Whether the account is saving runs now. A free account keeps its newest
+ *  `limit` runs and has `used` of them; both null on Plus, which has no
+ *  limit, and on an older backend. After a plan ended, `expires_at` (ISO) is
+ *  when the runs past `limit` are removed; null otherwise. */
 export interface SavedHistoryStatus {
   saving: boolean;
   expires_at: string | null;
+  limit?: number | null;
+  used?: number | null;
 }
 
 /** What the server kept about where a saved run came from. Any field may be
@@ -557,6 +569,15 @@ export interface SavedRunSummary {
    *  `data:image/jpeg;base64,...` URL (<= ~20 KB) or null. Absent on a
    *  backend that predates it. */
   thumbnail?: string | null;
+}
+
+/** Which saved runs `GET /api/history` is asked for, over the whole list and
+ *  not one page of it. The names are the server's. */
+export interface SavedRunView {
+  source: "all" | "instagram" | "tiktok" | "youtube" | "files";
+  /** Every word must appear in the title or the summary. */
+  query: string;
+  sort: "newest" | "oldest";
 }
 
 export interface SavedRunPage extends SavedHistoryStatus {

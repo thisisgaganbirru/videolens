@@ -504,14 +504,17 @@ and TL;DR (Home) clear of the fades where geometry allows; no chevrons at
 runs, or one opened from the account's saved runs, says "Saved to your
 account. Open it from History on any device where you sign in." Everything
 else (free, anonymous, this browser's own copy) keeps "History keeps your
-last 20 runs in this browser. Not synced." HomeScreen decides with
+last 20 runs in this browser. Not synced." (signed in: "on this device.", owner, 2026-12-27) HomeScreen decides with
 `openedSaved` (set by `handleOpenSaved`) and `savedHistory.mode`. A saved run
 that is gone (404) shows the expired view with `expiredReason="saved"`. See
 `saved-history.md`.
 
 ## Selectable result text (review fix, 2026-11-20)
 
-The body is `select-none` (app chrome). The four panels (notes, summary,
+Since 2026-12-27 this only matters in the installed app: on the website all
+text is selectable (`app-shell-layout.md`, "Text selection").
+
+In the installed app the body is unselectable. The four panels (notes, summary,
 transcript, on-screen text) now carry `select-text`, so their text can be
 selected and copied by hand, as the legal pages' article can. The
 transcript's toolbar (search, timestamps switch) stays `select-none`; tabs,
@@ -678,6 +681,32 @@ nothing.
   `.result-saved`'s ink-2), tabular figures, pulled up to `.result-saved` so
   the two read as one footnote. No new tokens.
 
+## Edge fade on the tab row (2026-12-27)
+
+On a small phone the four tabs do not fit and the row slides sideways (below
+360px at 100% text here; the landing's sample card from about 360px down).
+The side that has more now fades out, in both the results view and the
+landing's sample card.
+
+- **One hook.** `application/useScrollEdges.ts` replaces ResultsView's own
+  `tabScroller` callback: a callback ref for `.tab-scroller` that writes
+  `data-more-start` / `data-more-end` on scroll and on resize (no React
+  state). `SampleResult` wraps its row in `.tab-scroller` and uses the same
+  hook; it has no chevrons, and a tapped tab scrolls itself fully into view.
+- **A mask, not a painted gradient.** The fade is a `mask-image` on the
+  `.tab-list` itself, 48px wide (the `scroll-padding-inline`, so a chosen or
+  focused tab stops clear of it), only on a side whose attribute is `true`:
+  gone at the end of the scroll and whenever the tabs fit. A second mask layer
+  keeps the bottom 6px solid, so the row rule and the 2px active underline
+  never fade. The `.tab-more` chevrons lost their `--color-surface` gradient
+  (refinements 11 and 12 above) and sit on the masked edge, so the fade now
+  works on any surface in both themes. A mask does not change hit testing or
+  height (the row is 52px at 320). Without mask support the row has no
+  fade, as before refinement 11.
+- Checked at 320 (overflows: end fades at the start; start fades at the end),
+  360 (sample card overflows by 9px, end fades) and 390 (fits, nothing shows),
+  in the app's "See a sample result" and the landing, light and dark.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported ResultsView + SourceCard; de-boxed the source card, wired .disclosure and role=tabpanel, rebuilt SourceCard.preview with six states
@@ -708,4 +737,10 @@ nothing.
 - 2026-11-27 · frontend agent · own-key token counts: `RunStatusResponse.usage`, `.result-tokens` line under the result card ("Tokens on your key · N in · N out", locale numbers, never a cost) for own-key runs only, live and reopened from History; not in Copy, Share or the .md
 - 2026-12-05 · Antigravity · carousel slide images in Share and Download: `ExportImage` on `MarkdownDocument` (`domain/ports.ts`), `slideExportImages` (`domain/slides.ts`), zero-dep PKZIP STORE writer (`infrastructure/zip.ts`); Download switches to `Download .zip` (`<slug>.md` with relative `slides/slide-NN.jpg` links + JPEGs) and Share attaches the slide JPEGs alongside clean report text on web and Android with text-only fallback; Copy and `saved_runs` remain text-only
 - 2026-12-05 · frontend agent · review fixes on the slide-image export: `slideExportImages` is the one validated set (type allowlist from `MIME_TO_EXT`, canonical base64 payload), memoized in `ResultsView` and passed to `markdownDocument`, so the Download label, the `.md` links and the `.zip`/share files always agree; Export bullet records the owner decision 2026-12-05 (text + post link, plus images, reversing 2026-11-27); stale "never shared" notes updated in run-processing.md, run-history.md, saved-history.md, `file_paths.xml` and two hook comments
+- 2026-12-27 · Antigravity · UX audit pass: added 2-second `"Downloaded"` button confirmation + `sr-only` live announcement on browser downloads (`!savesViaShareSheet`), and added instant built-in `"See a sample result"` preview (`components/sampleAnalysis.ts`, `HomeScreen.tsx`) accessible from the `/app` intake heading without spending a run
 - 2026-12-05 · frontend agent · `MarkdownDocument.text` is always link-free and a zip-only `bundleText` (paired with `images` in the type) carries the `![Slide N]` links; `linkSlides` removed. Fixes the Android `.zip` write-failure fallback writing an `.md` with links to missing pictures
+- 2026-12-27 · claude (project thread) · the built-in sample closes when a link is shared into the app (`sample.openedWith` in `HomeScreen.tsx`) or a run is opened from History; before, it stayed up over the intake and hid the link
+- 2026-12-27 · frontend agent · tab row edge fade is a mask on the list (only the side with more, bottom 6px kept solid); scroll-edge tracking moved to `application/useScrollEdges.ts`, shared with the landing's sample card
+- 2026-12-27 · frontend agent · `.result-title` (the video title) uses `text-wrap: balance`
+- 2026-12-27 · Claude (project thread) · the panels' `select-text` now matters only in the installed app; website text is selectable everywhere
+- 2026-12-27 · Claude (project thread) · the History line under a result drops "Not synced" when signed in (owner)

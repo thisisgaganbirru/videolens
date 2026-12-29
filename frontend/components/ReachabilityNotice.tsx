@@ -33,7 +33,7 @@ export default function ReachabilityNotice({ state }: { state: "offline" | "unre
       <div className="cap-head">
         <span className="cap-dot" aria-hidden="true" />
         <p className="cap-summary-text">
-          {state === "offline" ? "You're offline right now." : "Can't reach the server right now."} You can
+          {state === "offline" ? "You’re offline right now." : "Can’t reach the server right now."} You can
           still open past runs in History.
         </p>
         <a className="cap-toggle" href={mainTabHref("history")} onClick={openHistory}>

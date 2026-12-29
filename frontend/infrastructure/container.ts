@@ -19,6 +19,7 @@ import { FetchRunsGateway } from "./runsGateway";
 import { FetchSavedHistoryGateway } from "./savedHistoryGateway";
 import { MemoryServerAuthStatus } from "./serverAuthStatus";
 import { ApiUpdateChecker } from "./updateCheck";
+import { LocalStorageHistoryLayoutStore } from "./historyLayoutStore";
 import { LocalStorageUpdateDismissalStore } from "./updateDismissalStore";
 import { WebShareUrlSource } from "./sharedUrlSource";
 import { FetchVersionLogGateway } from "./versionLogGateway";
@@ -65,6 +66,7 @@ export const capabilitiesGateway = new FetchCapabilitiesGateway(serverAuthStatus
 serverAuthStatus.setReader(() => capabilitiesGateway.fetchReport());
 export const versionLogGateway = new FetchVersionLogGateway();
 export const updateChecker = new ApiUpdateChecker();
+export const historyLayoutStore = new LocalStorageHistoryLayoutStore();
 export const updateDismissalStore = new LocalStorageUpdateDismissalStore();
 export const sharedUrlSource = new WebShareUrlSource();
 export const systemBarsStyler = new CapacitorSystemBarsStyler();

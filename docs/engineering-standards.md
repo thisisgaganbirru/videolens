@@ -165,30 +165,11 @@ most of the five are the read-`localStorage`-after-hydration pattern this static
 export needs, and rewriting them (or muting the rule) is a behavioural call for
 the owner, not lint tidying. That decision is the remaining open item here.
 
-### `mcp/` is documented as shipped but exists only on an unmerged branch
+### `mcp/` lived only on an unmerged branch (resolved 2026-12-26)
 
-`git ls-files mcp` returns nothing and `.mcp.json` does not exist. Root
-`CLAUDE.md` nonetheless describes `mcp/` as a repo component, points readers at
-`mcp/README.md` and "the repo's own root `.mcp.json`", and gives build
-commands for it.
-
-The source is safe on `feature/mcp-server` (commits `3413510`, `c9b4bea` —
-neither an ancestor of `HEAD` or `main`). What is actually in the working tree
-is only gitignored leftovers: four stale `mcp/dist/*.js` files, an untracked
-`mcp/node_modules/`, and two empty directories `mcp/src/` and `mcp/src/tools/`.
-
-**Decision recorded so nobody re-raises this as a bug**: the MCP work is
-*deliberately* parked on its branch and will be merged once the frontend is
-properly set up and working. Until then, `CLAUDE.md`'s `mcp/` section describes
-a future state, and that is intentional. Do not "fix" it by deleting the
-section.
-
-The one genuine loose end is the orphaned `mcp/dist/`. It is gitignored and
-harmless to the repo, but it is stale build output that someone could run
-against a backend API that has since changed. (Note: the audit cited
-`mcp/tsconfig.json` in the type-strictness finding below — that file is on the
-branch, not in the working tree, so that half of the claim is unverifiable
-until the merge.)
+The MCP server was parked on `feature/mcp-server` from August until the owner
+asked for its PR into `dev` on 2026-12-26, after a live test of every tool. Its
+reference is `docs/mcp.md`.
 
 ---
 
@@ -209,8 +190,7 @@ without widening the gate.
 
 Still open:
 
-- **`mcp/`** has no ESLint config (and lives on the unmerged
-  `feature/mcp-server` branch).
+- **`mcp/`** has no ESLint config.
 - **`backend/`** has no `ruff`, `flake8`, `pylint`, or `mypy` — and still **no
   `pyproject.toml`, `setup.cfg`, or `.ruff.toml`**, so there is nowhere for
   Python tool config to live yet.
@@ -244,9 +224,10 @@ This is the highest-value missing gate in the backend. Fix: `mypy --strict`
 scoped to `app/domain` + `app/application` first — both are pure and should be
 close to clean — then widen outward.
 
-### Zero tests in `frontend/` and `mcp/`; no coverage measurement anywhere
+### Zero tests in `frontend/`; no coverage measurement anywhere
 
-No test files, no test script, no test framework dependency in either.
+No test files, no test script, no test framework dependency. (`mcp/` has had
+its own tests since 2026-12-26: `npm test` in `mcp/`.)
 `frontend/application/useAnalysisRun.ts` — described in
 `frontend/ARCHITECTURE.md:45-47` as the core submit/poll/open-from-history/
 reset state machine, and the most intricate code in the frontend — has no test
@@ -549,10 +530,10 @@ Two things keep this open rather than resolved:
    follow-up in `docs/container-workflows.md` — deliberately not built in the
    same pass as the rule.
 
-### `mcp/` has no CI job
+### `mcp/` has no CI job (resolved 2026-12-27)
 
-Even once the branch merges, nothing would `tsc` or build it. The stale
-`mcp/dist/` sitting in the working tree is proof it can drift unbuilt.
+The `mcp` job in `reusable-application-checks.yml` builds it, runs its tests
+and audits its packages.
 
 ### Branch protection
 
@@ -858,3 +839,5 @@ Re-verify before fixing; do not treat the line numbers as authoritative.
 - 2026-11-26 · ci-separation agent · dev ruleset now requires `dev-required` (dev lane aggregate renamed from `required`); added the switch-over order (rulesets before #156 merges; which PRs wait in between)
 - 2026-11-26 · orchestrator follow-up · "Branch protection" records the applied state instead of the intended one: rulesets 28180966 (dev) and 28180968 (main) replace the deleted 26660378, default branch `dev`, `dev` environment limited to `dev`, all read back from the API; tag ruleset 28181012 on `refs/tags/v*` blocks deletion and update (creation allowed)
 - 2026-11-26 · Claude (docs agent) · switch-over step 4: the hotfix block is resolved; the first promotion (2.3.1, PR #162, 8453b00) moved `main` to `production-required`, so hotfix PRs into `main` can merge again. Commit hygiene: `main` has `scripts/commit-hygiene.sh` since the 2.3.0 promotion (PR #154, 28cb9ad), so the "until the first promotion" note is resolved
+- 2026-12-26 · Claude (MCP branch agent) · the `mcp/` entries updated for its PR into `dev`: no longer parked, has tests, still no CI job or ESLint
+- 2026-12-27 · Claude (security check) · `mcp/` has a CI job

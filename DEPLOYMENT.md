@@ -99,8 +99,9 @@ Complete these items before making the application publicly available.
       deployment.
 - [x] Remove temporary local and object-storage media after success or
       failure.
-- [x] Add privacy and terms pages; replace placeholder operator contact
-      before release.
+- [x] Add privacy, terms and contact pages.
+- [ ] Before release, set the real contact address (`CONTACT_EMAIL` in
+      `frontend/components/contactAddress.ts`).
 - [x] Require a media permission and copyright acknowledgement before
       submission.
 - [x] BYOK: caller-supplied Gemini keys never reach `RunRepository` or logs,
@@ -115,6 +116,9 @@ Complete these items before making the application publicly available.
       backend and worker services, so the healthy 2026-11-06 production
       deploy implies it is set; confirm from the Railway dashboard rather
       than from this checkbox.
+- [ ] At release, set the Terms effective date
+      (`frontend/app/terms/page.tsx`, now "November 14, 2026") to the day it
+      goes live (owner, 2026-12-27): the MCP account rule was added after it.
 - [ ] Signed-in free runs (`FREE_RUNS_PER_ACCOUNT_DAILY`, default 10 per
       UTC day per account; added 2026-11-13 as 10 per month, daily since
       2026-11-14). Apply Alembic `0003_account_free_runs` and
@@ -132,11 +136,15 @@ Complete these items before making the application publicly available.
       `https://<api>/api/billing/webhook`, then check `billing: ok` in
       `GET /api/capabilities` and run one test checkout. Not yet applied
       or configured in any environment. Since 2026-11-14 the paid plan's
-      included runs are `PAID_RUNS_PER_DAY` (default 30 per UTC day);
+      included runs are `PAID_RUNS_PER_DAY` (default 60 per UTC day);
       `PAID_RUNS_PER_MONTH` is no longer read. If an environment has
       `PAID_RUNS_PER_MONTH` set, delete it and set `PAID_RUNS_PER_DAY`
       instead (or leave it unset for 30), on the backend **and** worker.
       No migration: 0005 already widened `period`.
+- [ ] Free accounts save their newest 50 runs (2026-12-27,
+      `docs/backend/saved-history.md`). No migration and no new variable to
+      set (`FREE_SAVED_RUNS` defaults to 50). Deploy backend, worker and
+      frontend together, so the Privacy page matches what is saved.
 - [ ] Paid saved history and the 30-day deletion hold (added 2026-11-14,
       `docs/backend/saved-history.md`). Apply Alembic `0006_saved_history`
       to the environment's database **before** deploying the code: the
@@ -333,6 +341,9 @@ GEMINI_THINKING_LEVEL=
 # query past a monthly free allowance); search = search links only; off = none.
 RESOURCE_LINKS=verified
 RESOURCE_LINKS_MAX=10
+# Optional (worker): gemini (default) lets Gemini open YouTube videos itself, with
+# the download as fallback; download always downloads (docs/backend/youtube-links.md).
+YOUTUBE_LINKS=gemini
 RATE_LIMIT_PER_HOUR=20
 # Looser per-IP limit on the read endpoints (polling, run list, free-runs).
 READ_RATE_LIMIT_PER_MINUTE=120
@@ -437,19 +448,27 @@ STRIPE_PRICE_EXTRA_RUN_YEARLY=
 STRIPE_METER_EVENT_NAME=videolens_extra_run
 BILLING_RETURN_ORIGIN=https://app.example.com
 # Included runs per UTC day (replaces PAID_RUNS_PER_MONTH, no longer read).
-PAID_RUNS_PER_DAY=30
+PAID_RUNS_PER_DAY=60
+# Runs a paid account may start per hour, instead of RATE_LIMIT_PER_HOUR.
+PAID_RATE_LIMIT_PER_HOUR=60
 # Extra runs per account per UTC month; stays monthly.
 PAID_EXTRA_RUNS_MONTHLY_CAP=200
 PAID_MAX_DURATION_SECONDS=0
 PAID_MAX_FILE_SIZE_MB=0
-# Saved history (paid) and the deletion hold, docs/backend/saved-history.md.
+# Saved history and the deletion hold, docs/backend/saved-history.md.
 # Needs migration 0006_saved_history applied first. Same values on both.
-# Days a paid account's saved runs stay after the plan ends.
+# Runs a free account keeps, newest first; 0 = free runs are not saved.
+FREE_SAVED_RUNS=50
+# Days everything stays after a paid plan ends, before only those are kept.
 PAID_SAVED_RUNS_GRACE_DAYS=30
 # Largest result saved (JSON bytes); segments are dropped first, then skipped.
 PAID_SAVED_RUN_MAX_BYTES=2097152
 # Days a deleted account can be restored before the worker removes it.
 ACCOUNT_DELETION_HOLD_DAYS=30
+
+# Backend only: shared with the online MCP service (docs/mcp-online.md, which
+# also lists that service's own variables). Blank = the online MCP is off.
+MCP_SERVICE_SECRET=
 ```
 
 Do not set the local Windows `FFMPEG_LOCATION` value in production. The
@@ -482,6 +501,8 @@ NEXT_PUBLIC_NOINDEX=1
 # Optional sign-in (auth phase 2). Blank either one to disable sign-in.
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# optional; only where the online MCP server runs (docs/mcp-online.md)
+NEXT_PUBLIC_MCP_URL=https://<mcp-domain>/mcp
 ```
 
 The two Supabase values are public (the publishable key is meant for the
@@ -569,7 +590,7 @@ received (same as the 200 MB check always did).
       at 20, and does not leak another caller's runs.
 - [ ] Pasting a BYOK Gemini key via the API key tab produces a run that is
       exempt from `DAILY_RUN_CAP` and the free-run allowance but still
-      subject to `RATE_LIMIT_PER_HOUR`.
+      subject to `RATE_LIMIT_PER_HOUR` (`PAID_RATE_LIMIT_PER_HOUR` on Plus).
 - [ ] A BYOK key never appears in run records, logs, or the `GET
       /api/runs/{run_id}` response.
 - [ ] `GET /api/limits` returns both limit sets; signed in with a BYOK key,
@@ -999,9 +1020,9 @@ The release is complete when:
 - Uploaded and downloaded media is deleted according to the published
   policy; BYOK keys are never persisted beyond their single use.
 - Run history is scoped correctly per caller, expires per
-  `RUN_TTL_SECONDS` on the server, and persists in the browser; a paid
-  account's results are also saved on the server until 30 days after the
-  plan ends.
+  `RUN_TTL_SECONDS` on the server, and persists in the browser; a
+  signed-in account's results are also saved on the server (the newest 50 on
+  the free plan, all on Plus and for 30 days after it ends).
 - The PWA is installable and usable across supported mobile and desktop
   browsers.
 - The Android application passes physical-device testing and Play
@@ -1025,3 +1046,7 @@ The release is complete when:
 - 2026-11-21 · Claude (backend agent) · Database connections: a password with `?`, `&`, `=` or `#` works as written again; a refused parameter is named without its value or any other part of the URL
 - 2026-11-26 · ci-separation agent · Android release signing: the four `ANDROID_*` secrets go in the `production` GitHub environment (`gh secret set --env production`), not the repository; no `secrets:` passthrough; the signing jobs run in that environment and are skipped on the dev lane
 - 2026-11-26 · Claude (apk-supabase-config agent) · Frontend variables: the APK takes its backend and Supabase values from literal workflow inputs per lane, not Railway; changing an environment's Supabase project means updating both
+- 2026-12-26 · claude (project thread) · the paid plan has its own hourly run limit, `PAID_RATE_LIMIT_PER_HOUR` (60), instead of `RATE_LIMIT_PER_HOUR`
+- 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-27 · claude (project thread) · release checklist: set the Terms effective date to the go-live day
+- 2026-12-27 · Claude (MCP online thread) · `MCP_SERVICE_SECRET` for the online MCP service

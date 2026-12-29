@@ -41,6 +41,23 @@ class GeminiConfigurationError(UserFacingError):
     """
 
 
+# The website matches this sentence word for word to mark the saved key as not
+# accepted (KEY_REFUSED_MESSAGE, frontend/application/historySync.ts): change
+# both together.
+INVALID_GEMINI_KEY_MESSAGE = (
+    "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio."
+)
+
+
+class InvalidGeminiKeyError(GeminiConfigurationError):
+    """Gemini refused the key the caller brought: wrong, expired, revoked or
+    not allowed to use the API. The caller's to fix, and trying again with
+    the same key never helps."""
+
+    def __init__(self, *, log_detail: str | None = None) -> None:
+        super().__init__(INVALID_GEMINI_KEY_MESSAGE, log_detail=log_detail)
+
+
 class TermsNotAcceptedError(Exception):
     """The caller did not accept the media-use terms."""
 
@@ -76,6 +93,24 @@ class RateLimitedError(Exception):
 
 class RunSchedulingError(Exception):
     """The run could not be queued for analysis after being accepted."""
+
+
+class RunStartInProgressError(Exception):
+    """The same start (same idempotency key) is still being accepted, so
+    there is no run to hand back yet. Asking again shortly finds it."""
+
+    retry_after_seconds = 2
+
+    def __init__(self) -> None:
+        super().__init__("This analysis is already being started. Try again in a moment.")
+
+
+class IdempotencyKeyReusedError(Exception):
+    """An idempotency key came back with a different source or options. A
+    client bug: a new analysis needs a new key."""
+
+    def __init__(self) -> None:
+        super().__init__("That idempotency key was already used for a different analysis. Use a new one.")
 
 
 class RunNotFoundError(Exception):

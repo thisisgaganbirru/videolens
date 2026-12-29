@@ -129,6 +129,36 @@ class SlideVisual(BaseModel):
     thumbnail: Optional[str] = None
 
 
+class RunMediaKind(str, Enum):
+    """What a run's pictures are: key frames of one video, or the slides of
+    a multi-slide post."""
+
+    FRAMES = "frames"
+    SLIDES = "slides"
+
+
+class RunImage(BaseModel):
+    """One picture of the media a run looked at. `index` is 1-based: the
+    frame's place in time order, or the slide number the segments' `slide`
+    carry. `at_seconds` is where in the video a frame was taken (None for a
+    slide). `image` is a `data:image/jpeg;base64,...` URL (longest side
+    <= 1000 px), or None for a slide whose picture could not be made."""
+
+    index: int
+    kind: SlideKind
+    at_seconds: Optional[float] = None
+    image: Optional[str] = None
+
+
+class RunMedia(BaseModel):
+    """The pictures `GET /api/runs/{id}/media` returns. Stored beside the run
+    record, never in it, so polling a run stays a small text read. Kept for
+    the run's TTL only: never in saved history, never sent to Gemini."""
+
+    kind: RunMediaKind
+    images: list[RunImage]
+
+
 class TokenUsage(BaseModel):
     """A run's Gemini token counts, for the person who ran it (owner
     decision 2026-11-27): the counts only, never a cost. `input_tokens` is
@@ -194,6 +224,10 @@ class Run(BaseModel):
     # (docs/backend/saved-history.md). Server bookkeeping, never sent to the
     # client; None for anonymous runs and runs stored before it existed.
     account_id: Optional[str] = None
+    # The caller asked for the pictures `GET /api/runs/{id}/media` returns
+    # (`RunMedia`), so the worker makes them. Server bookkeeping, not sent
+    # to the client; False for a run stored before it existed.
+    include_media: bool = False
     # How many slides a multi-slide post (an Instagram carousel or a
     # single-image post) was analyzed as. A media fact like the duration,
     # which for such a post is the video slides' total and is left unset
@@ -300,11 +334,22 @@ class ReleaseIndex(BaseModel):
 
 class AuthMethod(str, Enum):
     """How the caller proved who they are. `require_person` in the API layer
-    accepts only TOKEN: an API key may run analyses but never manage keys."""
+    accepts only TOKEN: an API key or the online MCP server may run analyses
+    but never manage keys, billing or the account."""
 
     ANONYMOUS = "anonymous"
     TOKEN = "token"
     API_KEY = "api_key"
+    # The online MCP server, for a person who connected it (docs/mcp-online.md).
+    MCP = "mcp"
+
+
+@dataclass(frozen=True)
+class McpCaller:
+    """The person the online MCP server says it is calling for."""
+
+    subject: str
+    email: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -312,8 +357,9 @@ class Principal:
     """Who is calling, and on whose behalf.
 
     `subject` identifies the caller: `client:<X-Client-ID>` (anonymous),
-    `user:<sub>` (a signed-in person's identity-provider subject) or
-    `key:<key_id>` (an API key). `account_id` is set for a signed-in person
+    `user:<sub>` (a signed-in person's identity-provider subject),
+    `key:<key_id>` (an API key) or `mcp:<account_id>` (the online MCP server
+    on that account's behalf). `account_id` is set for a signed-in person
     and, for an API key, is the account that owns the key's workspace, so
     quota is per person however many keys they mint.
     """
@@ -324,6 +370,12 @@ class Principal:
     account_id: Optional[str] = None
     workspace_id: Optional[str] = None
     email: Optional[str] = None
+
+    @property
+    def is_agent(self) -> bool:
+        """An assistant or script acting for an account. Its runs always stay
+        inside the plan's daily runs (docs/backend/free-runs.md, "API keys")."""
+        return self.method in (AuthMethod.API_KEY, AuthMethod.MCP)
 
     @property
     def owner_id(self) -> str:
@@ -478,6 +530,15 @@ class SavedUpload:
 
 
 @dataclass(frozen=True)
+class LinkDetails:
+    """What a site itself says about a video that is analyzed from its
+    address, with no file downloaded: the post's metadata and its poster."""
+
+    metadata: SourceMetadata
+    thumbnail_urls: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class MediaVisuals:
     """The poster and display size `MediaProcessor.describe_visuals` found.
     Every field may be None - a missing poster is a cosmetic gap, not an
@@ -563,6 +624,18 @@ class FreeRunClaim:
     device_id: str
     client_ip: str
     day: str
+
+
+@dataclass(frozen=True)
+class RunStart:
+    """One use of a caller's idempotency key on `POST /api/runs`.
+    `fingerprint` is a hash of what was asked for, so a key sent again with a
+    different source is noticed. `queued` is False while intake is still
+    working on it: until then the run may yet be refused."""
+
+    run_id: str
+    fingerprint: str
+    queued: bool = False
 
 
 @dataclass(frozen=True)
@@ -790,9 +863,44 @@ class PendingAccountPurge:
     external_id: str
 
 
+class SavedRunFilter(str, Enum):
+    """Where a saved run came from, as History's filter bar names it."""
+
+    ALL = "all"
+    INSTAGRAM = "instagram"
+    TIKTOK = "tiktok"
+    YOUTUBE = "youtube"
+    FILES = "files"
+
+
+# An upload's platform when the row has no `source_kind` to say "file".
+UPLOAD_PLATFORMS = ("audio_file", "video_file")
+
+
+@dataclass(frozen=True)
+class SavedRunView:
+    """Which of an account's saved runs a list asks for, and in what order.
+    `terms` are lower-case; every one must appear in the title or the summary
+    snippet. The default is everything, newest first."""
+
+    source: SavedRunFilter = SavedRunFilter.ALL
+    terms: tuple[str, ...] = ()
+    oldest_first: bool = False
+
+    def matches(self, *, title: str, summary_snippet: Optional[str], source: "SavedRunSource") -> bool:
+        if self.source is SavedRunFilter.FILES:
+            if source.source_kind != "file" and source.platform not in UPLOAD_PLATFORMS:
+                return False
+        elif self.source is not SavedRunFilter.ALL and source.platform != self.source.value:
+            return False
+        text = f"{title}\n{summary_snippet or ''}".lower()
+        return all(term in text for term in self.terms)
+
+
 @dataclass(frozen=True)
 class SavedRunCursor:
-    """Keyset position: list rows strictly older than this one."""
+    """Keyset position: list the rows strictly after this one in the order
+    asked for (older ones, or newer ones when the oldest come first)."""
 
     created_at: datetime
     saved_id: str
@@ -806,10 +914,13 @@ class SavedRunPage:
 
 @dataclass(frozen=True)
 class SavedHistoryStatus:
-    """Whether new runs are being saved (`saving`: the account is on the
-    paid plan now) and, once the paid plan ended, when the saved runs are
-    removed for good (`expires_at`). Both off for a free account that never
-    paid, and on a deployment with no database or billing."""
+    """Whether new runs are being saved (`saving`). `limit` is how many a
+    free account keeps, newest first, and `used` how many it has; both None
+    on the paid plan, which has no limit. Once a paid plan ended,
+    `expires_at` is when the runs past `limit` are removed for good. All off
+    on a deployment with no database or billing."""
 
     saving: bool = False
     expires_at: Optional[datetime] = None
+    limit: Optional[int] = None
+    used: Optional[int] = None

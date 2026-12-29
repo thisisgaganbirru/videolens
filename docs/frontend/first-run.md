@@ -136,7 +136,7 @@ Shown when all of these hold, read once when the module loads:
 It opens only after the splash is gone (`open = welcome && !splash`), because a
 modal dialog sits in the top layer and would cover the splash.
 
-- **Start analyzing** (focused first) → `/app` Analyze. **Use my own Gemini
+- **Start analyzing** (focused first when it is on screen, see "Sideways start") → `/app` Analyze. **Use my own Gemini
   key** → `/app?view=api-key`. **Escape** = Start analyzing. All three mark it
   seen.
 - **A native share while it is open** (`videolens-share` event) closes it
@@ -204,6 +204,18 @@ package and applies to it. Below 12 the launch screen still follows the OS.
 A choice made before this build is mirrored on the first launch of it (one live
 switch, then correct from the next launch). See `app-shell-layout.md`.
 
+## Sideways start (2026-12-27)
+
+In the installed app at 844x390 the Welcome opened scrolled to the bottom.
+Cause: `autoFocus` on Start analyzing. `showModal()` focuses it, and the
+browser scrolls the dialog to show it (scrollTop 349 of 739 at 390 high).
+Now the effect calls `showModal()`, sets `scrollTop = 0`, and focuses Start
+analyzing with `preventScroll` only if it is fully on screen; otherwise it
+focuses the heading (`h1`, `tabIndex={-1}`, no outline on `:focus`). A screen
+reader starts at the title, and Tab goes to Start analyzing and scrolls it into
+view. Upright (390x844) is unchanged: Start analyzing is on screen and gets
+focus.
+
 ## Changelog
 
 - 2026-11-01 · frontend agent (Phase 5d) · created: installed-app splash and one-time Welcome, FirstRunStore port and adapter, SharedUrlSource.pending()
@@ -212,3 +224,4 @@ switch, then correct from the next launch). See `app-shell-layout.md`.
 - 2026-11-02 · frontend agent (refinement 3) · window + WebView background follow the OS night mode (`@color/app_background`, `MainActivity.applyNightBackground`), closing the dark-launch light flash (LCH-02)
 - 2026-11-02 · frontend agent (refinement 5) · launch screen, window and bars follow the in-app theme choice via NativeThemePlugin (AppCompat night mode at attachBaseContext; UiModeManager on API 31+) (THM-01b)
 - 2026-11-14 · frontend agent · welcome note reads "You get runs every day, no account needed. Add your own Gemini key any time for more." (UX fix spec batch a)
+- 2026-12-27 · frontend agent · Welcome opens at the top when sideways (844x390): no autoFocus scroll; heading takes focus when Start analyzing is below the fold

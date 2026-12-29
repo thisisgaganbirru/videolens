@@ -131,7 +131,7 @@ export function markFreeRunsUsed(limit?: number, used?: number, scope?: string):
   const refusedScope: FreeRunsScope =
     scope === "account" || scope === "device" ? scope : (prev?.scope ?? "device");
   /* A 402 is sent to the free plan, and (2026-11-14) to complimentary Plus
-     past its 30: that account's runs past the allowance are not billed. A
+     past its 60: that account's runs past the allowance are not billed. A
      subscriber's never are refused this way. So the plan of the last read
      for the same allowance stands, else free. */
   const same = prev && prev.scope === refusedScope ? prev : null;
@@ -199,11 +199,11 @@ export type FreeRunsBanner = {
   /** `device` (this device) or `account` (the signed-in account). */
   scope: FreeRunsScope;
   /** `day` or `month` (2026-11-14): with the plan, drives the copy. Every
-   *  allowance is daily now (device 3, free account 10, paid 30); `month`
+   *  allowance is daily now (device 3, free account 10, paid 60); `month`
    *  only from an older server. */
   period: FreeRunsPeriod;
-  /** `paid` (2026-11-13): the paid plan's allowance (30 a day since
-   *  2026-11-14), worded as runs rather than free runs. */
+  /** `paid` (2026-11-13): the paid plan's allowance (60 a day since
+   *  2026-12-26), worded as runs rather than free runs. */
   plan: BillingPlan;
   remaining: number;
   limit: number;

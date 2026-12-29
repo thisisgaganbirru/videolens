@@ -121,6 +121,59 @@ errors, no horizontal overflow, no document scroll in any of them.
 Design-vs-built pairs for ProgressCaptions, ProgressUploadMobile,
 ProgressFailed and ProgressLostWeb. No page errors, no horizontal overflow.
 
+## Nothing moves between steps (2026-12-27)
+
+Max's rule: while a run is going, the title, the line under it, the strip, the
+chip and the link stay where they are through every step, at every width. The
+line used to wrap for some steps and not others, which pushed the strip up to
+61px on a phone.
+
+- `lede` is two parts, `step` (what is happening) and `rest` (what to expect).
+  From 46rem they share one row. Below it each starts its own row, and
+  `.run-lede[data-steady]` reserves two rows, or three below 24.25rem where
+  `rest` wraps.
+- Every title and `step` must fit one row at 320px, so keep titles to about 20
+  characters and steps to about 36. "Sending your video for analysis",
+  "Downloading the video", "Listening to your audio" and "The server is having
+  trouble" were shortened for this.
+- The lost frame's caption is "Trying again" for both causes; the longer ones
+  wrapped at 320px and made the strip taller.
+- Desktop windows under 50rem tall get less space above and below, so the page
+  fits 1529 x 726 (Windows at 125%) without scrolling.
+- A failed run is a different layout (reason first, strip last), so it is not
+  held in place. Its line is the advice only: "The run stopped while ..." went,
+  because the strip already says "Stopped here", and the two together wrapped.
+  In short desktop windows its frames are 7rem tall so the strip clears the
+  footer.
+- Phones (below 46rem) use tighter gaps, a smaller title, 44px frames and the
+  two buttons side by side (48px tall, equal widths here and on desktop; they
+  wrap if they don't fit), in every
+  state. The failed page used to fill more than half the screen before the
+  strip, which was then cut off by the browser's bars. The strip and the chip
+  are 18.75rem wide, or 70% of the column where that is more. This replaces the
+  "Phone strip" sizes under "UX fix spec, batch c".
+- The failed notice has the look of the strip's failed frame: danger-soft
+  fill, 2px danger border, danger text, in both themes.
+
+These replace the titles, ledes and lost captions quoted in the older sections
+of this file.
+
+## Too long (2026-12-27)
+
+A run stopped by the length limit is recognised by the server's sentence
+(`OVER_LENGTH`, in step with `duration_over_limit_message` in
+`backend/app/domain/entitlements.py`). The red box keeps that sentence; the
+line above it says "This video is too long." and the main button depends on
+what would help:
+
+| case | main button |
+|---|---|
+| signed out, and the server says signing in would allow it | Sign in (opens Account), with Analyze another beside it |
+| the person's limit is higher now (signed in or added a key since) | Try again |
+| anything else, such as over 10 minutes | Analyze another |
+
+Every other failure keeps Try again.
+
 ## Expired run view (refinement 1, #7)
 
 A run reopened from History that the server no longer had (History's
@@ -219,3 +272,9 @@ back to "Connection lost".
 - 2026-11-02 · frontend agent (refinement 9) · stage- and media-aware progress copy (no "video" on audio, normalize hint only while normalizing); expired copy covers expiry and server loss; refund line on the failed view; blocked-download (403/429) next-step advice via a phrase match on the backend message
 - 2026-11-14 · frontend agent · wording (UX fix spec batch a): "Analyze another", "Stop watching and start another", "never reached this browser", "This didn't use one of your runs."
 - 2026-11-14 · frontend agent · UX fix spec batch c: failed run draws the reason, refund line and actions above the strip (lost unchanged); phone frame compaction below 32rem; `onBackToHistory` on the expired view
+- 2026-12-27 · claude (project thread) · progress line reads "Usually under a minute." at every step ("15–45 seconds" had no measurement behind it)
+- 2026-12-27 · frontend agent · `.run-title` uses `text-wrap: balance`; failure and offline copy uses curly apostrophes
+- 2026-12-27 · claude (project thread) · nothing moves between steps: shorter titles, two-part lede with reserved height, one lost caption, tighter spacing in short windows
+- 2026-12-27 · claude (project thread) · failed notice is red like the failed frame; failed line is the advice only; failed page fits 1529 x 726
+- 2026-12-27 · claude (project thread) · compact phone layout: buttons side by side, lower frames, whole strip visible on a failed run with the browser bars showing
+- 2026-12-27 · claude (project thread) · too-long videos: own line, Sign in instead of Try again where it helps, else Analyze another; narrower strip on phones

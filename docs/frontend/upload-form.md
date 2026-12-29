@@ -374,7 +374,7 @@ Owner decision "Level 2": signed in **and** a Gemini key saved → videos up to
 
 - `GET /api/limits` (public, no caller identity) → `{"standard":
   {"max_duration_seconds", "max_file_size_mb"}, "signed_in_byok": {…},
-  "paid": {…}}`. `paid` (billing, 2026-11-13) is optional: missing or
+  "paid": {…, "runs_per_day"}}`. `paid` (billing, 2026-11-13) is optional: missing or
   unreadable becomes `paid: null`.
   Adapter `infrastructure/limitsGateway.ts` (`FetchLimitsGateway`, port
   `LimitsGateway`, `container.limitsGateway`) normalises: a missing or
@@ -428,6 +428,40 @@ A one-line "By analyzing, you agree to the Terms." under Analyze link was
 added and removed the same day (owner decision): the required checkbox
 already records acceptance. `.link-row` is back to three grid areas.
 
+## Out-of-runs block under the link box (2026-12-27)
+
+On a phone the "Analyzing is paused" block (`#intake-blocked`) used to load
+above the link field and drop it about 170px (coordinator report). The
+pre-paint `data-runs-spent` stamp already reserved it for a returning spent
+visitor (`blockedHeld`, `.intake-blocked-ghost`, `infrastructure/layoutHints.ts`,
+since 2026-11-14), so the drop was most likely the case nothing can
+reserve: a first visit, an expired or cleared stamp, or a faked count that
+never wrote one. The stand-in itself measured fine (below). The move applies at every width, not only phones.
+The block now sits under the link box, after the capability note and before
+the "or" divider: right under the disabled "Analyze link" it explains. When
+it arrives it pushes only the file area and the Terms box, both paused with
+it; the Terms box stays at the bottom. The stand-in moved with it, so a
+returning spent visitor still sees no move. Visitors with runs left never
+get either. Margin flipped to `var(--space-sm) 0 0` (the divider's 1.25rem
+follows). Markup move and one margin; nothing else.
+
+**Measured** (production build, count faked 1.5 s late, layout-shift
+entries recorded from load):
+
+| Case | 390 | 320 | 1440 |
+| --- | --- | --- | --- |
+| First visit, out of runs | field still; block pushes divider, file area and Terms 114px | field moves down 19px (see below) | field still; things under it move 115px |
+| Returning, out (stamp matches the offer) | CLS 0 | CLS 0 | CLS 0 |
+| Runs left | field still (only the sample link repaints) | same | same |
+
+The 19px at 320 is not the block: the head sentence "You’ve used today’s 3
+runs. Resets at …" takes two lines at 320 where the first-visit stand-in
+("3 of 3 runs left today …") takes one. Reserving two lines would move
+visitors with runs left up instead, so it is left. A stamp that names the
+wrong offer (stamp `sign-in`, server says key) leaves a 56px gap that closes
+under the field; that only happens when sign-in is switched off between
+visits.
+
 ## UX fix spec, batch b (2026-11-14)
 
 - **Link label** is "Paste a public link" (placeholder unchanged).
@@ -451,7 +485,7 @@ already records acceptance. `.link-row` is back to three grid areas.
 This supersedes the earlier two-column board layout. Idle Analyze now has
 one "New analysis" h1 at every width, with no eyebrow, marketing headline,
 introduction or "What you get" panel. The intake is centred with a maximum
-width of 46rem (736px; was 38.75rem in Codex's first pass, see below). The existing free-runs strip stays above the title
+width of 46rem (736px; was 38.75rem in Codex's first pass, see below). (Since 2026-12-27 the allowance is no longer above the title; see "Analyze head" below.) The existing free-runs strip stays above the title
 with its live region, pending stand-in, wording and pre-paint saved-key gate.
 The exact former panel retention sentence appears directly below the intake
 card as 14px muted text at every width. UploadForm controls, consent wording
@@ -491,6 +525,29 @@ at 1280, 0.039 at 1024, 0.083-0.112 at 412/320) and signed in at 412 (0.016-
 0.018: the strip's stand-in is the two-line anonymous sentence, the signed-in
 one is one line).
 
+## Gemini key link under the card (2026-12-27, owner)
+
+The menu no longer lists the Gemini key page, and a key needs no sign-in, so
+"Use your own Gemini key" sits under the retention line (`.intake-own-key`,
+HomeScreen); "Manage your Gemini key" once one is saved. Hidden
+when signed in (Account has it; the `data-session` stamp hides it before the
+first paint) unless sign-in is unavailable there, and when runs are used up,
+because the card then offers the key itself.
+
+## Analyze head (2026-12-27, owner)
+
+"New analysis" stays on the left. On the right, level with it, two
+right-aligned lines end on the card's right edge: the allowance sentence
+("3 of 3 runs left today. Resets at 7:00 PM."), then "Sign in for 10 a day"
+· "See a sample result". The sample link no longer has a line of its own
+under the title, so the card sits right under the head: card top 353 at
+1440x900 (was 409). Phones and narrow windows stack the two lines under the
+title (head 110px at 390-320, was 138-189px). The Terms box stays at the
+bottom of the card; card contents are unchanged. The centring anchor stays
+27rem: the intake is now 417px (1280x800) to 473px (900 tall), which
+brackets 432px. Markup, states and measurements: `free-runs.md`, "Analyze
+head".
+
 ## Review fixes (2026-11-20)
 
 - **Length check.** `readMediaDuration` resolves `number | null` and never
@@ -506,6 +563,40 @@ one is one line).
   answered. The file may be over the size limit; otherwise check your
   connection and try again." A malformed link's 400 detail is shown as
   sent, as before.
+
+## Pasted links (2026-12-27)
+
+`submitUrl` no longer runs `new URL()` on the raw field. It calls
+`parseMediaLink` (`domain/mediaLink.ts`, pure, no imports), which returns
+`{ ok: true, url }` or `{ ok: false, reason: "empty" | "scheme" | "none" }`.
+
+- **No scheme**: `instagram.com/reel/abc` becomes `https://instagram.com/reel/abc`.
+  A bare domain needs a path, query or fragment, or a leading `www.`, so
+  `hello.world`, `e.g.`, `video.mov` and `name@example.com` are not links.
+- **Link inside text** (a share caption): the first `http(s)://` link wins,
+  then the first bare link. Trailing `. , ; : ! ? ' " ’ ” » … > ) ] }` are
+  stripped, but a closing bracket is kept when its opener is inside the link
+  (`Foo_(bar)`), and query strings and a trailing slash are kept. Leading
+  quotes and brackets are stripped.
+- **Only http and https.** A token with any other scheme (`javascript:`,
+  `file:`, `ftp:`, `data:`, `mailto:`, `localhost:8080`) is refused, never
+  rescued by prefixing `https://`. An `https://` link that appears inside other
+  text is taken as that plain link.
+- The submitted value is the link as typed (not `URL.href`), and the field is
+  set to it on submit, so the person sees what was sent.
+- Messages: "Paste a link to analyze." (empty), "Only web links (http or https)
+  can be analyzed." (other scheme), "That doesn’t look like a link. Paste a
+  public video link." (no link). They replace "Enter a valid public HTTP or
+  HTTPS URL.".
+- The backend SSRF guard is unchanged and stays the authority.
+  `infrastructure/sharedUrlSource.ts` keeps its own `https?://\S+` extractor
+  for native shares; it only prefills the field, and the submit goes through
+  `parseMediaLink`.
+
+**Owner decision 2026-12-27: the Terms box stays at the bottom of the card.**
+A move of the terms row to the top of the card was tried and reverted the same
+day: at the top it costs the card its premium look. DOM order, `FIELD_ORDER`
+(link, file, terms), error placement and focus are as before.
 
 ## Changelog
 
@@ -544,3 +635,13 @@ one is one line).
 - 2026-11-14 · frontend agent · terms key bumped to `videolens-media-terms-v4` (Privacy/Terms: paid saved runs, 30-day hold), v3 added to `RETIRED_KEYS`; out-of-runs block extracted to `BlockedBlock`, with an inert `blockedHeld` stand-in (see free-runs.md "Remembered spent state")
 - 2026-11-20 · Claude (frontend agent) · `readMediaDuration` times out after 5 s and treats Infinity/NaN as unknown; upload cut-off message for a file upload with no response
 - 2026-11-20 · Claude (frontend agent) · the upload cut-off message is now used only when fetch itself fails; a sign-in that could not be confirmed has its own message (run-analysis-hook.md)
+- 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
+- 2026-12-27 · claude (project thread) · intake title row: "See a sample result" ends on the card's right edge when no free-runs strip shows (the 24px gap moved from the grid to the strip); its focus outline has real corners (`--radius-xs` did not exist)
+- 2026-12-27 · frontend agent · link field accepts a link without https:// and picks the link out of pasted text (`domain/mediaLink.ts`, `parseMediaLink`); only http/https; new link messages; field shows the cleaned link on submit
+- 2026-12-27 · frontend agent · owner decision: the Terms box stays at the bottom of the card (a move to the top was tried and reverted the same day)
+- 2026-12-27 · frontend agent · Analyze head (owner): allowance and links as two right-aligned lines beside "New analysis", sample link off its own row (card up 56px at 1440x900); phones stack them under the title; see free-runs.md "Analyze head"
+- 2026-12-27 · frontend agent · out-of-runs block moved under the link box so its arrival never drops the field (a first visit has no stamp to reserve it); the stand-in moved with it
+- 2026-12-27 · frontend agent · measured on a production build: field still at 390 and 1440 on a first visit, CLS 0 for a returning spent visitor, 19px at 320 from the head sentence (not the block)
+- 2026-12-27 · Claude (project thread) · "Use your own Gemini key" link under the retention line, signed out
+- 2026-12-27 · Claude (project thread) · with a key saved, the link under the Analyze card reads "Manage your Gemini key" (owner)
+- 2026-12-27 · Claude (project thread) · the intake centres with `--frame-band` instead of a size container; its position is unchanged (card top 242 at 1529x726)

@@ -13,9 +13,11 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `run-intake.md` | `POST /api/runs`: validation, admission, enqueueing (`CreateRunUseCase`) |
 | `run-processing.md` | The pipeline: download/normalize/analyze/persist, the caption fallback, the poster, refunds, abandoned runs |
 | `run-storage.md` | `RunStore`, Redis vs in-memory, `RUN_TTL_SECONDS`, `GET /api/runs` |
+| `run-media.md` | `GET /api/runs/{id}/media`: video frames and carousel slides for AI clients |
 | `media-validation.md` | FFmpeg validation, the resolver chain, yt-dlp, the SSRF guard, cookies |
 | `gemini-analysis.md` | The Gemini engine: prompts, structured output, retries, fallback model, caption-only analysis, source context |
 | `resource-links.md` | Links for the videos, books and tools a result names: grounded lookup, checks, search-link fallback, markers in the notes |
+| `youtube-links.md` | YouTube videos analyzed from their address: length check, limits, download fallback |
 | `job-queue.md` | arq vs the in-process runner |
 | `startup-checks.md` | What the API and the worker check at startup, the `alembic_version` check, worker logging and shutdown |
 | `object-storage.md` | S3-compatible temporary storage |
@@ -23,7 +25,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `free-runs.md` | The per-device daily free-run allowance: device tokens, `GET /api/free-runs`, the 401/402 codes, refunds, how easy it is to bypass |
 | `byok.md` | Bring-your-own-key and the single-use key vault |
 | `billing.md` | The paid plan: Stripe Checkout/Portal, `/api/billing*`, the webhook, paid admission and extra runs (billed once, on success), migration 0004, the owner's Stripe setup |
-| `saved-history.md` | A paid account's results saved on the server (`/api/history*`), the 30-day post-cancel window, the 30-day account deletion hold with `POST /api/me/restore`, the hourly cleanup cron, migration 0006 |
+| `saved-history.md` | A signed-in account's results saved on the server (all on Plus, the newest 50 on free) (`/api/history*`), the 30-day post-cancel window, the 30-day account deletion hold with `POST /api/me/restore`, the hourly cleanup cron, migration 0006 |
 | `auth.md` | Caller identity (API key, Supabase bearer token, `X-Client-ID`), accounts and workspaces, API keys, `/api/me`, `/api/keys`, the identity database and its migration |
 | `cors.md` | `ALLOWED_ORIGINS` and the native WebView origins |
 | `capabilities.md` | `GET /api/capabilities` and the probes |
@@ -39,13 +41,15 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `design-direction-editorial.md` | **The live visual system** (tokens, type, shell modes, contrast table). Read before any UI work |
 | `design-direction-terminal.md` | Superseded history, kept for provenance |
 | `landing-page.md` | The landing page at `/`, the tool's move to `/app`, the pre-paint redirects, the Capacitor `.html` hop |
+| `connect-page.md` | `/mcp`, how to connect the MCP server to an AI app |
+| `platform-pages.md` | `/tiktok-transcript`, `/instagram-reel-transcript`, `/youtube-shorts-transcript`: shared frame, paste box, where each claim comes from |
 | `first-run.md` | The installed app's cold-start splash and one-time Welcome |
 | `upload-form.md` | The intake form |
 | `run-status-pipeline.md` | The progress view while a run processes |
 | `results-view.md` | The finished result: notes, transcript, screen text, export |
 | `run-analysis-hook.md` | `useAnalysisRun`: submit/poll/open/reset, the active-run store |
 | `run-history.md` | History in IndexedDB, the poster grid, filters and sort |
-| `saved-history.md` | Paid saved history (the account's runs on History, load more, delete, opening a saved run) and the 30-day account deletion hold (held state, restore) |
+| `saved-history.md` | Saved history (the account's runs on History, load more, delete, opening a saved run) and the 30-day account deletion hold (held state, restore) |
 | `free-runs.md` | The client half of free runs: device token, banner, 401 retry and 402 handling |
 | `byok-api-key.md` | The API key tab |
 | `auth-sign-in.md` | Optional sign-in (emailed code), the Account tab, VideoLens API keys, the bearer on every request |
@@ -54,7 +58,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 | `release-notes.md` | The Releases tab |
 | `android-update-check.md` | The native update check and `UpdatePrompt` |
 | `share-intake.md` | A link handed to the app from outside it (Android share intent, web share target) |
-| `legal-offline-routes.md` | `/privacy`, `/terms`, `/offline` |
+| `legal-offline-routes.md` | `/privacy`, `/terms`, `/contact`, `/offline` |
 | `web-manifest.md` | `manifest.ts` |
 | `security-headers.md` | The CSP (web header, hash-based meta in both builds), the other security headers, Android backup rules |
 | `seo-and-discovery.md` | Per-page metadata, canonicals, sitemap.xml, robots.txt, the social preview image, favicon.ico, the noindex switch, and the 2026-11-12 launch-checklist audit |
@@ -72,6 +76,9 @@ Every new feature or component should get (or update) a doc here. Scope is stric
 - `error-messaging.md` — how a failure becomes a sentence on screen and where
   the operator's half of it goes. Spans backend and frontend, so it is filed
   here rather than under either.
+- `mcp.md`: the MCP server's tools and the version people install.
+- `mcp-online.md`: the same server online, for Claude's custom connectors: sign-in,
+  the approval page, and the setup order on Railway and Supabase.
 - `railway-environments.md` — the two Railway environments, which branch
   feeds each, how `Wait for CI` gates deploys, and the three ways a deploy
   silently does not happen. Read before changing a trigger branch.
@@ -85,8 +92,7 @@ Every new feature or component should get (or update) a doc here. Scope is stric
   `backend/auth.md` or starting any account work.
 - `engineering-standards.md` — cross-cutting, not a per-feature reference. A
   repo-wide engineering-hygiene register audited 2026-08-15, with resolution
-  notes where work has landed. Also records the decision to keep the MCP
-  server parked on `feature/mcp-server`.
+  notes where work has landed.
 
 ## Applies to subagents too — no exceptions
 
@@ -138,4 +144,6 @@ someone else's entry.
 2026-11-14 · frontend agent · indexed `frontend/saved-history.md`
 - 2026-11-20 · Claude (backend agent) · indexed `backend/startup-checks.md`
 - 2026-12-08 · claude (project thread) · indexed backend/resource-links.md
+- 2026-12-27 · claude (project thread) · indexed backend/youtube-links.md
 - 2026-12-26 · claude (project thread) · indexed backend/instagram-accounts.md
+- 2026-12-27 · claude (project thread) · indexed `frontend/connect-page.md`

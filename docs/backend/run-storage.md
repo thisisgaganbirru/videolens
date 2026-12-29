@@ -49,3 +49,4 @@ Nothing about the user is stored — only facts about the media.
 - 2026-11-13 · backend agent · writes to a `complete`/`failed` run are skipped (atomic Lua check in Redis, lock in memory); `set_result`/`set_error` return whether they wrote
 - 2026-11-27 · Claude (backend agent) · `Run.slides` (per-slide pictures of a carousel, via `set_visuals`/`MediaVisuals.slides`), on `GET /api/runs/{id}` only; size budget and the whole-record read cost noted
 - 2026-11-27 · backend agent · `set_result(..., usage=)` stores the run's Gemini token counts as `Run.usage` (optional, legacy records read null); on `GET /api/runs/{id}` only
+- 2026-12-26 · Claude (run media) · `set_media`/`get_media`: a run's pictures in `videolens:run:{id}:media`, same TTL, deleted with the owner's runs (`run-media.md`)

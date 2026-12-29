@@ -31,8 +31,9 @@ local-dev assumption surviving into a deployment.
 
 Three rules for anything added here:
 
-1. **Name the cause in the user's terms.** "This post isn't public", not
-   "Instagram sent an empty media response".
+1. **Name the cause in the user's terms**, and only as far as it is known.
+   "Instagram didn't show us this post. It may be private or deleted, or the link
+   may be wrong", not "Instagram sent an empty media response".
 2. **Never print an env var, a CLI flag, a library name, or raw stderr.** Those
    are `log_detail`, always.
 3. **One action, and only when it can help.** See `recoveryAdvice` below.
@@ -58,9 +59,11 @@ also why the pipeline still shows its ticks on a failed run.
 
 `GeminiEngine._as_domain_error` maps 429/500/502/503/504 to
 `AnalysisUnavailableError` — a distinct type precisely so a busy model does not
-arrive as the generic `except Exception` catch-all. 4xx other than 429 is left
-alone: it will not succeed on a retry and is not the caller's doing, so it stays
-masked with a traceback in the log.
+arrive as the generic `except Exception` catch-all. A refusal of the caller's own
+Gemini key (400 with reason `API_KEY_INVALID`, 401, 403) becomes `InvalidGeminiKeyError`, which says so:
+only they can fix it. Any other 4xx except 429, and a refusal of the shared key, is
+left alone: it will not succeed on a retry and is not the caller's doing, so it
+stays masked with a traceback in the log.
 
 `.code` on `google.genai.errors.APIError` is the status int (verified against
 the library, not assumed).
@@ -147,3 +150,4 @@ never reaches the run). No frontend test runner exists — see
 - 2026-11-20 · Claude (frontend agent) · credential 429 detail, 413 and upload cut-off, keys-unavailable 503, poll 401/403/410, slow-download and interrupted advice
 - 2026-11-20 · Claude (frontend agent) · create with unconfirmed sign-in gets its own message (never sent anonymous); copies-removal and remove-from-device failures surfaced
 - 2026-11-21 · Claude (frontend agent) · the sign-in-unconfirmed message now also covers a `degraded` auth capability; wording unchanged
+- 2026-12-26 · claude (project thread) · a refused own Gemini key is named, with its own advice line; Instagram's empty answer no longer claims the post is private when it may not exist; a page with no video says so (all three found in a live MCP test)

@@ -10,6 +10,8 @@ The three standalone pages that render *outside* the app shell: `/privacy`,
 - `frontend/components/ThemeToggle.tsx` — the theme button, rendered inside `AppNav`, so it is literally the same control on every route rather than a lookalike. Exports `toggleTheme()` too.
 - `frontend/app/privacy/page.tsx` — privacy copy only.
 - `frontend/app/terms/page.tsx` — terms copy only.
+- `frontend/app/contact/page.tsx` — the Contact page, in the same `LegalShell` frame. See "Contact address" below.
+- `frontend/components/contactAddress.ts` — `CONTACT_EMAIL`, the one place the contact address is set. `ContactLink.tsx` renders it as a mail link.
 - `frontend/app/offline/page.tsx` — offline fallback, served by the service worker. Carries the same chrome, rendered directly rather than via `LegalShell` (see below).
 - `frontend/sw/sw.template.js` — **the service worker source**. Decides which route a failed navigation actually resolves to; see "What the service worker serves offline".
 - `frontend/scripts/build-sw.mjs` — generates the served worker from that template after every build.
@@ -18,6 +20,20 @@ The three standalone pages that render *outside* the app shell: `/privacy`,
 
 All three are **server components**; `ThemeToggle` is the only `"use client"`
 island. All routes are statically prerendered.
+
+## Contact address (`/contact` and Privacy's Contact section)
+
+`CONTACT_EMAIL` is `null` until the owner has an official domain and an inbox
+someone reads. While it is `null`, both pages say there is no address yet and
+show no link. **To go live, set it to the address**; both pages then show a mail
+link and nothing else has to change. This is a launch blocker for the store
+listing (`seo-and-discovery.md`).
+
+It is an address, not a form: a form needs an inbox to deliver to and spam
+protection, and there is neither yet. The page is linked from the footer and the
+More sheet. Account's Information group has no contact row until the address is
+real. `/contact` is not in the service worker's offline list, since writing to
+us needs a connection anyway; offline it falls back to `/offline`, like `/mcp`.
 
 ## Chrome is the app's chrome — not a standalone-route variant
 
@@ -115,11 +131,14 @@ are deleted from `globals.css`.
   and footer, `overflow-y: auto` so a short page shows no scrollbar; below
   32rem `.viewport` scrolls. Measured at 1366×900, 390×844 web and app, both
   themes: no document scroll, no horizontal scroll.
-- **Legal** (`LegalShell`): `.legal-page` (the centred 43.5rem column shared
-  with `.key-page`/`.releases`) → `<article>` with `.view-head`
+- **Legal** (`LegalShell`): `.legal-page` → `<article>` with `.view-head`
   (`h1.view-title` "Privacy" / "Terms" — retitled from "Privacy Policy" /
   "Terms of Use" per the boards) and `.legal-meta` directly under it →
-  `.legal-copy` (capped at `--measure`, 30px between sections, **no rules**).
+  `.legal-copy` (30px between sections, **no rules**). Width history: a
+  centred 43.5rem column shared with `.key-page`/`.releases`, then 46rem
+  centred, then briefly a left-aligned 34rem column, and since 2026-12-27
+  the nav's full width with two-column sections from 60rem; see "Privacy,
+  Terms and Contact at full width".
   `LegalSection` renders `section.legal-section > h2.legal-heading`
   (Newsreader 24→28px) `+ p.legal-text` (17/1.65, ink-2, 4px under its
   heading). Deviations: the meta line keeps "Effective <date>" (currently November 13, 2026; the
@@ -164,6 +183,11 @@ are deleted from `globals.css`.
   the board.
 
 ## The measure
+
+(History. Since 2026-12-27 the page runs the nav's full width and every
+section's text and hairline end on the nav's right edge; see "Privacy, Terms
+and Contact at full width". The principle below, that every line on the
+page ends at one edge, still holds.)
 
 `.legal-body` caps the document column at `var(--measure)` (40rem), and inside
 it `.prose` drops its own cap so paragraphs fill to that edge. Heading, effective
@@ -433,8 +457,10 @@ without a size jump, which in a single-face type system is otherwise expensive.
 
 ## Things that are deliberate
 
-- **`select-text` on the legal `<main>`.** `layout.tsx` sets `select-none` on
-  `<body>` (it's a PWA), but unselectable policy text is a real problem. These
+- **`select-text` on the legal `<main>`.** Since 2026-12-27 the
+  website's text is selectable everywhere, and only the installed app
+  (`data-shell="app"`) turns it off on `<body>` (`app-shell-layout.md`, "Text
+  selection"). Unselectable policy text is a real problem there too, so these
   routes opt back in. `/offline` has no policy text and does not.
 - **No `shrink-0` on the route roots any more, and none is needed.** `.viewport`
   is a column flex container with `overflow-y: auto`, so a direct child that can
@@ -466,8 +492,10 @@ without a size jump, which in a single-face type system is otherwise expensive.
   inside it.
 - **Plain `<a>` in the offline footer, not `next/link`.** This page is served
   from cache with the network down, where a client-side RSC navigation cannot
-  resolve. `HomeScreen`'s footer uses plain anchors too; `LegalShell` uses
-  `Link`, which is correct for pages that are only reached online.
+  resolve. Since 2026-12-27 it is the only page that does this: `/offline`
+  passes `plainLinks` to `SiteFooter` and `BottomTabBar`, and every other page
+  gets client-side links (`RouteLink`, see app-shell-layout.md, "Page links
+  without a reload").
 - **Legal copy and effective dates are byte-identical** to the pre-redesign
   versions. These are policy documents; the Terminal port restyled them only.
 
@@ -587,6 +615,9 @@ registered and `setOffline(true)`:
 Also verified offline: `next/link` navigation *between* cached documents works
 (footer Privacy → Terms lands on Terms of Use), and the crumb `back` link from
 `/privacy` correctly reaches `/offline`.
+(2026-12-27: the footer was plain `<a>` then; it is now client-side on every
+page but /offline, and with the network cut a click fails its data request and
+Next starts a document load, which the worker answers.)
 
 **A cold offline start is now proven**, which the previous note recorded as
 unproven because the CSS was arriving from the browser's HTTP cache rather than
@@ -676,7 +707,8 @@ Two honest costs:
   Next falls back to a full document navigation, which the worker answers
   correctly. Measured: every offline navigation succeeded, and the only failed
   requests in the whole offline run were `?_rsc=` ones. Cosmetic console noise,
-  no user-visible effect.
+  no user-visible effect. (2026-12-27: the footer, More sheet and text links use
+  `RouteLink` with `prefetch={false}`, so they add no prefetches.)
 - **Whichever build runs last owns `public/sw.js`.** Running `npm run build`
   then `npm run build:mobile` leaves the file describing the *export's* assets.
   Harmless in practice — the Dockerfile runs only `npm run build`, and the
@@ -836,6 +868,106 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
   `videolens-media-terms-v3` were **not** bumped, as with the earlier draft
   edits: the owner decides when the drafts become binding.
 
+## Widths, 404 buttons and previews (2026-12-27)
+
+- Privacy and Terms (`.legal-page`) are 46rem (`--column-width`, was 43.5rem),
+  centred on the nav: 352 to 1088 at 1440, the same edges as Analyze's intake
+  and the `/mcp` questions. The text keeps its reading measure. (Superseded
+  the same day: see "Privacy, Terms and Contact at full width" below.)
+- The 404's two buttons ("Open the app", "Home page") take one width when they
+  stack: below 18.25rem (the pair's own ~289px, rounded up) the row is a container and both fill
+  it. Measured: 320 both 288px (were 146 and 131), 360 and 390 unchanged on
+  one row. Height unchanged (44px). The installed shell shows one button there
+  and is left alone.
+- `/privacy`, `/terms` and the 404 each set their own link preview
+  (`seo-and-discovery.md`); the 404's has no address.
+
+## Paragraphs and curly quotes (2026-12-27)
+
+- `LegalSection` takes `children` or `paragraphs?: React.ReactNode[]`; each
+  entry renders as its own `<p className="legal-text">` (never nested `<p>`).
+  `.legal-text + .legal-text` gets `margin-top: 0.75rem`.
+- Privacy "Signing in" is 6 paragraphs, Terms "Plus" is 5. No words were
+  changed: the innerText of every section, whitespace-normalised and with ’
+  read as ', has the same SHA-256 before and after (privacy
+  `4b937dd4…`, 5608 chars; terms `df7a6820…`, 2428 chars). Effective dates and
+  `videolens-media-terms-v4` are unchanged.
+- Apostrophes on both pages (and `/offline`, the 404) are now ’ instead of
+  `&apos;`.
+- `/contact` uses the same column as Privacy and Terms (since the left move
+  below: 128 to 672 at 1440).
+
+## Privacy, Terms and Contact at full width (2026-12-27, owner)
+
+Superseded the left column below the same day. The owner, on the 34rem
+column: the text still wrapped narrowly and the right side was empty;
+"full width, not a narrow column".
+
+- `.legal-page` is `--frame-content` wide with the landing's end-margin
+  arithmetic (`margin-inline: 0 calc(100% - var(--frame-content))`): the
+  logo's edge to the nav's right edge, no sideways scroll from the
+  scrollbar. `--measure-legal` is deleted.
+- From 60rem each `LegalSection` is a grid row: the serif heading in a left
+  column of `clamp(20rem, 30%, 24rem)`, then `--space-xl`, then
+  `.legal-body` (a new wrapper `div` around the paragraphs) filling to the
+  right edge with no max-width, text at 1.125rem. A full-width hairline
+  (`--rule-w` `--color-rule`) above each section and one under the last,
+  `--space-lg` above and below the text, so both edges are held.
+  `align-items: first baseline` puts the heading's first line on the text's
+  first baseline (measured 0px apart).
+- Below 60rem, on phones and in the installed shell: one column, heading
+  above text, no rules, 17px, exactly as before.
+- The Back link (owner, 2026-12-27: it floated in empty space under the
+  nav, looked squeezed, then sat stuck to the title). These pages' top
+  padding is 1.25rem, so the word is 24px under the nav's line at every
+  width, and the gap from the word to the title's capitals is 27-28px on
+  desktop and 20-21px on phones (pixel-measured). 16px text, 20px chevron,
+  8px between them, stroke on the logo's edge. Details in
+  `app-shell-layout.md`, "App-shell Back link".
+- Measured (left = logo, right = the nav's last control):
+
+  | Width | Logo / nav right | Page | Heading | Text |
+  |---|---|---|---|---|
+  | 1920 | 368 / 1552 | 368 to 1552 | 368 to 723 | 771 to 1552 |
+  | 1440 | 128 / 1312 | 128 to 1312 | 128 to 483 | 531 to 1312 |
+  | 1024 | 41 / 983 | 41 to 983 | 41 to 361 | 409 to 983 |
+  | 768 | 31 / 737 | 31 to 737 | one column | 31 to 737 |
+  | 390 | 16 / 374 | 16 to 374 | one column | 16 to 374 |
+  | 320 | 16 / 304 | 16 to 304 | one column | 16 to 304 |
+
+  The same on all three pages, light and dark, with no sideways overflow.
+- Contact at 1440x900: three rows between hairlines fill the width and end
+  well above the footer; no spacing change was needed and no content added.
+- Wording, paragraphs, dates and headings unchanged; the Privacy text hash
+  is still `4b937dd4...074249`.
+
+## Privacy, Terms and Contact on the left (2026-12-27, owner; superseded)
+
+The owner did not want the legal pages in the centre. `.legal-page` left the
+shared frame rule (`.intake-layout`, `.key-page`, `.releases` stay centred)
+and has its own rule in the SHELL block of `globals.css`: it starts on the
+nav's left content edge, in line with the logo, the way the landing does
+(`margin-inline: 0 calc(100% - column)`, the same end-margin arithmetic, so
+no sideways scroll). Its width is the new `--measure-legal: 34rem`, and
+`.legal-copy` no longer sets its own `max-width`: title, subtitle and text
+share the one column, and nothing (no rule or divider) runs past it.
+
+- Why 34rem: at the old 40rem `--measure` the 17px legal text averaged 83
+  characters a line (74 to 89). At 34rem, measured over every full line:
+  Privacy 70.2 (63 to 77), Terms 68.9 (61 to 76), Contact 68.5 (65 to 75).
+- Measured edges (logo left = column left): 1440 logo 128, column 128 to
+  672; 1024: 41, 41 to 585; 768: 31, 31 to 575; 390: 16, 16 to 374; 320: 16,
+  16 to 304. No sideways overflow on any of the three pages at these widths,
+  light and dark. Phones are unchanged (the column is wider than the frame),
+  in the web shell and the installed shell (checked at 390).
+- The 404 and offline pages were out of scope and did not move.
+- Privacy also split "Information retained" (3 paragraphs), "Your History"
+  (4) and "Payments" (3) with `LegalSection`'s `paragraphs`, as "Signing in"
+  was. Wording unchanged: the page's text hash is the same before and after
+  (SHA-256 `4b937dd4...074249`, 5608 characters; sections joined by line,
+  heading plus paragraphs, whitespace collapsed). Effective date (November
+  14, 2026) and the terms key untouched.
+
 ## Changelog
 
 - 2026-08-15 · frontend agent · ported privacy/terms/offline off the Midnight Glass classes
@@ -868,3 +1000,16 @@ wants a re-accept. Static, no scripts: CSP hashes unchanged.
 - 2026-11-14 · frontend agent · UX fix spec batch e: 404 actions "Open the app" / "Home page"; offline "Try again" is now "Open the app"
 2026-11-14 · frontend agent · Privacy: new "Saved runs on the paid plan" section (draft), Information retained and History point to it, account deletion described as a 30-day hold that completes within 30 days, billing records removed when deletion completes; Terms "Paid plan": restore comes back on the free plan, saved runs' retention; Contact placeholder and draft markers kept; effective date and terms key unchanged (flagged)
 - 2026-11-14 · frontend agent · Privacy and Terms effective date bumped to November 14, 2026 (paid saved runs, 30-day hold); terms key `videolens-media-terms-v4` (v3 retired, everyone re-confirms once). Draft markers and placeholder contact unchanged
+- 2026-12-26 · Claude (run media) · Privacy, Information retained: pictures an API client asks for are kept for the same hour. Effective date and terms key unchanged (owner to decide)
+- 2026-12-27 · frontend agent · Privacy/Terms column 46rem centred on the nav; 404 buttons share one width when stacked; own link previews for Privacy, Terms and the 404
+- 2026-12-27 · claude (project thread) · new `/contact` page in `LegalShell` (its `effective` prop is now `subtitle`), linked from the footer and the More sheet; Privacy's Contact placeholder replaced; both read `CONTACT_EMAIL`, still unset
+- 2026-12-27 · frontend agent · Privacy "Signing in" and Terms "Plus" split into paragraphs (`LegalSection` `paragraphs`), text proven unchanged; curly apostrophes
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact start on the nav's left edge in a 34rem column (`--measure-legal`, about 70 characters a line); Privacy "Your History", "Information retained" and "Payments" split into paragraphs, text hash unchanged
+- 2026-12-27 · frontend agent · owner: "full width, not a narrow column". Privacy, Terms and Contact run the nav's full width; from 60rem each section is heading left, text to the right edge between hairlines (`.legal-body` wrapper); phones unchanged; `--measure-legal` deleted
+- 2026-12-27 · frontend agent · Back link on Privacy, Terms and Contact brought up under the nav (1.25rem top padding), enlarged and spaced evenly from the title; see app-shell-layout.md
+- 2026-12-27 · frontend agent · `/oauth/consent` no longer shares `.legal-page` (it has its own `.consent-page` column); Privacy, Terms and Contact unchanged
+- 2026-12-27 · frontend agent · plain-anchor rule narrowed to /offline: `SiteFooter plainLinks` and `BottomTabBar plainLinks` there, client-side `RouteLink` everywhere else; offline fallback re-measured (dev): with the network cut, a footer click on /privacy fails its data request and Next starts a document load of /terms; footer links have no underline
+- 2026-12-27 · frontend agent · Privacy "Signing in": new paragraph after the account-record one, saying Google shares the name and profile picture link, Supabase keeps them, we do not use or save them; the deletion paragraph now says copies of the name and picture link (Google sign-in) can also stay up to about 7 days in backups and logs. Wording approved by the owner; effective date unchanged
+- 2026-12-27 · Claude (project thread) · the legal pages' `select-text` now matters only in the installed app; website text is selectable everywhere
+- 2026-12-27 · Claude (project thread) · Privacy has "AI apps you connect": what a connected AI app or an API key can see and how to end it (draft for the owner; source: docs/mcp-online.md)
+- 2026-12-28 · Claude (project thread) · Privacy: connected apps can search and open saved runs; "API keys" is its own section

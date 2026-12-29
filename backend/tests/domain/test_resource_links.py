@@ -39,6 +39,69 @@ class SearchLinkTests(unittest.TestCase):
         link = search_link(_resource(title="Zero to One by Peter Thiel", creator="Peter Thiel", kind=ResourceKind.BOOK))
         self.assertEqual(link.url, "https://www.google.com/search?q=Zero+to+One+by+Peter+Thiel")
 
+    def test_a_youtube_channel_searches_youtube(self) -> None:
+        link = search_link(_resource(title="Y Combinator", creator=None, kind=ResourceKind.CHANNEL, platform="YouTube"))
+        self.assertEqual(link.url, "https://www.youtube.com/results?search_query=Y+Combinator")
+
+    def test_an_instagram_account_never_searches_youtube(self) -> None:
+        link = search_link(
+            _resource(title="Jane Doe", creator=None, kind=ResourceKind.CHANNEL, platform="Instagram")
+        )
+        self.assertEqual(link.url, "https://www.google.com/search?q=site%3Ainstagram.com+Jane+Doe")
+        self.assertEqual(link.label, "Find on Instagram")
+        self.assertFalse(link.verified)
+
+    def test_an_instagram_account_with_a_handle_links_to_its_profile(self) -> None:
+        for title, creator in (
+            ("@jane.doe_1", None),
+            ("Jane Doe", "@jane.doe_1"),
+            ("Jane Doe (@jane.doe_1)", None),
+            ("jane.doe_1 (Jane Doe)", None),
+            ("jane.doe_1", "Jane Doe"),
+        ):
+            link = search_link(_resource(title=title, creator=creator, kind=ResourceKind.CHANNEL, platform="Instagram"))
+            self.assertEqual(link.url, "https://www.instagram.com/jane.doe_1/")
+
+    def test_a_lower_case_name_before_the_persons_name_is_a_handle(self) -> None:
+        link = search_link(
+            _resource(title="janedoe (Jane Doe)", creator=None, kind=ResourceKind.CHANNEL, platform="Instagram")
+        )
+        self.assertEqual(link.url, "https://www.instagram.com/janedoe/")
+
+    def test_a_plain_name_or_an_email_is_not_a_handle(self) -> None:
+        for title in ("Jane Doe", "Nike", "jane doe", "me@example.com", "Nike (Official)"):
+            link = search_link(
+                _resource(title=title, creator=None, kind=ResourceKind.CHANNEL, platform="Instagram")
+            )
+            self.assertTrue(link.url.startswith("https://www.google.com/search?q=site%3Ainstagram.com"), title)
+
+    def test_an_instagram_post_does_not_link_to_its_creators_profile(self) -> None:
+        link = search_link(
+            _resource(title="My reel", creator="@jane", kind=ResourceKind.VIDEO, platform="Instagram")
+        )
+        self.assertTrue(link.url.startswith("https://www.google.com/search?q=site%3Ainstagram.com"))
+
+    def test_an_account_filed_as_other_still_links_to_its_profile(self) -> None:
+        for title in ("Jane Doe (@jane.doe_1)", "@jane.doe_1"):
+            link = search_link(
+                _resource(title=title, creator="Jane Doe", kind=ResourceKind.OTHER, platform="Instagram")
+            )
+            self.assertEqual(link.url, "https://www.instagram.com/jane.doe_1/")
+
+    def test_something_else_that_names_an_account_does_not_link_to_the_profile(self) -> None:
+        for title, creator in (("Giveaway with @jane", None), ("Summer giveaway", "@jane"), ("Jane Doe", None)):
+            link = search_link(
+                _resource(title=title, creator=creator, kind=ResourceKind.OTHER, platform="Instagram")
+            )
+            self.assertTrue(link.url.startswith("https://www.google.com/search?q=site%3Ainstagram.com"), title)
+
+    def test_other_and_unknown_accounts_search_google(self) -> None:
+        tiktok = search_link(_resource(title="Jane Doe", creator=None, kind=ResourceKind.CHANNEL, platform="TikTok"))
+        self.assertEqual(tiktok.url, "https://www.google.com/search?q=Jane+Doe+TikTok")
+        unknown = search_link(_resource(title="Jane Doe", creator=None, kind=ResourceKind.CHANNEL))
+        self.assertEqual(unknown.url, "https://www.google.com/search?q=Jane+Doe")
+        self.assertEqual(unknown.label, "Search for it")
+
 
 class YoutubeIdTests(unittest.TestCase):
     def test_reads_every_video_url_shape(self) -> None:
@@ -95,6 +158,15 @@ class ApplyResourceLinksTests(unittest.TestCase):
         analysis = _analysis("One [[link:1]] two [[link:7]]\n", [_resource()])
         result = apply_resource_links(analysis, {})
         self.assertEqual(result.markdown, "One two\n")
+
+    def test_strips_markers_from_the_title_and_summary(self) -> None:
+        analysis = _analysis("Notes [[link:1]]", [_resource()]).model_copy(
+            update={"title": "MVP [[link:1]]", "summary": "Taylor [[link:1]] wins."}
+        )
+        result = apply_resource_links(analysis, {1: WATCH})
+        self.assertEqual(result.title, "MVP")
+        self.assertEqual(result.summary, "Taylor wins.")
+        self.assertIn("watch?v=", result.markdown)
 
     def test_appends_links_the_model_forgot_to_mark(self) -> None:
         resources = [_resource(), _resource(title="How to Sell", creator="Tyler Bosmeny")]

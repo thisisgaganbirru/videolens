@@ -20,28 +20,23 @@ import html
 import json
 import logging
 import re
-import urllib.request
 from typing import Awaitable, Callable, Optional
 from urllib.parse import quote, urlsplit
 
 from ...domain.entities import AnalysisContext, ReferencedResource, ResourceKind, ResourceLink
 from ...domain.resource_links import (
+    is_instagram_resource,
     search_link,
     title_match,
     youtube_video_id,
     youtube_watch_url,
 )
 from ..config import Settings
-from ..media.deadline import DownloadDeadline, run_download
-from ..media.net import build_public_opener, validate_public_url
+from ..media.page_fetch import fetch_page
 from .gemini_engine import GeminiEngine
 
 logger = logging.getLogger(__name__)
 
-_USER_AGENT = "VideoLens/1.0 (+https://github.com/thisisgaganbirru/videolens)"
-_FETCH_SECONDS = 8.0
-_MAX_PAGE_BYTES = 512 * 1024
-_READ_CHUNK_BYTES = 64 * 1024
 _CHECK_CONCURRENCY = 4
 # A page whose title holds this share of the resource title's words is the
 # resource. A YouTube video may pass lower when its channel matches too.
@@ -58,46 +53,22 @@ _OG_TITLE = re.compile(
 Fetch = Callable[[str], Awaitable[tuple[int, str, str, bytes]]]
 
 
-def _fetch_sync(deadline: DownloadDeadline, url: str) -> tuple[int, str, str, bytes]:
-    validate_public_url(url)
-    request = urllib.request.Request(
-        url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"}
-    )
-    with build_public_opener().open(request, timeout=min(_FETCH_SECONDS, max(1.0, deadline.remaining))) as response:
-        chunks: list[bytes] = []
-        total = 0
-        read = getattr(response, "read1", None) or response.read
-        while total < _MAX_PAGE_BYTES:
-            deadline.check()
-            chunk = read(_READ_CHUNK_BYTES)
-            if not chunk:
-                break
-            chunks.append(chunk)
-            total += len(chunk)
-        deadline.check()
-        return (
-            response.status,
-            response.geturl(),
-            response.headers.get("Content-Type", ""),
-            b"".join(chunks)[:_MAX_PAGE_BYTES],
-        )
-
-
-async def _fetch(url: str) -> tuple[int, str, str, bytes]:
-    return await asyncio.wait_for(run_download(_FETCH_SECONDS, _fetch_sync, url), _FETCH_SECONDS + 2)
-
-
 def _page_title(body: bytes) -> str:
     text = body.decode("utf-8", errors="ignore")
     titles = [m.group(1) for m in (_OG_TITLE.search(text), _TITLE_TAG.search(text)) if m]
     return html.unescape(" ".join(titles)).strip()
 
 
+def _on_host(url: str, domain: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host == domain or host.endswith("." + domain)
+
+
 class ResourceLinker:
     def __init__(self, settings: Settings, engine: GeminiEngine, fetch: Optional[Fetch] = None) -> None:
         self._settings = settings
         self._engine = engine
-        self._fetch = fetch or _fetch
+        self._fetch = fetch or fetch_page
 
     async def links_for(
         self,
@@ -145,6 +116,9 @@ class ResourceLinker:
 
     async def _verify(self, resource: ReferencedResource, url: str) -> Optional[ResourceLink]:
         try:
+            if is_instagram_resource(resource) and not _on_host(url, "instagram.com"):
+                # Something on Instagram answered with some other site: not it.
+                return None
             video_id = youtube_video_id(url)
             if video_id is not None:
                 return await self._verify_youtube(resource, video_id)
@@ -178,6 +152,8 @@ class ResourceLinker:
         status, final_url, content_type, body = await self._fetch(url)
         if status != 200:
             return None
+        if is_instagram_resource(resource) and not _on_host(final_url, "instagram.com"):
+            return None
         if "html" in content_type.lower():
             evidence = _page_title(body)
         else:
@@ -186,5 +162,10 @@ class ResourceLinker:
         address_words = f"{parts.hostname or ''} {parts.path}".replace("-", " ").replace("_", " ").replace("/", " ")
         if title_match(resource.title, evidence, address_words) < _TITLE_THRESHOLD:
             return None
-        label = "Open on YouTube" if youtube_video_id(final_url) or "youtube.com" in (parts.hostname or "") else "Open link"
+        if youtube_video_id(final_url) or _on_host(final_url, "youtube.com"):
+            label = "Open on YouTube"
+        elif _on_host(final_url, "instagram.com"):
+            label = "Open on Instagram"
+        else:
+            label = "Open link"
         return ResourceLink(url=final_url, label=label, verified=True)

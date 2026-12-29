@@ -37,17 +37,21 @@ Full stack: `cp backend/.env.example backend/.env && docker compose up --build`
 
 ## Things the code does not tell you
 
-- `mcp/` and `.mcp.json` are not on `dev`/`main`. They are parked on the
-  unmerged branch `feature/mcp-server` on purpose (see
-  `docs/engineering-standards.md`). Their absence is not a bug; do not
-  recreate them here. `feat/paid-tier-integration` is parked the same way.
+- `mcp/` is the MCP server for AI agents (`docs/mcp.md`; Node 22+,
+  `npm ci && npm test` in `mcp/`; CI runs both when `mcp/` changes). It also
+  runs online for Claude's custom connectors (`docs/mcp-online.md`): the
+  backend must refuse tokens with a `client_id`, and the approval page's
+  short list of apps must stay short. `feat/paid-tier-integration` is parked on its unmerged branch on
+  purpose; do not recreate it here.
 - History lives in the browser (IndexedDB) for everyone. The server
   forgets a run `RUN_TTL_SECONDS` (1 hour) after its last write. The one
-  exception (owner decision 2026-11-14, `docs/backend/saved-history.md`):
-  a **paid** account's successful results are also saved in `saved_runs`
-  (result text, a source descriptor and the small poster thumbnail only;
-  never other media or a key), kept 30 days after the plan ends, then removed. Do not add
-  server-side persistence for free or anonymous runs, and do not save
+  exception (owner decisions 2026-11-14 and 2026-12-27,
+  `docs/backend/saved-history.md`): a **signed-in** account's successful
+  results are also saved in `saved_runs` (result text, a source descriptor
+  and the small poster thumbnail only; never other media or a key): every
+  run on the paid plan, the newest `FREE_SAVED_RUNS` (50) on the free plan.
+  After a paid plan ends everything stays 30 days, then the newest 50. Do
+  not add server-side persistence for anonymous runs, and do not save
   anything else. `DELETE /api/me` is a 30-day hold (`accounts.purge_at`;
   410 `account_pending_deletion` everywhere but `POST /api/me/restore`),
   and the worker's hourly cron removes the account for good after it.
@@ -77,7 +81,8 @@ Full stack: `cp backend/.env.example backend/.env && docker compose up --build`
 - Four spend limits gate Gemini: per-IP rate limit (429), per-device free
   runs (402, needs `DEVICE_TOKEN_SECRET` in distributed mode or the API
   refuses to start), `DAILY_RUN_CAP` (503), and the BYOK exemption from the
-  last two. The client IP behind them is the `X-Forwarded-For` entry the
+  last two (runs made with a VideoLens API key, the MCP server's, always count
+  toward the account's daily runs and never become extra runs). The client IP behind them is the `X-Forwarded-For` entry the
   deployment's own proxy wrote (`TRUSTED_PROXY_HOPS`, counted from the
   right; 2 on Railway, whose edge writes `<client>, <edge hop>` with a
   varying hop), never the client-supplied first entry. The API refuses to start

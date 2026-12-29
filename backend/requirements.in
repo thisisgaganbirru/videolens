@@ -1,19 +1,19 @@
-fastapi>=0.165.2
-uvicorn[standard]>=0.55.0
-python-multipart>=0.0.34
+fastapi>=0.168.3
+uvicorn[standard]>=0.58.0
+python-multipart>=0.0.37
 pydantic>=2.14.4
 pydantic-settings>=2.16.4
-google-genai>=3.7.0
+google-genai>=3.12.0
 slowapi>=0.1.9
 python-dotenv>=1.2.4
-yt-dlp>=2026.12.6
+yt-dlp>=2026.12.12
 # Browser impersonation for Instagram's page and API requests only
 # (media/ytdlp_net.py, InstagramImpersonateRH). Without it yt-dlp skips
 # Instagram's logged-out API and scrapes the post page, which Instagram
 # rate-limits hard for datacenter traffic.
 curl_cffi>=0.13,<0.18  # yt-dlp refuses 0.18+ (networking/_curlcffi.py)
 arq>=0.26.3
-boto3>=1.44.19
+boto3>=1.45.5
 PyJWT[crypto]>=2.9
 redis>=5.2
 # Identity tables (accounts, workspaces, members, API keys): SQLAlchemy async
@@ -25,4 +25,4 @@ aiosqlite>=0.22.1
 alembic>=1.20.0
 # Paid plan (docs/backend/billing.md): hosted Checkout, Customer Portal,
 # webhook signature checks and Billing Meter events. Server-side only.
-stripe>=17.1.0
+stripe>=17.2.0

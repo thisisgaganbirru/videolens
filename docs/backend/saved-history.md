@@ -1,9 +1,11 @@
-# Saved history (paid) and the account deletion hold
+# Saved history and the account deletion hold
 
 Owner decisions of 2026-11-14 reverse "no server-side persistence for runs
 or results" for one case: **a paid account's results are saved on the
-server**. Free and anonymous use is unchanged, and so is the browser's own
-History (IndexedDB), which every caller still gets. The same decisions make
+server**. Since the owner decision of 2026-12-27 **a free signed-in
+account's newest 50 are saved too** (`FREE_SAVED_RUNS`; "The free limit"
+below). Anonymous use is unchanged, and so is the browser's own History
+(IndexedDB), which every caller still gets. The same decisions make
 `DELETE /api/me` a 30-day hold instead of an immediate removal, for every
 account, free ones too.
 
@@ -42,10 +44,27 @@ removing a subscriber's runs.
 
 All of these need a signed-in session (`require_person`): anonymous is 401,
 an API key is 403 (owner decision 2026-11-14: API keys cannot read saved
-history). They always act on the caller's own account; another
+history). The two `GET`s also answer an app the person connected by signing
+in (`require_history_reader`, `AuthMethod.MCP`; owner decision 2026-12-28,
+`docs/mcp-online.md`); such an app cannot delete. They always act on the caller's own account; another
 account's run id is a plain 404. Rate limit: the read limit.
 
-### `GET /api/history?limit=20&cursor=`
+### `GET /api/history?limit=20&cursor=&source=&q=&sort=`
+
+`source`, `q` and `sort` (2026-12-27) narrow and order the account's **whole**
+list, before it is cut into pages; leave them out for everything, newest
+first. Send the same three with every `cursor`.
+
+| Parameter | Values | Meaning |
+|---|---|---|
+| `source` | `all`, `instagram`, `tiktok`, `youtube`, `files` | `files` is any upload: `source_kind` `file`, or an `audio_file` / `video_file` platform. Anything else is 422 |
+| `q` | at most 200 characters | every word must appear, in any case, in the title or `summary_snippet` (not the transcript); `%` and `_` are ordinary characters. Only the first 10 different words count (`MAX_SEARCH_TERMS`): each is matched against every saved run |
+| `sort` | `newest`, `oldest` | by `created_at` |
+
+No column or index was added: `ix_saved_runs_account_created` finds the
+account's rows and the conditions are checked on those alone. On Postgres 16
+with 2,000 runs in one account, a page took 3 to 14 ms.
+
 
 `limit` 1..100 (422 outside), `cursor` opaque, at most 200 characters (400
 `That page of your history could not be found. Reload and try again.` when
@@ -55,6 +74,8 @@ it does not decode).
 {
   "saving": true,
   "expires_at": null,
+  "limit": 50,
+  "used": 32,
   "items": [
     {
       "run_id": "…",
@@ -94,10 +115,15 @@ A source field is null when it
 is not known; a file run has no `source_url` (the server never keeps a file
 name).
 
-- **Free account that never paid:** `{"saving": false, "expires_at": null, "items": [], "next_cursor": null}`.
-- **Post-cancel window:** `saving: false`, `expires_at` set, the saved runs
-  listed as before.
-- **Paid:** `saving: true`, `expires_at: null`.
+`limit` and `used` (2026-12-27) are how many runs a free account keeps and
+how many it has, whatever `source` and `q` narrow the list to.
+
+- **Free account:** `saving: true`, `expires_at: null`, `limit: 50`, `used`.
+- **Post-cancel window:** the same with `expires_at` set; `used` can be over
+  `limit`, and all of them are listed.
+- **Paid:** `saving: true`, the other three null.
+- **`FREE_SAVED_RUNS=0`:** as before 2026-12-27. Free: `saving: false`, the
+  rest null, no items; window: `saving: false`, `expires_at` set.
 
 ### `GET /api/history/{run_id}`
 
@@ -117,8 +143,8 @@ too.
 
 ### `GET /api/me`
 
-Gains `"saved_history": {"saving": bool, "expires_at": datetime | null}`,
-the same two fields as the list.
+Gains `"saved_history": {"saving": bool, "expires_at": datetime | null,
+"limit": int | null, "used": int | null}`, the same four fields as the list.
 
 ### `DELETE /api/me` (changed)
 
@@ -167,11 +193,13 @@ caption path and the main path. It saves only when:
 - the run is `COMPLETE` with a result, and
 - the run has an `account_id` (recorded at intake on the Redis run record,
   never a job argument), and
-- that account is on the paid plan **at completion time**
-  (`BillingPlans.standing(...).paid`: a subscription active or trialing
-  within its period plus 3 days, or complimentary Plus). A run started
-  while paid that finishes after the plan ended is not saved; one started
-  free that finishes paid is.
+- that account is on the paid plan **at completion time**, or
+  `FREE_SAVED_RUNS` is above 0 (`BillingPlans.standing(...).paid`: a subscription active or trialing
+  within its period plus 3 days, or complimentary Plus). The plan at
+  completion decides whether the free limit applies, not the plan at start.
+
+Only runs finishing from the release on are saved. Nothing already in a
+browser is uploaded.
 
 Runs made with the account's API keys are saved too (same account). BYOK
 runs are saved like any other (the key is never part of the record).
@@ -208,6 +236,34 @@ above a real result (a 10-minute run's transcript is tens of KB) and well
 under Postgres' limits; it exists so one pathological result cannot bloat
 the table.
 
+### The free limit: `FREE_SAVED_RUNS` = 50 (owner, 2026-12-27)
+
+A free account keeps its newest 50 saved runs by `created_at`. Saving one
+more removes the oldest, in the same transaction, under a lock on the
+account row (`save(run, keep=, expire_at=)`), so runs finishing together
+never leave it over or under. A number and not a number of days: it is what
+the person can count, and nobody's runs disappear because they stayed away.
+
+Nothing is removed by a save when:
+
+- a post-cancel window is running;
+- the account held more than the limit before this run: only Plus can have
+  saved those, so the window starts instead (its end had not been noticed);
+- the subscription may still settle (`past_due`, `incomplete`), or Stripe is
+  off and the stored one is live.
+
+Known edge: an account with 50 saved runs or fewer whose plan ended with no
+webhook (a complimentary flag cleared by hand) gets no window, because
+nothing is due for removal; its next runs replace its oldest at once.
+
+Lowering the setting starts a window for accounts over the new number, then
+trims them. 0 turns free saving off and brings back the rules before it.
+
+**Space.** Measured on Postgres 16 with made-up results, table and index
+together: about 17 KB a run for a one-minute video, 29 KB for three minutes,
+52 KB for ten. A full free account is roughly 1 to 1.5 MB, 2.5 MB if every
+video is ten minutes. No migration was needed.
+
 ### The post-cancel window: `PAID_SAVED_RUNS_GRACE_DAYS` = 30
 
 - It starts when the plan has **ended**: `policies.subscription_has_ended`
@@ -216,12 +272,16 @@ the table.
   whose period ended more than 3 days ago all count.
 - The webhook arms it (`sync_expiry`, once; a repeat event keeps the first
   date). The cleanup's backstop (`arm_lapsed`) arms any the webhook missed.
-- During it: nothing new is saved; the runs are readable and deletable.
+- During it: every run stays, readable and deletable, and new runs are saved
+  beside them without removing any.
 - **Resubscribe** inside it: the webhook clears `saved_runs_expire_at`;
   everything stays. The purge also re-checks the plan, so a resubscribe
   whose webhook has not arrived yet is cleared, not purged.
-- After it: the cleanup removes the account's saved runs for good and
-  clears the date.
+- After it: the cleanup removes all but the newest `FREE_SAVED_RUNS` for good
+  and clears the date. Until 2026-12-27 it removed them all.
+- `arm_lapsed` and the restore only start a window for an account over the
+  free limit (or, on a restore, one whose window was already running), so a
+  free account that never paid never gets one.
 - **Complimentary Plus never gets a window.** It counts as paid
   everywhere above: `sync_expiry` clears instead of arming (a cancelled
   subscription on a complimentary account arms nothing), `arm_lapsed`
@@ -320,6 +380,7 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 
 | Variable | Default | Where |
 |---|---|---|
+| `FREE_SAVED_RUNS` | 50 | backend and worker, the same on both |
 | `PAID_SAVED_RUNS_GRACE_DAYS` | 30 | backend and worker |
 | `PAID_SAVED_RUN_MAX_BYTES` | 2097152 | worker (read on both) |
 | `ACCOUNT_DELETION_HOLD_DAYS` | 30 | backend |
@@ -339,6 +400,9 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
   paging and cursors, the window (cancel, expiry, repeat webhook,
   resubscribe, purge re-check, past_due, backstop), the hold with restore
   and cleanup.
+  `FreeLimitTests`: the newest are kept, a retry removes nothing, the move
+  from Plus to free, unsettled payments, the cleanup leaving free accounts
+  alone. The other classes run with the limit at 0.
 - `tests/application/test_delete_account.py`: the hold order and failures.
 - `tests/infrastructure/persistence/test_saved_run_repository.py`: SQL and
   in-memory behaviour suite, the SQL hold, `accounts_to_arm` filters,
@@ -354,7 +418,9 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 
 ## Known issues and open questions
 
-- **Not run against Postgres.** SQL adapters are exercised on SQLite; the
+- **Not run against the deployed Postgres.** On a local Postgres 16
+  (2026-12-27): the list with its filters, search and paging, and the whole
+  `SqlSavedRunsTests` suite plus 20 runs finishing at once. SQL adapters are exercised on SQLite; the
   Postgres branch of 0006 with mocks and an offline render. The JSONB
   columns, `ON CONFLICT`, and `FOR UPDATE` have not run on a real database.
 - Confirmed by the owner 2026-11-14, no longer open: during the hold the
@@ -376,3 +442,7 @@ on Postgres if `DATABASE_APP_ROLE` does not exist.
 - 2026-11-27 · Claude (backend agent) · a carousel's per-slide pictures (`Run.slides`, 2026-11-27) are never saved: `_record` copies only the poster `thumbnail`, and `saved_runs`/`SavedRun` have no slides field (test: `test_a_carousel_saves_its_poster_but_never_its_slide_pictures`)
 - 2026-11-27 · backend agent · a run's token counts (`Run.usage`) are never saved: `SavedRun`/`saved_runs` have no usage field (test: `UsageNotSavedTests`)
 - 2026-12-05 · frontend agent · noted that slide pictures now go out in the user's own Share and Download (client-side, owner decision 2026-12-05); still never saved in `saved_runs`. Doc only
+- 2026-12-27 · Claude (project thread) · `source`, `q` and `sort` on `GET /api/history`, over the whole list (`SavedRunView`); no migration
+- 2026-12-27 · Claude (project thread) · free signed-in accounts save their newest 50 runs (`FREE_SAVED_RUNS`), `limit` and `used` on `/api/history` and `/api/me`; after Plus everything stays 30 days, then the newest 50 instead of none; no migration (owner)
+- 2026-12-28 · Claude (project thread) · the two reads accept a connected app (`require_history_reader`), not API keys; deleting stays with the person
+- 2026-12-28 · Claude (security check thread) · `q` uses its first 10 different words: 100 words over 5,000 saved runs took 2 seconds

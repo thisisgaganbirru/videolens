@@ -11,7 +11,7 @@ import {
 } from "@/domain/entities";
 import { ApiError } from "@/domain/errors";
 import { readSlides } from "@/domain/slides";
-import { authSession, callerIdentity, historyStore, runsGateway } from "@/infrastructure/container";
+import { apiKeyStore, authSession, callerIdentity, historyStore, runsGateway } from "@/infrastructure/container";
 
 /* Everything that writes History, in one place, free of React.
 
@@ -208,6 +208,16 @@ export function patchFromRun(run: RunStatusResponse): HistoryPatch {
   return patch;
 }
 
+/** `patchFromRun`, plus when a finished run was seen to finish. The store
+ *  keeps the first one. Callers asking about several runs at once pass one
+ *  `seenAt` for all: which of them finished first is not known, so none may
+ *  look later than another. */
+function observedPatch(run: RunStatusResponse, seenAt: string): HistoryPatch {
+  const patch = patchFromRun(run);
+  if (run.status === "complete") patch.finished_at = seenAt;
+  return patch;
+}
+
 function patchFromSummary(summary: RunSummary): HistoryPatch {
   const patch: HistoryPatch = {
     run_id: summary.run_id,
@@ -290,11 +300,34 @@ function signature(run: RunStatusResponse): string {
 
 /** File one observed status response. Called for every response the analysis
  *  screen applies (poll, reconnect, reopen). */
-export function recordRunResponse(run: RunStatusResponse): void {
+/** The backend's `INVALID_GEMINI_KEY_MESSAGE` (domain/errors.py), word for
+ *  word: a run's failure carries no code, so its sentence is what says Google
+ *  refused the person's own key. */
+export const KEY_REFUSED_MESSAGE =
+  "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio.";
+
+/* Tells the Gemini key page how a run on the person's own key ended: refused,
+   or fine again. Only the first time the run is seen settled, so reopening an
+   old failure does not bring back a complaint a later run has cleared. Must
+   be called before the settled status is written. */
+function noteKeyOutcome(run: RunStatusResponse): void {
+  const refused = run.status === "failed" && run.error === KEY_REFUSED_MESSAGE;
+  if (!refused && run.status !== "complete") return;
+  historyStore
+    .get(run.run_id)
+    .then((record) => {
+      if (record?.byok !== true || record.status === "complete" || record.status === "failed") return;
+      apiKeyStore.noteOutcome({ startedAt: record.created_at, refused });
+    })
+    .catch(() => undefined);
+}
+
+export function recordRunResponse(run: RunStatusResponse, seenAt = new Date().toISOString()): void {
   if (!run?.run_id || forgotten.has(run.run_id)) return;
   const sig = signature(run);
   if (lastWritten.get(run.run_id) === sig) return;
   lastWritten.set(run.run_id, sig);
+  noteKeyOutcome(run);
   const unfiled = unfiledCreates.get(run.run_id);
   if (unfiled) {
     /* This tab's own submit could not create the row: create it now, as
@@ -305,7 +338,7 @@ export function recordRunResponse(run: RunStatusResponse): void {
       return;
     }
     historyStore
-      .upsert({ ...unfiled, ...patchFromRun(run) })
+      .upsert({ ...unfiled, ...observedPatch(run, seenAt) })
       .then(() => unfiledCreates.delete(run.run_id))
       .catch(() => lastWritten.delete(run.run_id));
     return;
@@ -314,7 +347,7 @@ export function recordRunResponse(run: RunStatusResponse): void {
      ("Remove from this device", account deletion, from any tab) means it
      stays gone; hidden from whoever is signed in now means it is left as it
      was. */
-  updateVisible(patchFromRun(run))
+  updateVisible(observedPatch(run, seenAt))
     .then((updated) => {
       if (!updated) lastWritten.delete(run.run_id);
     })
@@ -427,6 +460,7 @@ async function importOnce(): Promise<Set<string>> {
  *  result), noting each id in `handled`. `owner` is who the list request
  *  went out as. Never rejects. */
 async function importSummaries(summaries: RunSummary[], owner: string | null, handled: Set<string>): Promise<void> {
+  const seenAt = new Date().toISOString();
   for (const summary of summaries) {
     handled.add(summary.run_id);
     if (forgotten.has(summary.run_id)) continue;
@@ -438,6 +472,7 @@ async function importSummaries(summaries: RunSummary[], owner: string | null, ha
         /* A row this browser already filed keeps the owner it was filed
            with; one that was legacy (no owner) takes the list's. */
         if (owner && !existing.owner && mayCreate(owner)) patch.owner = owner;
+        if (summary.status === "complete") patch.finished_at = seenAt;
         if (!(await updateVisible(patch))) continue;
       } else {
         /* A new row: filed for the identity the list request went out as,
@@ -548,6 +583,29 @@ export async function forgetAccountRuns(userId: string): Promise<void> {
   }
 }
 
+/* Runs the server holds for another sign-in than the one asking
+   (`recordGone`): asked about once per viewer, not on every round. */
+const heldElsewhere = new Set<string>();
+
+/** One round of asking the server about runs that are still going, for the
+ *  History page while it is on screen (`useFollowUnfinished`). A run it
+ *  cannot reach is left as it is for the next round. Never rejects. */
+export async function followUnfinished(runIds: string[]): Promise<void> {
+  const viewer = historyViewer();
+  const seenAt = new Date().toISOString();
+  await Promise.all(
+    runIds.map(async (runId) => {
+      const asked = `${viewer}|${runId}`;
+      if (heldElsewhere.has(asked) || forgotten.has(runId)) return;
+      try {
+        recordRunResponse(await runsGateway.getRun(runId), seenAt);
+      } catch (err) {
+        if (isRunGone(err) && (await recordGone(runId)).kind === "other-owner") heldElsewhere.add(asked);
+      }
+    })
+  );
+}
+
 /** A run left queued/processing when the tab closed is asked about once. If
  *  the server has forgotten it (404 — past its one-hour hold), it is marked
  *  failed with a message that says so. Unreachable: left alone for later. */
@@ -562,12 +620,13 @@ async function reconcileUnfinished(skip: Set<string>, onlyOwner?: string): Promi
       isVisibleNow(r.owner) &&
       (onlyOwner === undefined || r.owner === onlyOwner)
   );
+  const seenAt = new Date().toISOString();
   for (const record of unfinished) {
     try {
       const run = await runsGateway.getRun(record.run_id);
       /* An update: hidden by a sign-out while the answer was on its way
          means left alone. */
-      await updateVisible(patchFromRun(run));
+      await updateVisible(observedPatch(run, seenAt));
     } catch (err) {
       if (isRunGone(err)) await recordGone(record.run_id);
     }

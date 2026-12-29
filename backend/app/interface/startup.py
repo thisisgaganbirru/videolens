@@ -29,6 +29,7 @@ async def validate_startup(container, role: str) -> None:
         # The device token signs free-run cookies, which only the API issues
         # and reads.
         container.device_tokens.validate_configuration()
+        container.mcp_assertions.validate_configuration()
     elif not settings.queue_enabled or not container.object_store.enabled:
         raise RuntimeError("Worker requires Redis and S3-compatible object storage.")
     if settings.queue_enabled:

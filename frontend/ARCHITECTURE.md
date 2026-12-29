@@ -15,7 +15,8 @@ which decides most of what follows.
 **`domain/`** — pure types. `entities.ts` (run, analysis, history, capability
 and free-run shapes), `errors.ts` (`ApiError` with `status`/`code`,
 `NetworkError`, `StorageUnavailableError`), `platforms.ts` (platform names
-and host → platform), `ports.ts` (the interfaces below).
+and host → platform), `mediaLink.ts` (`parseMediaLink`: the link to send from
+what was pasted in the link field), `ports.ts` (the interfaces below).
 
 **`infrastructure/`** — one adapter per external system.
 
@@ -48,7 +49,8 @@ caller-scoped gateway (runs, free runs, account) uses: `X-Client-ID` always,
 `X-Device-Token` when held, `Authorization: Bearer` when signed in;
 `sendAs` also returns the identity a request went out as, which History files
 a run under. `authSessionStamp.ts` names the provider's storage key and
-exports the pre-paint script that stamps `data-session` on `<html>`;
+exports the pre-paint script that stamps `data-session` on `<html>` (it runs
+before the landing redirect, which reads it);
 `layoutHints.ts` keeps the small localStorage hints (runs spent, plan) and
 their pre-paint script, so reserved space matches before hydration.
 
@@ -77,10 +79,13 @@ pre-paint theme / shell / redirect / splash scripts), `manifest.ts`, CSS
 
 | Route | What it is |
 |---|---|
-| `/` | Landing page; the installed app and legacy `/?view=…` links are redirected to `/app` before paint |
+| `/` | Landing page; the installed app, legacy `/?view=…` links and browsers with a stored session are redirected to `/app` before paint |
 | `/app` | The tool, `RoutedHomeScreen` in a `<Suspense>` whose fallback is a real Analyze shell; plus `Splash` and `Welcome` when installed |
-| `/privacy`, `/terms` | `LegalShell` |
-| `/offline` | Service-worker fallback; plain `<a>` links on purpose |
+| `/mcp` | `app/mcp/page.tsx`, `ConnectSetup` |
+| `/oauth/consent` | `ConnectApp`: "Connect Claude to VideoLens?". Reached only from the sign-in service, not linked or indexed |
+| `/tiktok-transcript`, `/instagram-reel-transcript`, `/youtube-shorts-transcript` | `app/*-transcript/page.tsx`, `PlatformPage`, `LinkStart` |
+| `/privacy`, `/terms`, `/contact` | `LegalShell` |
+| `/offline` | Service-worker fallback; plain `<a>` links on purpose (the only page: `SiteFooter`/`BottomTabBar` `plainLinks`; elsewhere page links are client-side `RouteLink`) |
 | not found | 404 with the shared chrome; the Capacitor head script sends unknown paths here |
 
 **`components/`** — the presentation. `HomeScreen.tsx` is the page body for
@@ -88,7 +93,7 @@ one tab (and the sole caller of `useCapabilities`). The chrome is two shells
 picked before first paint by `<html data-shell>` (`shell.ts`): `web` is
 `AppNav` with four tabs plus `SiteFooter`; `app` (installed, phone width) is
 `AppNav` brand-only, `BottomTabBar` (Analyze, History, Account when sign-in is available, More) and `MoreSheet`
-(API key, Releases, Privacy, Terms, theme). Both are always rendered; CSS
+(API key, Releases, Privacy, Terms, Contact, theme). Both are always rendered; CSS
 hides one. `panels/` holds one component per tab; `UploadForm`,
 `RunStatusView`, `ResultsView`, the notices and `UpdatePrompt` are
 presentational; `history.ts`, `releases.ts`, `takeaway.ts`, `format.ts`,
@@ -174,3 +179,6 @@ scale into the WebView before first paint).
 - 2026-11-21 · Claude (frontend agent) · `ServerAuthState` gains `degraded`; `ServerAuthStatus.requestReport`/`setReader` (wired in `container.ts`); `CapabilitiesGateway.subscribe` and a shared in-flight read; `ANONYMOUS_OWNER` now in `domain/entities.ts`
 - 2026-11-21 · Claude (frontend agent) · `HistoryStore.update(patch, when)`, per-viewer cap, `isVisibleOwner` in domain; `removeOwnedBy` now only for account deletion
 - 2026-11-22 · frontend agent · `AuthRedirectBrowser` port + `SystemAuthBrowser` adapter (`authBrowser.ts`) for Google sign-in, injected into `buildAuthSession`; hooks `useGoogleSignIn`/`useGoogleReturnLanding`; see docs/frontend/auth-sign-in.md
+- 2026-12-27 · frontend agent · `domain/mediaLink.ts` (`parseMediaLink`), pure, used by `UploadForm`
+- 2026-12-27 · frontend agent · `/` sends a browser with a stored session to `/app` (session stamp runs before the redirect); routes table updated
+- 2026-12-27 · frontend agent · `RouteLink` (client-side page links, plain only on /offline); `/offline` row updated

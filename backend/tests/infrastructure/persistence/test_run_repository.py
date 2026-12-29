@@ -3,7 +3,18 @@ import unittest
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
-from app.domain.entities import MediaVisuals, Run, RunStatus, SlideKind, SlideVisual, TokenUsage, VideoAnalysis
+from app.domain.entities import (
+    MediaVisuals,
+    Run,
+    RunImage,
+    RunMedia,
+    RunMediaKind,
+    RunStatus,
+    SlideKind,
+    SlideVisual,
+    TokenUsage,
+    VideoAnalysis,
+)
 from app.infrastructure.config import Settings
 from app.infrastructure.persistence.run_repository import RunStore
 
@@ -226,6 +237,43 @@ class VisualsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(run.height)
 
 
+class RunMediaStoreTests(unittest.IsolatedAsyncioTestCase):
+    MEDIA = RunMedia(kind=RunMediaKind.SLIDES, images=[RunImage(index=1, kind=SlideKind.IMAGE, image="data:x")])
+
+    async def test_in_memory_media_lives_and_goes_with_its_run(self) -> None:
+        store = RunStore(Settings(_env_file=None, redis_url=""))
+        await store.create("run-1", "client:o")
+        await store.set_media("run-1", self.MEDIA)
+        self.assertEqual(await store.get_media("run-1"), self.MEDIA)
+
+        await store.delete_for_owner("client:o")
+        self.assertIsNone(await store.get_media("run-1"))
+        # A run that is gone keeps nothing.
+        await store.set_media("run-1", self.MEDIA)
+        self.assertIsNone(await store.get_media("run-1"))
+
+    async def test_in_memory_media_expires_with_its_run(self) -> None:
+        store = RunStore(Settings(_env_file=None, redis_url="", run_ttl_seconds=60))
+        run = await store.create("run-1", "client:o")
+        await store.set_media("run-1", self.MEDIA)
+        run.updated_at -= timedelta(seconds=61)
+        await store.create("run-2", "client:o")
+        self.assertIsNone(await store.get_media("run-1"))
+
+    async def test_redis_keeps_it_in_its_own_key_with_the_run_ttl(self) -> None:
+        store = RunStore(Settings(_env_file=None, redis_url="redis://test", run_ttl_seconds=3600))
+        client = AsyncMock()
+        client.get.return_value = self.MEDIA.model_dump_json()
+        store._redis = client  # type: ignore[assignment]
+
+        await store.set_media("run-1", self.MEDIA)
+        _, keys, run_key, media_key, payload, ttl = client.eval.await_args.args
+        self.assertEqual((keys, run_key, media_key, ttl), (2, "videolens:run:run-1", "videolens:run:run-1:media", 3600))
+        self.assertEqual(RunMedia.model_validate_json(payload), self.MEDIA)
+        self.assertEqual(await store.get_media("run-1"), self.MEDIA)
+        client.get.assert_awaited_once_with("videolens:run:run-1:media")
+
+
 class DeleteForOwnerTests(unittest.IsolatedAsyncioTestCase):
     """Account deletion (`DELETE /api/me`) removes one owner's runs only."""
 
@@ -245,7 +293,7 @@ class DeleteForOwnerTests(unittest.IsolatedAsyncioTestCase):
         store = RunStore(Settings(_env_file=None, redis_url="redis://test"))
         client = AsyncMock()
         client.zrange.return_value = ["a", "b"]
-        client.delete.side_effect = [2, 1]
+        client.delete.side_effect = [2, 2, 1]
         store._redis = client  # type: ignore[assignment]
 
         self.assertEqual(await store.delete_for_owner("user:sub-1"), 2)
@@ -253,7 +301,11 @@ class DeleteForOwnerTests(unittest.IsolatedAsyncioTestCase):
         client.zrange.assert_awaited_once_with("videolens:owner:user:sub-1:runs", 0, -1)
         self.assertEqual(
             [call.args for call in client.delete.await_args_list],
-            [("videolens:run:a", "videolens:run:b"), ("videolens:owner:user:sub-1:runs",)],
+            [
+                ("videolens:run:a", "videolens:run:b"),
+                ("videolens:run:a:media", "videolens:run:b:media"),
+                ("videolens:owner:user:sub-1:runs",),
+            ],
         )
 
     async def test_redis_with_no_runs_still_drops_the_index(self) -> None:

@@ -32,12 +32,17 @@ class CookieAndErrorHandlingTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            message, "This post isn't public - Instagram only serves it to signed-in viewers."
+            message,
+            "Instagram didn't show us this post. It may be private or deleted, or the link may be wrong.",
         )
         # yt-dlp's own advice is for whoever runs yt-dlp, so it belongs in the
         # log and must not survive into the message shown on a phone.
         self.assertNotIn("--cookies", message)
         self.assertIn("--cookies-from-browser", detail)
+
+    def test_a_page_with_no_video_says_so(self) -> None:
+        message, _ = _download_failure(DownloadError("ERROR: Unsupported URL: https://example.com/"))
+        self.assertEqual(message, "We couldn't find a video at this link.")
 
     def test_youtube_bot_check_becomes_a_plain_sentence(self) -> None:
         message, detail = _download_failure(
