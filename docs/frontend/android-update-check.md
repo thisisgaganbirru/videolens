@@ -13,7 +13,7 @@ Since this app isn't distributed through Play Store, nothing else checks for upd
 
 **Why not GitHub's API — this was a real, silent bug.** Until 2026-08-16 this
 fetched `api.github.com/repos/.../releases` and then the release's `version.json`
-asset. **The repo is private**, so the unauthenticated call always 404s, and
+asset. **The repo was private then** (it is public now), so the unauthenticated call always 404'd, and
 `if (!res.ok) return null` is indistinguishable from "no update available" — so
 the banner never appeared once, on any build, and nothing anywhere reported an
 error. A token cannot live in client-side JS, so the API is simply not
@@ -399,3 +399,4 @@ as `versionName`).
 - 2026-11-26 · frontend agent · package-id dependents: the sign-in deep-link scheme is now `${applicationId}` and follows the `.dev` suffix (replaces the stale "no deep-link filters" note)
 - 2026-11-26 · Claude (release agent) · bumped the app to 2.3.1 for the dev release ahead of promotion to main
 - 2026-11-27 · Claude (release agent) · bumped the app to 2.4.0 (minor: Instagram carousel feature) for the production release
+- 2027-01-01 · Claude (code review fixes) · the repository is public now

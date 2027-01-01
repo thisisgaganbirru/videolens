@@ -113,8 +113,8 @@ async def capabilities() -> CapabilityReport:
 async def releases() -> ReleaseIndex:
     """The app's own release history, read server-side.
 
-    Exists because the repository is private: a browser calling GitHub's API
-    gets a 404 and a token cannot ship in client-side JavaScript. Reading it
+    Exists because GitHub allows a browser only a few unauthenticated calls an
+    hour and a token cannot ship in client-side JavaScript. Reading it
     here is what lets CI stop committing a static manifest back into the repo.
     """
     return await container.get_releases_use_case.execute()

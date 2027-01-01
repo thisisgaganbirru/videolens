@@ -23,7 +23,7 @@ class ValidateTempDirTests(unittest.TestCase):
 
     def test_rejects_a_windows_path(self) -> None:
         # The literal value that broke the dev deployment, on a Linux host.
-        settings = Settings(temp_dir="C:/Users/birru/AppData/Local/Temp/videolens")
+        settings = Settings(temp_dir="C:/Users/me/AppData/Local/Temp/videolens")
 
         with self._on(windows=False), mock.patch("os.makedirs") as makedirs:
             with self.assertRaises(RuntimeError) as ctx:
@@ -84,7 +84,7 @@ class ValidateTempDirTests(unittest.TestCase):
             os.chdir(cwd)
             try:
                 with self._on(windows=False), self.assertRaises(RuntimeError):
-                    validate_temp_dir(Settings(temp_dir="C:/Users/birru/AppData/Local/Temp/videolens"))
+                    validate_temp_dir(Settings(temp_dir="C:/Users/me/AppData/Local/Temp/videolens"))
                 self.assertEqual(os.listdir(cwd), [])
             finally:
                 os.chdir(previous)

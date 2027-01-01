@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 
 from app.application.create_run import CreateRunUseCase
@@ -286,6 +287,16 @@ class FreeRunAdmissionTests(unittest.IsolatedAsyncioTestCase):
         self.queue.enqueue_error = ConnectionError("redis down")
         with self.assertRaises(RunSchedulingError):
             await self._run(use_case)
+        self.assertEqual(len(self.free_runs.refunds), 1)
+
+    async def test_cancelled_upload_refunds_the_free_run(self) -> None:
+        # The API shutting down mid-upload: no run exists to hand it back.
+        use_case = self._make()
+        self.media.save_upload_error = asyncio.CancelledError()
+        with self.assertRaises(asyncio.CancelledError):
+            await self._run(use_case, file=FakeUploadedFile(), url=None)
+        self.assertEqual(self.free_runs.device_counts["dev-a"], 0)
+        self.assertEqual(self.free_runs.held, {})
         self.assertEqual(len(self.free_runs.refunds), 1)
 
     async def test_an_accepted_run_holds_its_free_run_for_the_pipeline(self) -> None:

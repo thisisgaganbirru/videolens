@@ -18,5 +18,5 @@ git config core.hooksPath .githooks
 
 if [ "$(git config user.email || true)" = "noreply@anthropic.com" ]; then
   git config user.name "gaganbirru"
-  git config user.email "gagansai9090@gmail.com"
+  git config user.email "206797969+thisisgaganbirru@users.noreply.github.com"
 fi

@@ -4,9 +4,9 @@ import { API_BASE_URL } from "./apiBase";
 /* `GET /api/releases` — this app's own backend, reading GitHub on our behalf.
    See docs/backend/releases.md.
 
-   The repo is private, so an unauthenticated client-side call to GitHub's
-   releases API always 404s, and a token cannot ship in client JS. The read has
-   to happen somewhere that can hold a credential. It used to happen in CI,
+   GitHub limits unauthenticated calls to a few per hour and IP, and a token
+   cannot ship in client JS (the repo was also private when this was built, so
+   such a call always 404'd). The read has to happen somewhere that can hold a credential. It used to happen in CI,
    which committed the answer back to `dev` as `frontend/public/releases.json`
    and served it as a same-origin static asset — and that bot commit is the
    thing this endpoint exists to remove. A `GITHUB_TOKEN` push starts no

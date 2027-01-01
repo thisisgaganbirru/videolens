@@ -23,7 +23,7 @@ Related docs: `landing-page.md`, `app-shell-layout.md`, `share-intake.md`,
 | `/api` | **Mocked** with Playwright route interception (`page.route("**/api/**", …)`) for almost every case: deterministic stages, errors, 404s, slow polls, offline. Fixtures live next to the specs (a `completed` run, a `failed` run, a long-content run, a 404). The real backend is used **only** for the real-run cases (marked **REAL**), and only when the owner has restarted it from their own terminal (`:8000`, without `--reload`; the harness reaps background servers on this machine). |
 | Real-run budget | Exactly **one** real link run (RUN-R1) and, if the free-run counter allows, one real file run (RUN-R2). Real runs spend Gemini quota and a device free run. Test link: `https://www.instagram.com/reel/DY2POdZonwq/`. Test file: `ffmpeg -f lavfi -i testsrc=duration=15:size=720x1280:rate=30 -f lavfi -i sine=duration=15 -shortest test-15s.mp4`, plus a 12 s MP3 and an unsupported `.txt`. **Never** enter a real API key; use the dummy `invalid-test-key`. |
 | Memory | One build and one browser at a time. Close contexts between spec files. |
-| Screenshots | `C:\Users\birru\AppData\Local\Temp\qaweb\<case-id>-<viewport>-<theme>.png` |
+| Screenshots | `%TEMP%\qaweb\<case-id>-<viewport>-<theme>.png` |
 | Fresh profile | Each spec starts from a new browser context (empty `localStorage`, IndexedDB, caches, service workers). Cases that need state say so. |
 
 ### Viewports and themes

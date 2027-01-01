@@ -162,12 +162,6 @@ class ProcessRunUseCase:
         if self._history is not None:
             await self._history.save_completed(run_id, source_url=source_url)
 
-    async def _void_extra_run(self, run_id: str) -> None:
-        """However the run ended, a held extra run that did not complete is
-        never billed. A no-op after `_bill_extra_run` (already due)."""
-        if self._extra_runs is not None:
-            await self._extra_runs.void(run_id)
-
     async def _settle_extra_run(self, run_id: str, run: Run | None = None) -> None:
         """The last word on a held extra run, from the run's stored outcome:
         stored as complete (a cancellation or a crash landed between storing

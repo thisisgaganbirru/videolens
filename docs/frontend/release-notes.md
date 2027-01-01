@@ -5,10 +5,9 @@ version, newest first. Reached from the footer, or the More sheet in the
 installed app; not in the menu since 2026-12-27. The
 current layout is "One line per version" below.
 
-**Why this comes from our own backend, not GitHub and not a static file**: the
-repo is private, and GitHub's REST API 404s (not 403s) on unauthenticated
-requests to a private repo's releases, to avoid leaking whether it exists.
-Calling GitHub from the browser therefore always fails, and a token cannot ship
+**Why this comes from our own backend, not GitHub and not a static file**: GitHub
+limits unauthenticated calls to a few per hour and IP (and the repo was private
+when this was built, so they 404'd; it is public now). A token cannot ship
 in client-side JavaScript — so the read has to happen somewhere that can hold a
 credential.
 
@@ -251,3 +250,4 @@ knows its version.
 - 2026-12-27 · Claude (project thread) · reached from the footer, no longer in the menu (Max)
 - 2026-12-27 · Claude (project thread) · Back link above the title in every shell (Max)
 - 2026-12-27 · Claude (project thread) · each version shows the day it first came out, not its latest rebuild (Max)
+- 2027-01-01 · Claude (code review fixes) · the repository is public now; says why the backend still does the read

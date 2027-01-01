@@ -12,7 +12,7 @@ Serves the app's own release history so the in-app Releases tab and the Android 
 
 ## Why it exists
 
-The repository is private. A browser calling `api.github.com` gets a 404, and a token cannot ship in client-side JavaScript. The original workaround moved the GitHub read into CI, which then committed the answer back to `dev` as `frontend/public/releases.json` and `version.json`.
+The repository is public now, but it was private when this was built, so a browser calling `api.github.com` got a 404. The endpoint is still needed: GitHub limits unauthenticated calls to a few per hour and IP, and a token cannot ship in client-side JavaScript. The original workaround moved the GitHub read into CI, which then committed the answer back to `dev` as `frontend/public/releases.json` and `version.json`.
 
 That bot commit turned out to interfere with deployment. Because GitHub does not trigger workflows for `GITHUB_TOKEN` pushes, the commit had no checks — and Railway's Wait for CI then either deployed it ungated (no PR open) or skipped the deploy entirely (PR open, checks stuck at `action_required`). See `../railway-environments.md`.
 
@@ -56,3 +56,4 @@ Reading GitHub server-side removes the commit. The token stays on the server, th
 - 2026-08-29 · main session · created; replaces the CI-committed release manifest that was gating Railway deploys
 - 2026-08-29 · frontend agent · switched both frontend consumers onto this endpoint (`FetchVersionLogGateway`, `ApiUpdateChecker`); see `../frontend/release-notes.md` and `../frontend/android-update-check.md`
 - 2026-12-27 · Claude (project thread) · reads the whole release history instead of the newest 30
+- 2027-01-01 · Claude (code review fixes) · the repository is public now; says why the endpoint is still needed

@@ -113,3 +113,4 @@ Blank `MCP_SERVICE_SECRET` on the backend turns the whole path off. To stop it i
 - 2026-12-27 · Claude (project thread) · the approval page names the name and profile picture beside the email, as Privacy does
 - 2026-12-27 · Claude (project thread) · Privacy section rechecked against the routes: an API key also reads the plan's renewal date, the saved count, pictures and Instagram reels
 - 2026-12-28 · Claude (project thread) · connected apps can search and open saved History (`search_saved_runs`, `get_saved_run`); the approval page, Privacy and `/mcp` say so; API keys have their own Privacy section
+- 2027-01-01 · Claude (code review fixes) · one person's failing calls no longer lock the whole server out of the API (per-IP failed-credential limit)

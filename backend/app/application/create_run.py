@@ -323,9 +323,26 @@ class CreateRunUseCase:
             # must not cost the caller one of their free runs. Drop the hold
             # first so nothing later can hand the same run back a second time.
             if admission is not None:
-                await admission.allowance.release(run_id, refund=False)
-                await admission.allowance.refund(admission.claim)
+                await self._refund_admission(run_id, admission)
             raise
+        except asyncio.CancelledError:
+            # As in `_accept`: nothing was queued, so no worker will hand the
+            # run back. Shielded so a second cancel cannot cut it short.
+            if admission is not None:
+                await asyncio.shield(self._refund_cancelled_admission(run_id, admission))
+            raise
+
+    @staticmethod
+    async def _refund_admission(run_id: str, admission: _Admission) -> None:
+        await admission.allowance.release(run_id, refund=False)
+        await admission.allowance.refund(admission.claim)
+
+    async def _refund_cancelled_admission(self, run_id: str, admission: _Admission) -> None:
+        """Bookkeeping only: it must not replace the cancellation."""
+        try:
+            await self._refund_admission(run_id, admission)
+        except Exception:
+            logger.exception("Could not hand back the free run of cancelled run %s", run_id)
 
     async def _plan(self, principal: Principal) -> PlanStanding:
         if self._billing is None or not principal.authenticated or not principal.account_id:
