@@ -12,6 +12,9 @@ paths:
   `sw/sw.template.js` after every build and is gitignored. Edit the template.
   `scripts/fix-export-segments.mjs` repairs the static export's RSC segment
   paths that Next 16.4 writes wrongly on Windows; keep it in `build:mobile`.
+- The Android app needs WebView 108 (`minWebViewVersion` in
+  `capacitor.config.ts`). Older ones get `native/update-webview.html`, which
+  must stay plain HTML with ES5 and no modern CSS: it runs in Chrome 60.
 - `security/csp.mjs` is the one source of the CSP and security headers.
   `next.config.mjs` sends them on the web build; `scripts/inject-csp.mjs`
   writes a hash-based CSP `<meta>` into every prerendered document after

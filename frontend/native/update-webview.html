@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Update needed · VideoLens AI</title>
+<!-- Shown by the Android app in place of the real one when the phone's WebView
+     is too old to run it (capacitor.config.ts: server.errorPath,
+     android.minWebViewVersion). It runs in that old WebView, as far back as
+     Chrome 60: no bundle, no web font, no CSS custom properties, flexbox
+     `gap`, dvh or min(), and ES5 only. Copied into out/ by
+     scripts/write-webview-update.mjs. -->
+<style>
+  html { background: #F6F4EE; }
+  body {
+    margin: 0 auto;
+    max-width: 480px;
+    padding: 56px 24px 32px;
+    background: #F6F4EE;
+    color: #191A17;
+    font: 17px/1.5 sans-serif;
+  }
+  .brand { margin: 0 0 40px; font-weight: bold; }
+  h1 { margin: 0 0 16px; font: normal 32px/1.2 serif; }
+  p { margin: 0 0 16px; }
+  .button {
+    display: block;
+    margin: 0 0 12px;
+    padding: 14px 16px;
+    border: 1px solid #1A7F37;
+    border-radius: 10px;
+    background: #1A7F37;
+    color: #FFFFFF;
+    font-weight: bold;
+    text-align: center;
+    text-decoration: none;
+  }
+  .buttons { margin: 28px 0; }
+  .small { font-size: 15px; }
+  [hidden] { display: none; }
+  @media (prefers-color-scheme: dark) {
+    html, body { background: #0E100F; }
+    body { color: #ECEBE4; }
+  }
+</style>
+</head>
+<body>
+  <p class="brand">VideoLens AI</p>
+
+  <div id="update">
+    <h1>Update needed to open VideoLens</h1>
+    <p>This phone&rsquo;s Android System WebView is too old. Apps use it to show their screens, and on some phones Chrome does that job instead.</p>
+    <p>Update both in the Play Store, then close VideoLens and open it again.</p>
+    <div class="buttons">
+      <a class="button" href="https://play.google.com/store/apps/details?id=com.google.android.webview">Update Android System WebView</a>
+      <a class="button" href="https://play.google.com/store/apps/details?id=com.android.chrome">Update Chrome</a>
+    </div>
+    <p class="small">If one of them shows no Update button, it is already up to date.</p>
+    <p class="small" id="version" hidden></p>
+  </div>
+
+  <!-- Capacitor also opens this page when a page of the app fails to load. On
+       a WebView that is new enough, "update" would be wrong advice. -->
+  <div id="failed" hidden>
+    <h1>This page didn&rsquo;t open</h1>
+    <p>Something went wrong while opening it.</p>
+    <div class="buttons">
+      <a class="button" href="/app.html">Open VideoLens</a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var match = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (!match) return;
+      if (Number(match[1]) >= __MIN_WEBVIEW_VERSION__) {
+        document.getElementById("update").hidden = true;
+        document.getElementById("failed").hidden = false;
+        document.title = "Page not opened \u00b7 VideoLens AI";
+        return;
+      }
+      var version = document.getElementById("version");
+      version.textContent = "This phone has version " + match[1] + ". VideoLens needs __MIN_WEBVIEW_VERSION__ or newer.";
+      version.hidden = false;
+    })();
+  </script>
+</body>
+</html>

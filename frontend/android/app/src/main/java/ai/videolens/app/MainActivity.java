@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 import org.json.JSONObject;
 import com.getcapacitor.BridgeActivity;
@@ -34,7 +35,22 @@ public class MainActivity extends BridgeActivity {
         // (insetsHandling "css") still reports the insets to the page.
         EdgeToEdge.enable(this);
         applyNightBackground();
+        closeOnBackWhenWebViewTooOld();
         handleSharedText(getIntent());
+    }
+
+    // Below android.minWebViewVersion Capacitor opens update-webview.html, a
+    // page without the JavaScript bridge, so nothing listens for Back and
+    // @capacitor/app swallows the press. Added after the plugins' own
+    // callback, so this one is asked first.
+    private void closeOnBackWhenWebViewTooOld() {
+        if (getBridge() == null || getBridge().isMinimumWebViewInstalled()) return;
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+            }
+        });
     }
 
     @Override
