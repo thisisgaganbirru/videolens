@@ -1,30 +1,54 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/AppNav";
 import ConnectExamples from "@/components/ConnectExamples";
 import { HeroCarousel, HeroReel, Shot } from "@/components/ConnectHeroArt";
-import { AppButtons, ClientSetup, ConnectProvider } from "@/components/ConnectSetup";
+import {
+  AppButtons,
+  BandButton,
+  ClaudeSteps,
+  ClientSetup,
+  ConnectedApps,
+  ConnectProvider,
+  DisconnectedNote,
+  OtherApps,
+  OtherAppsFirst,
+  WhenConnected,
+} from "@/components/ConnectSetup";
 import RouteNav from "@/components/RouteNav";
+import RouteLink from "@/components/RouteLink";
 import RouteTabBar from "@/components/RouteTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import { API_BASE_URL } from "@/infrastructure/apiBase";
+import { MCP_ADDRESS } from "@/infrastructure/mcpAddress";
 import "./connect.css";
 
 /* Hallmark · theme: editorial (tokens.css) · macrostructure: product page
  * sections: centred hero, an example each side · connect (tabs, three steps) · examples ·
- *           what it can do · questions · closing band
+ *           what it can do · questions · closing band (one button to the steps)
  *
- * `/mcp`: what the MCP server in `mcp/` is for and how to connect it. It
- * describes only what works today: a server the visitor builds and runs on
- * their own computer. When it is hosted, the three steps become "add the link
- * and sign in"; the rest of the page stands. */
+ * `/mcp`: what the MCP server in `mcp/` is for and how to connect it. The
+ * three steps are for the server a visitor builds and runs on their own
+ * computer. Where this deployment also runs it online (`MCP_ADDRESS`), the
+ * steps are Claude's (paste the address, sign in), and that setup, the only
+ * one with an API key, folds into "Other apps" (owner, 2026-12-28). */
+
+const DESCRIPTION =
+  "Use VideoLens from Claude, Cursor, Codex or any app that runs MCP servers. Paste a video link and ask about it: transcript, on-screen text and notes, in the chat.";
 
 export const metadata: Metadata = {
   title: "MCP for Claude, Cursor and Codex",
-  description:
-    "Use VideoLens from Claude, Cursor, Codex or any app that runs MCP servers. Paste a video link and ask about it: transcript, on-screen text and notes, in the chat.",
+  description: DESCRIPTION,
   alternates: { canonical: "/mcp" },
+  ...socialCard({
+    title: "MCP for Claude, Cursor and Codex · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/mcp",
+    image: "/og/mcp.png",
+    alt: "VideoLens MCP server. Let your AI watch the video, in Claude Code, Claude Desktop, Cursor or Codex.",
+  }),
 };
 
 const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode }[] = [
@@ -82,7 +106,10 @@ const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode 
   },
   {
     title: "Look back",
-    text: "A list of what you analyzed in the last hour, newest first.",
+    // Saved History is for apps connected by signing in, not for API keys.
+    text: MCP_ADDRESS
+      ? "In Claude, it searches your saved History and opens any result again. On your computer, it lists the last hour."
+      : "A list of what you analyzed in the last hour, newest first.",
     ask: "What did we look at earlier?",
     picture: (
       <ul className="mini-list">
@@ -101,11 +128,18 @@ const ABILITIES: { title: string; text: string; ask: string; picture: ReactNode 
   },
 ];
 
-const link = (href: string, text: string) => (
-  <a className="text-link" href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
-    {text}
-  </a>
-);
+/* Outside links open a new tab; links to this site's own pages navigate
+   client-side, without reloading it (`RouteLink`, 2026-12-27). */
+const link = (href: string, text: string) =>
+  href.startsWith("http") ? (
+    <a className="text-link" href={href} target="_blank" rel="noreferrer">
+      {text}
+    </a>
+  ) : (
+    <RouteLink className="text-link" href={href}>
+      {text}
+    </RouteLink>
+  );
 
 const QUESTIONS: { q: string; a: ReactNode }[] = [
   {
@@ -114,13 +148,21 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Does it work in ChatGPT, on claude.ai or on my phone?",
-    a: "Not today. The server runs on your computer, so it needs an app that can start it there, such as Claude Code, Claude Desktop, Cursor or Codex.",
+    a: MCP_ADDRESS ? (
+      <>
+        In Claude, yes. Add <code className="acct-inline-code">{MCP_ADDRESS}</code> once, as in the steps above, and it
+        works on claude.ai, in the desktop app and in the phone app. It takes links there; to use a file from your
+        computer, set it up in Claude Code under Other apps. ChatGPT can’t be connected yet.
+      </>
+    ) : (
+      "Not today. The server runs on your computer, so it needs an app that can start it there, such as Claude Code, Claude Desktop, Cursor or Codex."
+    ),
   },
   {
     q: "What does it cost?",
     a: (
       <>
-        Connecting is free. Each video counts as one of your account&apos;s daily runs, the same ones you use in the app,
+        Connecting is free. Each video counts as one of your account’s daily runs, the same ones you use in the app,
         whether you are on the free plan or Plus. When they are used up, your AI is told so, and you can go on the next
         day. It never starts a paid extra run.
       </>
@@ -130,7 +172,8 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "Do I need a VideoLens account?",
     a: (
       <>
-        Yes, a free one is enough. Sign in and create a VideoLens API key under{" "}
+        Yes, a free one is enough. {MCP_ADDRESS && "In Claude you only sign in. For the other apps, "}
+        {MCP_ADDRESS ? "sign" : "Sign"} in and create a VideoLens API key under{" "}
         {link("/app?view=account", "Account")}. The key tells VideoLens which account your AI is working for. You do not
         need a Gemini key.
       </>
@@ -140,9 +183,11 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "Where do my key and videos go?",
     a: (
       <>
-        Your key stays in your AI app&apos;s settings file and is sent only to VideoLens, so keep that file out of Git
+        {MCP_ADDRESS && "In Claude there is no key. For the other apps, your "}
+        {MCP_ADDRESS ? "" : "Your "}key stays in your AI app’s settings file and is sent only to VideoLens, so keep that file out of Git
         and shared folders. If it gets out, revoke it under Account. The video is deleted when the run finishes, and the
-        result is kept for about an hour. On Plus, results are also saved to your account. More in {link("/privacy", "Privacy")}.
+        result is kept for about an hour. It is also saved to your account, which keeps your last 50 runs, or all of them on
+        Plus. More in {link("/privacy", "Privacy")}.
       </>
     ),
   },
@@ -150,7 +195,9 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
     q: "It does not connect. What should I check?",
     a: (
       <>
-        Run <code className="acct-inline-code">node --version</code>: it has to say 22 or higher. Check that the path is
+        {MCP_ADDRESS && "In Claude, remove VideoLens under Connectors and add it again. For the other apps, run "}
+        {!MCP_ADDRESS && "Run "}
+        <code className="acct-inline-code">node --version</code>: it has to say 22 or higher. Check that the path is
         the one the install step printed and that the videolens folder is still there. If the app cannot find{" "}
         <code className="acct-inline-code">node</code>, use the full path to it. Your VideoLens key starts with
         vl_live_. The {link("https://github.com/thisisgaganbirru/videolens/tree/dev/mcp", "full reference")} is on
@@ -160,10 +207,18 @@ const QUESTIONS: { q: string; a: ReactNode }[] = [
   },
 ];
 
+const LOCAL_NEEDS = (
+  <>
+    You need a computer with {link("https://nodejs.org", "Node.js")} 22 or newer and{" "}
+    {link("https://git-scm.com", "Git")}, and a VideoLens API key: sign in and create one under{" "}
+    {link("/app?view=account", "Account")}.
+  </>
+);
+
 export default function ConnectPage() {
   return (
     <div className="shell" data-view="connect">
-      <RouteNav activeTab={null} />
+      <RouteNav activeTab={null} mcp />
 
       <main className="view-scroll" data-view="connect" aria-labelledby="connect-title">
         <ConnectProvider>
@@ -177,30 +232,61 @@ export default function ConnectPage() {
                 <h1 id="connect-title" className="connect-title">
                   Let your AI watch the <mark>video</mark>
                 </h1>
-                <p className="connect-lede">
-                  Connect VideoLens to Claude, Cursor or Codex. Paste a link and ask: it answers from what was said and
-                  what was on screen.
-                </p>
+                {/* A signed-in person who has allowed an app sees that
+                    instead of being asked to connect again (2026-12-27). */}
+                <WhenConnected connected={<ConnectedApps />}>
+                  <p className="connect-lede">
+                    Connect VideoLens to Claude, Cursor or Codex. Paste a link and ask: it answers from what was said and
+                    what was on screen.
+                  </p>
+                </WhenConnected>
+                <DisconnectedNote />
               </div>
               <HeroReel />
               <HeroCarousel />
               <div className="connect-choose">
-                <p className="connect-choose__label">Connect your AI</p>
-                <AppButtons label="Choose your AI app" />
-                <p className="connect-fine">Free to connect with your VideoLens account. Runs on your computer.</p>
+                <p className="connect-choose__label">
+                  <WhenConnected connected="Connect another app">Connect your AI</WhenConnected>
+                </p>
+                <AppButtons label="Choose your AI app" online={!!MCP_ADDRESS} />
+                <p className="connect-fine">
+                  Free to connect with your VideoLens account.{!MCP_ADDRESS && " Runs on your computer."}
+                </p>
               </div>
             </div>
 
             <section id="connect" className="connect-block" aria-labelledby="connect-steps-title">
-              <h2 id="connect-steps-title" className="connect-h2">
-                Connect in three steps
-              </h2>
-              <p className="connect-sub">
-                You need a computer with {link("https://nodejs.org", "Node.js")} 22 or newer and{" "}
-                {link("https://git-scm.com", "Git")}, and a VideoLens API key: sign in and
-                create one under {link("/app?view=account", "Account")}.
-              </p>
-              <ClientSetup apiBaseUrl={API_BASE_URL} />
+              {MCP_ADDRESS ? (
+                <WhenConnected
+                  app="Claude"
+                  connected={
+                    <>
+                      <h2 id="connect-steps-title" className="connect-h2">
+                        Connect another app in three steps
+                      </h2>
+                      <p className="connect-sub">These run VideoLens on your computer. {LOCAL_NEEDS}</p>
+                      <OtherAppsFirst apiBaseUrl={API_BASE_URL} mcpAddress={MCP_ADDRESS} />
+                    </>
+                  }
+                >
+                  <h2 id="connect-steps-title" className="connect-h2">
+                    Connect Claude in three steps
+                  </h2>
+                  <p className="connect-sub">Nothing to install and no key. A free VideoLens account is enough.</p>
+                  <ClaudeSteps mcpAddress={MCP_ADDRESS} />
+                  <OtherApps apiBaseUrl={API_BASE_URL}>
+                    <p className="connect-sub">These run VideoLens on your computer. {LOCAL_NEEDS}</p>
+                  </OtherApps>
+                </WhenConnected>
+              ) : (
+                <>
+                  <h2 id="connect-steps-title" className="connect-h2">
+                    <WhenConnected connected="Connect another app in three steps">Connect in three steps</WhenConnected>
+                  </h2>
+                  <p className="connect-sub">{LOCAL_NEEDS}</p>
+                  <ClientSetup apiBaseUrl={API_BASE_URL} />
+                </>
+              )}
             </section>
 
             <section className="connect-block" aria-labelledby="connect-examples-title">
@@ -233,7 +319,7 @@ export default function ConnectPage() {
               <h2 id="connect-faq-title" className="connect-h2">
                 Questions
               </h2>
-              <div className="connect-faq">
+              <div className="faq-list">
                 {QUESTIONS.map(({ q, a }) => (
                   <details key={q}>
                     <summary>
@@ -250,13 +336,16 @@ export default function ConnectPage() {
               <h2 id="connect-band-title" className="connect-h2">
                 Got a video you keep meaning to watch?
               </h2>
-              <AppButtons label="Choose your AI app to connect" />
+              {/* One button, not a third row of the five apps (2026-12-27): the
+                  hero and the steps already offer them, and this goes to the
+                  steps, where the app is chosen. */}
+              <BandButton />
             </section>
           </div>
         </ConnectProvider>
       </main>
 
-      <SiteFooter current="mcp" />
+      <SiteFooter />
       <RouteTabBar activeTab={null} />
     </div>
   );

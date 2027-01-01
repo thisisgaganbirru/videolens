@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AuthUser } from "@/domain/entities";
 import { AuthFlowError, type AuthFailureReason } from "@/domain/errors";
 import { authSession } from "@/infrastructure/container";
+import { signInPageStamped, stampSignInPage } from "@/infrastructure/authSessionStamp";
 import { forgetAccountRuns } from "@/application/historySync";
 import { goToMainTab } from "@/application/useMainTab";
 import { resumeConnection } from "@/application/useAppConnection";
@@ -86,12 +87,30 @@ export function recoverSession(): Promise<void> {
 
 const noSession = () => false;
 const storedSession = () => authSession.hasSession();
-const subscribeSession = (onChange: () => void) => authSession.subscribe(onChange);
+/* The provider's own notifications, plus two the provider can miss
+   (2026-12-27, the brand link follows this hint): another tab signing in or
+   out (`storage` fires only in the other tabs, and the provider relays it
+   only once it has loaded and holds a session), and a page brought back
+   from the back/forward cache, which heard neither while it was away.
+   `useSyncExternalStore` re-renders only when the stored answer changed. */
+const subscribeSession = (onChange: () => void) => {
+  const unsubscribe = authSession.subscribe(onChange);
+  if (typeof window === "undefined") return unsubscribe;
+  window.addEventListener("storage", onChange);
+  window.addEventListener("pageshow", onChange);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("pageshow", onChange);
+  };
+};
 
 /**
  * A session is stored on this device, before the provider has loaded and
- * `useAuthUser().ready` turns true. Only a hint for holding layout (the
- * Gemini key page's sign-in line), never for who is signed in: the stored
+ * `useAuthUser().ready` turns true. Only a hint, for holding layout (the
+ * Gemini key page's sign-in line) and for where the brand link goes
+ * (Analyze rather than the landing page, the same rule as the `/` redirect),
+ * never for who is signed in: the stored
  * session may yet turn out to be expired. False during prerender and
  * hydration (localStorage is not read during render there); the client
  * value follows right after.
@@ -123,11 +142,11 @@ const REASON_MESSAGE: Record<AuthFailureReason, string> = {
   invalid_email: "Enter a valid email address.",
   invalid_code: "That code is wrong or has expired. Check the latest email, or send a new code.",
   rate_limited: "Too many attempts. Wait a minute, then try again.",
-  unreachable: "Can't reach the sign-in service. Check your connection and try again.",
+  unreachable: "Can’t reach the sign-in service. Check your connection and try again.",
   /* Neutral on purpose (2026-11-26, Android QA run 25): this reason also
      covers a build with no sign-in configured, so "on this server" blamed
      the wrong side. */
-  unavailable: "Sign-in isn't available right now.",
+  unavailable: "Sign-in isn’t available right now.",
   cancelled: "Sign-in was cancelled. Try again.",
   unknown: "Sign-in did not work. Try again.",
 };
@@ -253,8 +272,8 @@ export function useEmailCodeSignIn() {
 
 const GOOGLE_MESSAGE: Record<AuthFailureReason, string> = {
   cancelled: "Google sign-in was cancelled. Try again, or use your email instead.",
-  unavailable: "Google sign-in isn't available right now. Use your email instead.",
-  unreachable: "Can't reach the sign-in service. Check your connection and try again.",
+  unavailable: "Google sign-in isn’t available right now. Use your email instead.",
+  unreachable: "Can’t reach the sign-in service. Check your connection and try again.",
   rate_limited: "Too many attempts. Wait a minute, then try again.",
   invalid_email: "Google sign-in did not finish. Try again, or use your email instead.",
   invalid_code: "Google sign-in did not finish. Try again, or use your email instead.",
@@ -381,7 +400,7 @@ export function useSignOutEverywhere() {
       const reason = err instanceof AuthFlowError ? err.reason : "unknown";
       setError(
         reason === "unreachable"
-          ? "Can't reach the sign-in service, so nothing changed. You are still signed in. Check your connection and try again."
+          ? "Can’t reach the sign-in service, so nothing changed. You are still signed in. Check your connection and try again."
           : reason === "rate_limited"
             ? "Too many attempts. Wait a minute, then try again. You are still signed in."
             : "Signing out everywhere did not work. You are still signed in. Try again."
@@ -390,5 +409,54 @@ export function useSignOutEverywhere() {
     }
   }, [phase]);
 
-  return { phase, error, run };
+  /* Cancelled after a failure: the next try starts without the old message. */
+  const reset = useCallback(() => {
+    setPhase("idle");
+    setError(null);
+  }, []);
+
+  return { phase, error, run, reset };
+}
+
+/**
+ * The full-screen sign-in page (2026-12-27): whether `<html>` carries
+ * `data-sign-in-page`, which takes the menu, footer and dock away (CSS).
+ * The pre-paint script stamps it for a signed-out load of
+ * `/app?view=account`; from there the Account panel owns it.
+ *
+ * `shown` is the panel's answer: true or false once its reads are in, null
+ * while they are pending, which keeps whatever is there (the pre-paint
+ * guess) rather than flash the chrome in or out. Written in a layout effect,
+ * so the page and its chrome change in the same frame, and removed when the
+ * panel unmounts (another tab, or a client-side navigation to Terms), so no
+ * other page ever inherits hidden chrome.
+ *
+ * Returns whether to draw the sign-in page: the answer, or while it is
+ * pending, the stamp as the panel found it on its first render.
+ */
+export function useSignInPageFrame(shown: boolean | null): boolean {
+  /* The stamp as the first render finds it. Through useSyncExternalStore so
+     a server render (the dev server renders `?view=account` on the server;
+     the static export only ever renders this on the client) hydrates with
+     "not stamped" and then corrects itself, instead of mismatching. */
+  const stamped = useSyncExternalStore(subscribeNever, signInPageStamped, notStamped);
+  /* What the pre-paint script decided, read once before this hook first
+     writes: a pending answer writes it back, so a Strict Mode remount
+     (which runs the cleanup below first) restores it, and the hydration
+     render's "not stamped" never takes the stamp away. */
+  const atMount = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (atMount.current === null) atMount.current = signInPageStamped();
+    stampSignInPage(shown ?? atMount.current);
+  }, [shown]);
+  useLayoutEffect(() => () => stampSignInPage(false), []);
+  return shown ?? stamped;
+}
+
+function subscribeNever(): () => void {
+  return () => {};
+}
+
+function notStamped(): boolean {
+  return false;
 }

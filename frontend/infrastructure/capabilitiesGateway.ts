@@ -17,7 +17,7 @@ import { API_BASE_URL } from "./apiBase";
      answer is about the server, and sending the user's key to a health
      endpoint would be a gratuitous extra place for it to travel. */
 
-const UNREACHABLE = "Can't reach the server. It may be offline, or your connection dropped.";
+const UNREACHABLE = "Can’t reach the server. It may be offline, or your connection dropped.";
 const UNREADABLE = "The server replied with something this app could not read.";
 
 /* Unlike `runsGateway`'s `parse<T>`, which casts and trusts, this normalises.

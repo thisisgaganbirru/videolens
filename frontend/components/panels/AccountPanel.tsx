@@ -3,11 +3,11 @@
 import { useRememberPlan } from "@/application/useLayoutHints";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Check, Copy } from "lucide-react";
 import { useAccount, useAccountDeletion } from "@/application/useAccount";
 import { useAccountHold, useAccountRestore } from "@/application/accountHold";
-import type { SavedHistoryMode } from "@/application/useSavedHistory";
 import { useApiKeys } from "@/application/useApiKeys";
+import { appNames, useConnectedApps, type ConnectedApp } from "@/application/useConnectedApps";
 import {
   CODE_LENGTH,
   recoverSession,
@@ -16,18 +16,20 @@ import {
   useAuthUser,
   useEmailCodeSignIn,
   useGoogleSignIn,
+  useSignInPageFrame,
   useSignOutEverywhere,
 } from "@/application/useAuthSession";
 import AppBackLink from "@/components/AppBackLink";
+import { BrandMark } from "@/components/AppNav";
+import RouteLink from "@/components/RouteLink";
 import { isPlainLeftClick } from "@/components/navClick";
-import { goToMainTab, mainTabHref, type MainTab } from "@/application/useMainTab";
-import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokenCounts } from "@/components/format";
+import { goToMainTab, mainTabHref } from "@/application/useMainTab";
+import { formatClockTime, formatDay, formatLongDay, formatPrice, formatTokens } from "@/components/format";
 import { OWN_KEY_TOKEN_DAYS, type OwnKeyTokens } from "@/application/useOwnKeyTokens";
 import type { ApiKeySummary, BillingDetails, Capability } from "@/domain/entities";
 import type { FreeRunsBanner } from "@/application/useFreeRuns";
 import { useBillingActions, type BillingAction, type CheckoutReturn } from "@/application/useBilling";
 import { durationLabel, type MediaLimitsState } from "@/application/useMediaLimits";
-import { HISTORY_LIMIT } from "@/application/useRunHistory";
 import {
   ACCOUNT_FREE_RUNS_PER_DAY,
   PAID_EXTRA_RUNS_PER_MONTH,
@@ -35,33 +37,34 @@ import {
 } from "@/application/accountAllowance";
 
 /* Hallmark · component: account panel · genre: editorial · theme: custom
- * (owner handoff, app/tokens.css) · layout: option A, grouped list (owner's
- * pick, 2026-11-09), refined 2026-11-14 (owner's six items): a compact
- * identity row, then small uppercase group labels over white grouped cards,
- * in the order Plan and usage · Upgrade or Billing · On this device ·
- * Developer tools · Information, then the quiet account-ending controls last
+ * (owner handoff, app/tokens.css) · layout (owner's pick, 2026-12-27,
+ * "big names and plain text"): the title and email with Sign out at the
+ * right, then a green plan card beside an index of three large names (Gemini
+ * key, API keys, Connect your AI app) and the two account-ending controls as
+ * plain text with what they do. One column under 60rem.
  * pre-emit critique: P4 H5 E4 S5 R5 V3
  * states: loading (capabilities or session not known yet) · unavailable ·
- *         signed out (lead reason, email, sending, code sent, verifying,
- *         field errors, resend countdown, run-in-progress guard, continue
- *         without an account, quiet extras) · signed in (account loading,
- *         rejected, failed + retry) · plan and usage (always, billing or
- *         not: plan name, runs left, video length, reset in local time; each
- *         static placeholder in each reserved slot until its read lands; own Gemini key
- *         variant; count unavailable) · upgrade (free + billing: comparison,
- *         price, one action, yearly as a quiet link, a null price hides its
- *         control, extra-run terms) · billing (paid: runs left, price,
- *         renews / ends, payment failed, extra-run terms, Manage billing) ·
- *         both: opening, handed off to the browser, action error, reserved
- *         static loading lines or unavailable text over the reserved
- *         stand-in while the plan is read · VideoLens API access (collapsed,
- *         count once known, unseen-secret flag, account loading, loading,
- *         load error, empty, list, creating, one-time secret, copied, revoke
- *         confirm, revoking, revoked, action error) · sign out everywhere
- *         (idle, run guard, working, failed and still signed in) · delete
- *         account (quiet link, confirming with typed email, run guard,
- *         deleting, failed: rejected / unavailable / unreachable / generic,
- *         not offered when the server keeps no accounts, deleted card) ·
+ *         signed out (2026-12-27: the full-screen sign-in page, no menu,
+ *         footer or dock; reads pending, email, sending, code sent,
+ *         verifying, field errors, resend countdown, Google waiting and
+ *         error, run-in-progress guard, continue without an account,
+ *         checkout notice) · signed in (account loading,
+ *         rejected, failed + retry) · plan card (plan name, runs left, reset
+ *         in local time, video length; each a static placeholder until its
+ *         read lands; own Gemini key variant; count, plan or length
+ *         unavailable; free where Plus is sold: what Plus adds, price, one
+ *         action, yearly as a quiet link, a null price hides its control;
+ *         paid: price, renews / ends, payment failed, extra runs, Manage
+ *         billing; complimentary; both actions: opening, handed off to the
+ *         browser, error; billing pending or failed over a held stand-in) ·
+ *         API keys (closed, count once known, unseen-secret flag, account
+ *         loading, loading, load error, empty, list, creating, one-time
+ *         secret, copied, revoke confirm, revoking, revoked, action error) ·
+ *         sign out everywhere (idle, run guard, working, failed and still
+ *         signed in) · delete account (text link, confirming with typed
+ *         email, run guard, deleting, failed: rejected / unavailable /
+ *         unreachable / generic, not offered when the server keeps no
+ *         accounts, deleted card) ·
  *         checkout return notice (confirming, paid, cancelled, unconfirmed,
  *         signed-out variant) · deletion hold (2026-11-14: held card with
  *         the date, restoring, restore failed, window closed, restored
@@ -69,7 +72,7 @@ import {
  *
  * Auth phases 2 and 3 (docs/frontend/auth-sign-in.md). Sign-in is optional
  * and the page says so: "Continue without an account" sits under the form.
- * The emailed code is the only method: Google is phase 4 and has no button.
+ * Google (phase 4) sits above the emailed code.
  * Deletion is the very last item, a muted link that opens the form, and is
  * confirmed by typing the account's email.
  *
@@ -100,22 +103,22 @@ type AccountPanelProps = {
    *  else this device's. Null when unknown, unlimited, or beside the point
    *  (a Gemini key is saved). */
   freeRuns: FreeRunsBanner | null;
-  /** No key is saved and that read has not answered yet: the Plan and usage
-   *  card keeps its rows and leaves the values blank. */
+  /** No key is saved and that read has not answered yet: the plan card
+   *  keeps its lines and leaves the values blank. */
   freeRunsPending: boolean;
   /** The signed-in account's plan, from HomeScreen's one `useBilling` read.
    *  Null when billing is off, the server's `billing` capability is not
-   *  `ok`, nobody is signed in, or the read failed: no Upgrade or Billing
-   *  group. The Plan and usage card does not depend on it. */
+   *  `ok`, nobody is signed in, or the read failed: the plan card then has
+   *  no price, offer or Manage billing. Its other lines do not need it. */
   billing: BillingDetails | null;
   /** The server sells a plan and its answer for this account is still on
-   *  the way: the Upgrade / Billing group's height is held meanwhile. */
+   *  the way: the plan card holds the space for the offer meanwhile. */
   billingPending: boolean;
   /** A billing request failed; keep its reservation with an unavailable
    *  message, rather than treating the deployment as billing-disabled. */
   billingFailed: boolean;
   /** Complimentary Plus (2026-11-14), as the plan or the run count says:
-   *  paid with nothing to buy or manage, so no Upgrade or Billing group. */
+   *  paid with nothing to buy or manage, so no offer and no Manage billing. */
   complimentary?: boolean;
   /** Set when this load came back from Stripe Checkout
    *  (`?billing=success|cancel`, already stripped from the address). */
@@ -125,14 +128,9 @@ type AccountPanelProps = {
    *  whether a Gemini key is saved. Lengths are never guessed: nothing is
    *  quoted until the read has answered. */
   limits: MediaLimitsState;
-  /** Whether this account saves its runs (useSavedHistory, 2026-11-14):
-   *  the History row under "On this device" says where runs are kept. */
-  savedHistory?: SavedHistoryMode;
-  /** The plan ended: saved runs are kept until this date. */
-  savedUntil?: string | null;
   /** "Tokens on your key" (2026-11-27): the last 7 days of this browser's
    *  own-key runs, from HomeScreen's one `useOwnKeyTokens`. Null hides the
-   *  row: no key saved, or no own-key run in the window with counts. */
+   *  line: no key saved, or no own-key run in the window with counts. */
   ownKeyTokens?: OwnKeyTokens | null;
 };
 
@@ -153,8 +151,6 @@ export default function AccountPanel({
   complimentary = false,
   checkoutReturn,
   limits,
-  savedHistory = "off",
-  savedUntil = null,
   ownKeyTokens = null,
 }: AccountPanelProps) {
   const auth = useAuthUser();
@@ -179,12 +175,31 @@ export default function AccountPanel({
      signed in. Only the title and one line show, so nothing that appears
      later moves anything already on screen. */
   const loading = auth.enabled && (!capabilitiesSettled || (available && !auth.ready));
+  /* Signed out where sign-in works: the full-screen sign-in page (owner,
+     2026-12-27), with no menu, footer or dock. While the reads are pending
+     the pre-paint guess stands (null); the deleted card, a session that
+     could not be confirmed and the unavailable card keep the ordinary page. */
+  const signInPage = useSignInPageFrame(
+    deleted ? false : loading ? null : available && !auth.unconfirmed && auth.ready && !auth.user
+  );
+
+  /* Who is signed in, for the head. Not over a deleted or held account (its
+     card names the email and has its own Sign out), nor a session that could
+     not be confirmed. A session left over from a server that did take sign-in
+     keeps its Sign out here, at /app?view=account, even with the tab hidden. */
+  const signedInUser = !deleted && !loading && auth.ready && !auth.unconfirmed ? auth.user : null;
+  const hold = useAccountHold(signedInUser?.id ?? null);
+
+  if (signInPage) {
+    return <SignInPage pending={loading} runInProgress={runInProgress} checkoutReturn={checkoutReturn} />;
+  }
 
   return (
-    <div className="key-page acct-page">
+    <div className="key-page acct-page acct-page--index">
       <AppBackLink />
-      <header className="view-head">
+      <header className="view-head acct-head">
         <h1 className="view-title">Account</h1>
+        {signedInUser && !hold && <IdentityRow email={signedInUser.email} runInProgress={runInProgress} />}
       </header>
 
       {/* Always mounted so the change is announced; empty, it takes no space. */}
@@ -203,13 +218,7 @@ export default function AccountPanel({
           Loading…
         </p>
       ) : !available ? (
-        <>
-          <Unavailable />
-          {/* A session left over from a server that did take sign-in: Sign
-              out stays reachable here, at /app?view=account, even with the
-              tab hidden. */}
-          {auth.ready && auth.user && <IdentityRow email={auth.user.email} runInProgress={runInProgress} />}
-        </>
+        <Unavailable />
       ) : auth.unconfirmed ? (
         <SessionUnconfirmed runInProgress={runInProgress} />
       ) : auth.user ? (
@@ -225,18 +234,11 @@ export default function AccountPanel({
           complimentary={complimentary}
           limits={limits}
           onDeleted={markDeleted}
-          savedHistory={savedHistory}
-          savedUntil={savedUntil}
           ownKeyTokens={ownKeyTokens}
         />
-      ) : (
-        <SignedOut runInProgress={runInProgress} limits={limits} />
-      )}
+      ) : null}
       {!loading && (deleted || !available || !auth.user) && (
-        <>
-          <DeviceGroup ownKeyTokens={ownKeyTokens} />
-          <InformationGroup />
-        </>
+        <IndexLinks hasKey={limits.hasKey} />
       )}
     </div>
   );
@@ -290,7 +292,7 @@ function SessionUnconfirmed({ runInProgress }: { runInProgress: boolean }) {
       </h2>
       <p className="key-help">
         This device still holds your sign-in, but the sign-in service could not be reached to confirm
-        it. Check your connection and try again, or continue signed out. Your account&apos;s runs stay in
+        it. Check your connection and try again, or continue signed out. Your account’s runs stay in
         this browser, hidden from History until you sign in here again.
       </p>
       <div className="key-actions">
@@ -313,47 +315,150 @@ function SessionUnconfirmed({ runInProgress }: { runInProgress: boolean }) {
 
 /* ---------------------------------------------------------------- signed out */
 
-/* One reason first (the daily runs an account gives), then the form, then
-   the way on without one. What else an account unlocks is true but not why
-   most people sign in, so it comes last and quietly. Neither a Gemini key
-   nor a VideoLens API key is needed to use the app, and nothing here says
-   otherwise. */
-function SignedOut({ runInProgress, limits }: { runInProgress: boolean; limits: MediaLimitsState }) {
-  /* The length is the server's. Until its read answers, the line holds its
-     place unseen (worded with the usual number, so the height is right)
-     rather than quote one. */
-  const minutes = limits.settled ? limits.byokMinutes : 10;
+/* The full-screen sign-in page (owner, 2026-12-27; docs/frontend/auth-sign-in.md,
+   "Sign-in page"). No menu, footer or dock: `<html data-sign-in-page>` takes
+   them away (useSignInPageFrame). The logo is the way home, "Continue without
+   an account" the way on to Analyze.
+   - From 60rem: the form on the left, starting at the logo's edge, and a
+     wall of pictures with two result tiles on the right, the window's full
+     height. Follows the theme.
+   - Below 60rem: the form only, on a dark green page in both themes (the
+     ordinary tokens re-pointed in CSS), no card. No wall, so no pictures are
+     fetched: they are CSS backgrounds that only apply from 60rem.
+   `pending`: the capability report or the session is not known yet, on a
+   load the pre-paint stamp guessed signed out. The heading shows; the form
+   keeps its place, unseen and inert, so nothing moves when it arrives. If
+   the wait passes half a second, quiet shapes stand where the
+   Google button, the email field and the email button will be (CSS only,
+   globals.css "SIGN-IN PAGE"). */
+function SignInPage({
+  pending,
+  runInProgress,
+  checkoutReturn,
+}: {
+  pending: boolean;
+  runInProgress: boolean;
+  checkoutReturn: CheckoutReturn | null;
+}) {
   return (
-    <>
-      <SignInCard runInProgress={runInProgress} />
-      <p className="acct-continue-row">
-        <Link
-          href={mainTabHref("analyze")}
-          prefetch={false}
-          className="acct-link acct-continue"
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
-            goToMainTab("analyze");
-          }}
-        >
-          Continue without an account
-        </Link>
-      </p>
-      <p
-        className={limits.settled ? "key-help acct-also" : "key-help acct-also acct-ghost"}
-        aria-hidden={limits.settled ? undefined : true}
-      >
-        {minutes
-          ? `An account also unlocks videos up to ${minutes} minutes with your own Gemini key, and VideoLens API keys for scripts and other tools.`
-          : "An account also gives you VideoLens API keys for scripts and other tools."}
-      </p>
-    </>
+    <div className="acct-page acct-auth">
+      <div className="acct-auth-main">
+        <div className="acct-auth-top">
+          {/* The nav's two copies (AppNav): a link home in a browser tab, the
+              plain wordmark in the installed app, which has no landing page.
+              Signed out, home is the landing page. */}
+          <Link href="/" prefetch={false} className="brand brand--link">
+            <BrandMark />
+            videolens
+          </Link>
+          <span className="brand brand--static">
+            <BrandMark />
+            videolens
+          </span>
+        </div>
+        <div className="acct-auth-body">
+          {/* Always mounted so the change is announced; empty, it takes no
+              space. Signed out, only "Checkout finished. Sign in…" or
+              "Checkout cancelled…" can show. */}
+          <div role="status" className="acct-plan-notice-slot">
+            {checkoutReturn && <p className="acct-auth-notice">{checkoutNotice(checkoutReturn, false)}</p>}
+          </div>
+          <SignInCard runInProgress={runInProgress} page pending={pending} />
+          {pending && (
+            <p role="status" className="sr-only">
+              Loading…
+            </p>
+          )}
+          <p className="acct-continue-row">
+            <Link
+              href={mainTabHref("analyze")}
+              prefetch={false}
+              className="acct-link acct-continue"
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                goToMainTab("analyze");
+              }}
+            >
+              Continue without an account
+            </Link>
+          </p>
+        </div>
+      </div>
+      <SignInWall />
+    </div>
+  );
+}
+
+/* The wall (from 60rem): three columns, each a picture and a tile, a short
+   one and a tall one, staggered. What VideoLens makes from a video sits
+   beside it: the plant video's notes, the kettlebell video's transcript.
+   Decorative: hidden from assistive technology, and its words are not the
+   page's. The pictures are AI-generated for this page (public/sign-in). */
+const WALL_NOTES = ["Go one pot size up.", "Loosen the roots before you plant.", "Water it well, then leave it for a week."];
+const WALL_TRANSCRIPT: [string, string][] = [
+  ["0:03", "Feet a little wider than your hips."],
+  ["0:11", "Push your hips back, not down."],
+  ["0:24", "Let your legs do the lifting."],
+];
+
+function WallPhoto({ photo, caption, short = false }: { photo: string; caption: string; short?: boolean }) {
+  return (
+    <div className="acct-wall-tile acct-wall-photo" data-photo={photo} data-short={short || undefined}>
+      <span className="acct-wall-caption">{caption}</span>
+    </div>
+  );
+}
+
+function SignInWall() {
+  return (
+    <div className="acct-auth-wall" aria-hidden="true">
+      <div className="acct-wall-col">
+        <WallPhoto photo="travel" caption="An evening in the old town" short />
+        <WallPhoto photo="study" caption="How I take better notes" />
+      </div>
+      <div className="acct-wall-col">
+        <WallPhoto photo="plants" caption="Repotting a pothos" />
+        <div className="acct-wall-tile acct-wall-note" data-short>
+          <span className="acct-wall-note-title">Notes</span>
+          {WALL_NOTES.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </div>
+      <div className="acct-wall-col">
+        <div className="acct-wall-tile acct-wall-note" data-tone="green" data-short>
+          <span className="acct-wall-note-title">Transcript</span>
+          {WALL_TRANSCRIPT.map(([time, line]) => (
+            <p key={time}>
+              <span className="acct-wall-time">{time}</span>
+              {line}
+            </p>
+          ))}
+        </div>
+        <WallPhoto photo="fitness" caption="Kettlebell basics" />
+      </div>
+    </div>
   );
 }
 
 /** Also on `/oauth/consent`, for a person who is not signed in there yet. */
-export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
+/** `plain` leaves out the title and intro, for a page that has its own.
+ *  `page` (2026-12-27) is the full-screen sign-in page's version: no card,
+ *  and the page's one h1 is drawn here, because only this component knows
+ *  the step ("Check your email" once a code is sent). `pending` keeps the
+ *  form's place, unseen and inert, while the page's reads are on the way. */
+export function SignInCard({
+  runInProgress,
+  plain = false,
+  page = false,
+  pending = false,
+}: {
+  runInProgress: boolean;
+  plain?: boolean;
+  page?: boolean;
+  pending?: boolean;
+}) {
   const flow = useEmailCodeSignIn();
   const emailId = useId();
   const emailHelpId = useId();
@@ -393,12 +498,23 @@ export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
 
   if (!codeStep) {
     const sending = flow.phase === "sending";
-    return (
-      <form className="key-card acct-sign-in" onSubmit={sendCode} noValidate aria-label="Sign in or create an account">
-        <h2 className="acct-card-title">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day</h2>
-        <p className="key-help acct-form-intro">
-          Sign in or create an account. No password needed.
-        </p>
+    const form = (
+      <form
+        className={page ? "acct-sign-in" : "key-card acct-sign-in"}
+        onSubmit={sendCode}
+        noValidate
+        aria-label="Sign in or create an account"
+        inert={pending || undefined}
+        data-pending={pending || undefined}
+      >
+        {!plain && !page && (
+          <>
+            <h2 className="acct-card-title">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day</h2>
+            <p className="key-help acct-form-intro">
+              Sign in or create an account. No password needed.
+            </p>
+          </>
+        )}
         {/* Owner's reference layout (2026-11-22): one full-width column of
             equal-height controls: Google, "or", email, Continue with email,
             then the terms note. */}
@@ -447,32 +563,60 @@ export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
           <p role="status" className="sr-only">
             {sending ? "Sending your code…" : ""}
           </p>
+          {/* Client-side links (2026-12-27), like the Account rows: a
+              full load reloaded the whole site. What is typed here is lost
+              either way on leaving; Back brings /oauth/consent back with its
+              `authorization_id`, as before. */}
           <p className="acct-consent">
             By continuing, you agree to VideoLens’s{" "}
-            <a className="text-link" href="/terms">
+            <Link className="text-link" href="/terms" prefetch={false}>
               Terms
-            </a>{" "}
+            </Link>{" "}
             and acknowledge the{" "}
-            <a className="text-link" href="/privacy">
+            <Link className="text-link" href="/privacy" prefetch={false}>
               Privacy Policy
-            </a>
+            </Link>
             .
           </p>
         </div>
       </form>
     );
+    if (!page) return form;
+    return (
+      <>
+        <h1 className="acct-auth-title">Sign in or create an account</h1>
+        <p className="acct-auth-sub">Get {ACCOUNT_FREE_RUNS_PER_DAY} free runs a day. No password needed.</p>
+        {form}
+      </>
+    );
   }
 
   const verifying = flow.phase === "verifying";
   const resending = flow.phase === "sending";
-  return (
-    <form className="key-card acct-sign-in" onSubmit={verify} noValidate aria-label="Enter your code">
-      <h2 className="acct-card-title">Check your email</h2>
-      <p id={codeHelpId} className="key-help acct-form-intro">
-        Enter the code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
-        It expires in 10 minutes.
-      </p>
-      <label htmlFor={codeId} className="key-label">
+  const intro = (
+    <>
+      Enter the 6-digit code sent to <strong className="acct-strong">{flow.sentTo}</strong>.
+      It expires in 10 minutes.
+    </>
+  );
+  const form = (
+    <form
+      className={page ? "acct-sign-in acct-auth-code" : "key-card acct-sign-in"}
+      onSubmit={verify}
+      noValidate
+      aria-label="Enter your code"
+    >
+      {!page && (
+        <>
+          <h2 className="acct-card-title">Check your email</h2>
+          <p id={codeHelpId} className="key-help acct-form-intro">
+            {intro}
+          </p>
+        </>
+      )}
+      {/* On the page the heading and intro say what the field is for; the
+          label stays for a screen reader, as the email field's does. */}
+      <label htmlFor={codeId} className={page ? "sr-only" : "key-label"}>
         Code from the email
       </label>
       <input
@@ -495,7 +639,8 @@ export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
           event.preventDefault();
           flow.setCode(event.clipboardData.getData("text"));
         }}
-        placeholder="123456"
+        /* No placeholder (2026-12-27): grey digits read as a code already
+           filled in. The intro (its description) says "6-digit code". */
         aria-invalid={codeError ? true : undefined}
         aria-describedby={codeError ? `${codeErrorId} ${codeHelpId}` : codeHelpId}
       />
@@ -531,6 +676,16 @@ export function SignInCard({ runInProgress }: { runInProgress: boolean }) {
         </button>
       </div>
     </form>
+  );
+  if (!page) return form;
+  return (
+    <>
+      <h1 className="acct-auth-title">Check your email</h1>
+      <p id={codeHelpId} className="acct-auth-sub">
+        {intro}
+      </p>
+      {form}
+    </>
   );
 }
 
@@ -611,8 +766,6 @@ function SignedIn({
   complimentary: complimentaryRead,
   limits,
   onDeleted,
-  savedHistory,
-  savedUntil,
   ownKeyTokens,
 }: {
   userId: string;
@@ -626,22 +779,20 @@ function SignedIn({
   complimentary: boolean;
   limits: MediaLimitsState;
   onDeleted: (signedOut: Promise<void>, purgeAt: string | null) => void;
-  savedHistory: SavedHistoryMode;
-  savedUntil: string | null;
   ownKeyTokens: OwnKeyTokens | null;
 }) {
   const { account, problem, loading, reload } = useAccount(userId);
+  const { apps: connectedApps } = useConnectedApps(userId);
   /* The deletion hold (2026-11-14): `/api/me` says so, or any other read for
      this person was answered 410 first (the API client hears them all). */
   const hold = useAccountHold(userId);
   const restore = useAccountRestore(userId);
   const held =
     problem?.kind === "held" ? { purgeAt: problem.purgeAt ?? hold?.purgeAt ?? null } : hold;
-  const identity = <IdentityRow email={account?.email ?? email} runInProgress={runInProgress} />;
 
   /* `/api/me` saying paid is remembered for the next visit's stand-in too
      (HomeScreen remembers the plan and count reads), so a paid account
-     whose plan read fails still gets the Billing stand-in next time. */
+     whose plan read fails still gets the paid stand-in next time. */
   useRememberPlan(
     account?.entitlement?.plan === "paid" ? "paid" : null,
     false,
@@ -658,8 +809,7 @@ function SignedIn({
           runInProgress={runInProgress}
           onRestore={() => void restore.restore()}
         />
-        <DeviceGroup ownKeyTokens={ownKeyTokens} />
-        <InformationGroup />
+        <IndexLinks hasKey={limits.hasKey} />
       </>
     );
   }
@@ -668,30 +818,13 @@ function SignedIn({
     return (
       <>
         <Unavailable />
-        {identity}
-        <DeviceGroup ownKeyTokens={ownKeyTokens} />
-        <InformationGroup />
+        <IndexLinks hasKey={limits.hasKey} />
       </>
     );
   }
 
-  /* /api/me names the plan too, and usually lands before the run count and
-     the plan: it lets the held stand-in below be the Billing card from the
-     start for a paid account, instead of swapping from the taller Upgrade
-     card (which moved every group under it). */
-  const entitledPaid = account?.entitlement?.plan === "paid";
-  const paid = billing?.plan === "paid" || freeRuns?.plan === "paid" || entitledPaid;
-  /* Complimentary Plus (2026-11-14): any read saying so makes it Plus with
-     nothing to buy or manage, whatever billing's `enabled` says. No Upgrade,
-     no Billing group, no stand-in for one. */
-  const complimentary = complimentaryRead || account?.entitlement?.complimentary === true;
-  /* Some read has said which plan this is (free or paid). */
-  const planNamed = billing !== null || freeRuns !== null || Boolean(account?.entitlement);
-
   return (
     <>
-      {identity}
-
       {/* Said, not drawn: a line that came and went here pushed the page. */}
       <p role="status" className="sr-only">
         {loading ? "Loading your account…" : ""}
@@ -735,105 +868,55 @@ function SignedIn({
         </div>
       )}
 
-      <PlanUsageGroup
-        freeRuns={freeRuns}
-        freeRunsPending={freeRunsPending}
-        billing={billing}
-        billingPending={billingPending}
-        billingFailed={billingFailed}
-        entitledPaid={entitledPaid}
-        complimentary={complimentary}
-        limits={limits}
-      />
+      <div className="acct-columns">
+        <PlanCard
+          freeRuns={freeRuns}
+          freeRunsPending={freeRunsPending}
+          billing={billing}
+          billingPending={billingPending}
+          billingFailed={billingFailed}
+          entitledPaid={account?.entitlement?.plan === "paid"}
+          /* Any read saying complimentary makes it Plus with nothing to buy
+             or manage, whatever billing's `enabled` says. */
+          complimentary={complimentaryRead || account?.entitlement?.complimentary === true}
+          limits={limits}
+          ownKeyTokens={ownKeyTokens}
+        />
 
-      {complimentary ? null : billing && !billingFailed ? (
-        billing.plan === "paid" ? (
-          <BillingGroup billing={billing} />
-        ) : (
-          <UpgradeGroup billing={billing} limits={limits} />
-        )
-      ) : billingPending || billingFailed ? (
-        /* Keep the existing stand-in's dimensions. Static loading lines or
-           a failure message are painted over it without entering flow. */
-        <div
-          className="acct-loading-group"
-          aria-busy={billingPending || undefined}
-          /* Nothing has named the plan: the pre-paint stamp picks the
-             stand-in, and a complimentary stamp means none (CSS). */
-          data-plan-unnamed={(!paid && !planNamed) || undefined}
-        >
-          <div className="acct-ghost" aria-hidden="true" inert>
-            {paid ? (
-              <BillingGroup billing={billing ?? GHOST_PAID_BILLING} />
-            ) : planNamed ? (
-              <UpgradeGroup billing={billing ?? GHOST_FREE_BILLING} limits={limits} />
-            ) : (
-              /* No read has named the plan yet (2026-11-14): both stand-ins,
-                 and CSS shows the one the pre-paint `data-plan-paid` stamp
-                 (the last plan read here) points at, so a paid account's
-                 page does not swap the taller Upgrade card for Billing. */
-              <>
-                <div className="acct-ghost-plan" data-plan="free">
-                  <UpgradeGroup billing={GHOST_FREE_BILLING} limits={limits} />
-                </div>
-                <div className="acct-ghost-plan" data-plan="paid">
-                  <BillingGroup billing={GHOST_PAID_BILLING} />
-                </div>
-              </>
+        <div className="acct-side">
+          <IndexLinks hasKey={limits.hasKey} connectedApps={connectedApps}>
+            {/* Drawn while `/api/me` is still loading too (it is closed and
+                fetches nothing until opened), so it does not arrive late. */}
+            {(account || loading) && (
+              <ApiKeyManager
+                key={userId}
+                enabled={account ? account.accounts_enabled && account.workspace !== null : null}
+              />
             )}
-          </div>
-          <div className="acct-loading-overlay" role="status">
-            {billingFailed ? <p className="key-help">Billing unavailable.</p> : (
-              <>
-                <span className="sr-only">Loading billing</span>
-                <PlaceholderLine /><PlaceholderLine /><PlaceholderLine />
-              </>
+          </IndexLinks>
+
+          {/* Last on the page, on purpose: the two controls that end something. */}
+          <section className="acct-end" aria-labelledby="acct-end-title">
+            <h2 id="acct-end-title" className="sr-only">
+              Security and account removal
+            </h2>
+            <SignOutEverywhere runInProgress={runInProgress} />
+            {account && (
+              <DeleteAccountSection
+                email={account.email ?? email}
+                enabled={account.accounts_enabled}
+                runInProgress={runInProgress}
+                onDeleted={onDeleted}
+              />
             )}
-          </div>
+          </section>
         </div>
-      ) : null}
-
-      <DeviceGroup signedIn saved={savedHistory} savedUntil={savedUntil} ownKeyTokens={ownKeyTokens} />
-
-      {/* Drawn while `/api/me` is still loading too (the row is collapsed
-          and fetches nothing until opened), so it does not arrive late and
-          move Information down. */}
-      {(account || loading) && (
-        <section className="acct-group" aria-labelledby="acct-grp-dev">
-          <h2 id="acct-grp-dev" className="history-group-label acct-group-label">
-            Developer tools
-          </h2>
-          <ApiKeyManager
-            key={userId}
-            enabled={account ? account.accounts_enabled && account.workspace !== null : null}
-          />
-        </section>
-      )}
-
-      <InformationGroup />
-
-      {/* Last on the page, on purpose: the two controls that end something. */}
-      <section className="acct-end" aria-labelledby="acct-end-title">
-        <h2 id="acct-end-title" className="sr-only">
-          Security and account removal
-        </h2>
-        <SignOutEverywhere runInProgress={runInProgress} />
-        {account && (
-          <DeleteAccountSection
-            email={account.email ?? email}
-            enabled={account.accounts_enabled}
-            runInProgress={runInProgress}
-            onDeleted={onDeleted}
-          />
-        )}
-      </section>
+      </div>
     </>
   );
 }
 
-/* Who is signed in, and the way out, on one line under the title. Sign out
-   is a text control here, not a button: it has to stay within reach, but it
-   is not what the page is for (owner, 2026-11-14). */
+/* Who is signed in, under the title, and the way out at the right. */
 function IdentityRow({ email, runInProgress }: { email: string | null; runInProgress: boolean }) {
   const [signingOut, setSigningOut] = useState(false);
 
@@ -844,37 +927,40 @@ function IdentityRow({ email, runInProgress }: { email: string | null; runInProg
   };
 
   return (
-    <section className="acct-id" aria-label="Signed in as">
-      <p className="acct-email">{email ?? "your account"}</p>
+    <>
+      <p className="acct-email">
+        <span className="sr-only">Signed in as </span>
+        {email ?? "your account"}
+      </p>
       <button
         type="button"
-        className="acct-link acct-signout"
+        className="btn btn-secondary btn-pill acct-signout"
         onClick={handleSignOut}
         aria-disabled={signingOut || runInProgress || undefined}
       >
         {signingOut ? "Signing out…" : "Sign out"}
       </button>
-      {/* After the control, so the email and Sign out stay together. */}
       {runInProgress && <p className="pending-note acct-guard">{RUN_GUARD}</p>}
-    </section>
+    </>
   );
 }
 
-/* ------------------------------------------------------------ plan and usage */
+/* ----------------------------------------------------------------- plan card */
 
-/* What this account gets today: the plan, the runs left out of the limit,
-   the video length that applies, and when the count resets. Drawn for every
-   signed-in account, with billing or without (a free account on a server
-   that sells nothing still has a plan and a count).
+/* The green card: the plan, the runs left, when they reset, the video length
+   that applies, and the one thing to do about the plan (upgrade, or manage
+   the subscription). Drawn for every signed-in account, with billing or
+   without (a free account on a server that sells nothing still has a plan
+   and a count).
 
-   Four reads feed it (session, run count, limits, plan) and none of them
-   may move the page: the three rows are always there, and a value is left
-   blank in its reserved line until its read has answered.
+   Four reads feed it (session, run count, limits, plan) and none of them may
+   move the page: every line is there from the start and holds a placeholder
+   until its read has answered.
 
    The reset is the server's `resets_at` (UTC midnight) in the reader's own
    time zone, so it says "7:00 PM" in New York and "5:30 AM" in Mumbai. It
    never says "midnight" or "tomorrow": neither is true for most readers. */
-function PlanUsageGroup({
+function PlanCard({
   freeRuns,
   freeRunsPending,
   billing,
@@ -883,6 +969,7 @@ function PlanUsageGroup({
   entitledPaid,
   complimentary,
   limits,
+  ownKeyTokens,
 }: {
   freeRuns: FreeRunsBanner | null;
   freeRunsPending: boolean;
@@ -894,14 +981,17 @@ function PlanUsageGroup({
   /** Complimentary Plus: paid, nothing to pay. */
   complimentary: boolean;
   limits: MediaLimitsState;
+  /** What this browser's own-key runs used, shown in place of the runs left. */
+  ownKeyTokens: OwnKeyTokens | null;
 }) {
+  const actions = useBillingActions();
   const paid = complimentary || billing?.plan === "paid" || freeRuns?.plan === "paid" || entitledPaid;
   /* Either read can name the plan; with both settled and silent (billing
      off, or a saved key so no count is read) the account is a free one.
      A failed plan read with no count is not silence: the plan is not known,
      and a paid account must not be told it is a free one. */
-  const planKnown = freeRuns !== null || billing !== null || (!freeRunsPending && !billingPending);
-  const planFailed = planKnown && billingFailed && freeRuns === null && billing === null && !entitledPaid;
+  const planKnown = paid || freeRuns !== null || billing !== null || (!freeRunsPending && !billingPending);
+  const planFailed = planKnown && billingFailed && freeRuns === null && billing === null && !paid;
 
   /* The run count's own read first; the plan's count stands in when that
      one failed. The plan read carries no reset instant. */
@@ -925,36 +1015,6 @@ function PlanUsageGroup({
   const ownKey = limits.hasKey;
   const waiting = !ownKey && usage === null && (freeRunsPending || billingPending);
 
-  const runsValue = ownKey
-    ? "On your own Gemini key"
-    : usage
-      ? `${usage.remaining} of ${usage.limit} runs left ${usage.monthly ? "this month" : "today"}`
-      : waiting
-        ? null
-        : "Runs unavailable";
-
-  /* The length follows the plan, so it waits for the plan as well as for
-     the limits: a paid account must not read "3 minutes" for a moment. */
-  const lengthKnown = limits.settled && planKnown;
-  const onPaidTier =
-    paid &&
-    limits.extended &&
-    limits.paidMinutes !== null &&
-    limits.limits.maxDurationSeconds >= limits.paidMinutes * 60;
-  /* Paid, but the paid tier's length is not known here (the plan or the
-     limits read failed, so the limits fell back to the free tier): say so
-     rather than show the free length to a paid account (2026-11-14). */
-  const lengthUnavailable = lengthKnown && paid && !onPaidTier;
-  const lengthNote = !lengthKnown || lengthUnavailable
-    ? null
-    : onPaidTier
-      ? "No Gemini key needed"
-      : limits.extended
-        ? "With your own Gemini key"
-        : limits.byokMinutes
-          ? `or ${limits.byokMinutes} with your own Gemini key`
-          : null;
-
   const resetWhen = usage
     ? usage.monthly
       ? usage.resetsAt && !Number.isNaN(Date.parse(usage.resetsAt))
@@ -962,65 +1022,236 @@ function PlanUsageGroup({
         : null
       : formatClockTime(usage.resetsAt)
     : null;
-  const resetValue = ownKey
+  const resetLine = ownKey
     ? "No daily limit with your Gemini key"
     : resetWhen
       ? `${usage?.device ? "This browser · " : ""}Resets ${usage?.monthly ? "on" : "at"} ${resetWhen}`
       : "Reset time unavailable";
 
+  /* The length follows the plan, so it waits for the plan as well as for
+     the limits: a paid account must not read "3 minutes" for a moment. Paid
+     without the paid tier's length (a failed read fell back to the free
+     tier) says so rather than quote the free length. */
+  const onPaidTier =
+    paid &&
+    limits.extended &&
+    limits.paidMinutes !== null &&
+    limits.limits.maxDurationSeconds >= limits.paidMinutes * 60;
+  const length = `Videos up to ${durationLabel(limits.limits.maxDurationSeconds)}`;
+  const lengthLine =
+    !limits.settled || !planKnown
+      ? null
+      : onPaidTier
+        ? `${length}, no Gemini key needed`
+        : paid || planFailed
+          ? "Video length unavailable"
+          : limits.extended
+            ? `${length} with your own Gemini key`
+            : limits.byokMinutes
+              ? `${length}, or ${limits.byokMinutes} with your own Gemini key`
+              : length;
+
+  const subscription = paid && !complimentary && billing?.plan === "paid" && !billingFailed ? billing : null;
+  const paymentFailed = subscription?.status === "past_due" || subscription?.status === "unpaid";
+
+  /* The offer, or the space held for it. */
+  const offerSpace = !paid && (billing !== null || billingPending || billingFailed);
+
   return (
-    <section className="acct-group acct-group-primary" aria-labelledby="acct-grp-plan">
-      <h2 id="acct-grp-plan" className="history-group-label acct-group-label">
-        Plan and usage
-      </h2>
-      <div className="key-card acct-card acct-plan">
-        <p className="acct-plan-name">
-          {planFailed ? "Plan unavailable" : planKnown ? (paid ? "Plus" : "Free account") : <PlaceholderLine />}
-        </p>
-        {/* Complimentary Plus (2026-11-14): one quiet line in place of the
-            price and renewal a subscription shows below. While the plan is
-            unknown its line is held only when the pre-paint stamp says the
-            last read was complimentary (CSS), so it never moves the rows. */}
-        {complimentary && !planFailed ? (
-          <p className="acct-plan-sub">Complimentary. Nothing to pay.</p>
-        ) : !planKnown ? (
-          <p className="acct-plan-sub acct-plan-sub-held" aria-hidden="true" />
-        ) : null}
-        <dl className="acct-facts">
-          <div className="acct-usage" aria-busy={waiting || undefined}>
-            <dt className="sr-only">Runs</dt>
-            <dd className="acct-usage-count" data-none={(!ownKey && !usage && !waiting) || undefined}>
-              {runsValue ?? <><span className="sr-only">Loading runs</span><PlaceholderLine /></>}
-            </dd>
-            <dt className="sr-only">{ownKey ? "Daily limit" : "Reset time"}</dt>
-            <dd className="acct-usage-reset">{waiting ? <PlaceholderLine /> : resetValue}</dd>
-          </div>
-          <div className="acct-fact">
-            <dt>Video length</dt>
-            <dd>
-              {lengthUnavailable
-                ? "Length unavailable"
-                : lengthKnown
-                  ? `Up to ${durationLabel(limits.limits.maxDurationSeconds)}`
-                  : <PlaceholderLine />}
-            </dd>
-            <dd className="acct-fact-note">{lengthNote}</dd>
-          </div>
-        </dl>
+    <section
+      className="acct-plan"
+      aria-label="Plan and usage"
+      data-offer={offerSpace || undefined}
+      /* Nothing under the usage: the token counts have room to be large. */
+      data-roomy={(ownKey && !paid && !offerSpace) || undefined}
+    >
+      <div className="acct-plan-head">
+        <h2 className="acct-plan-name">
+          {planFailed ? "Plan unavailable" : planKnown ? paid ? "Plus" : "Free account" : <PlaceholderLine />}
+        </h2>
+        {subscription && (
+          <button
+            type="button"
+            className="btn btn-pill acct-plan-btn"
+            data-quiet={!paymentFailed || undefined}
+            onClick={() => void actions.run("portal")}
+            aria-disabled={actions.busy !== null || undefined}
+          >
+            {actions.busy === "portal" ? "Opening…" : "Manage billing"}
+          </button>
+        )}
       </div>
+      <p className="acct-plan-sub" data-pending={!planKnown || undefined}>
+        {!planKnown ? (
+          <PlaceholderLine />
+        ) : complimentary ? (
+          "Complimentary. Nothing to pay."
+        ) : subscription ? (
+          subscriptionLine(subscription)
+        ) : paid ? null : (
+          (lengthLine ?? <PlaceholderLine />)
+        )}
+      </p>
+      {paymentFailed && (
+        <p className="acct-plan-warning">Payment failed. Update your card in Manage billing.</p>
+      )}
+
+      <div className="acct-plan-usage" aria-busy={waiting || undefined}>
+        {ownKey ? (
+          <OwnKeyUsage tokens={ownKeyTokens} />
+        ) : !usage && !waiting ? (
+          <p className="acct-plan-count acct-plan-count--words">Runs unavailable</p>
+        ) : (
+          <>
+            <p className="acct-plan-count">
+              {usage ? (
+                <>
+                  <span className="acct-plan-number">{usage.remaining}</span>{" "}
+                  <span className="acct-plan-of">
+                    of {usage.limit} runs <br />
+                    left {usage.monthly ? "this month" : "today"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="sr-only">Loading runs</span>
+                  <PlaceholderLine />
+                </>
+              )}
+            </p>
+            <span className="acct-plan-bar" aria-hidden="true">
+              <span style={{ width: usage ? `${usageShare(usage.remaining, usage.limit)}%` : 0 }} />
+            </span>
+          </>
+        )}
+        <p className="acct-plan-reset">{waiting ? <PlaceholderLine /> : resetLine}</p>
+      </div>
+
+      {paid && (
+        <div className="acct-plan-more">
+          <p>{lengthLine ?? <PlaceholderLine />}</p>
+          {subscription && <ExtraRunsLine billing={subscription} />}
+        </div>
+      )}
+
+      {complimentary || subscription ? null : billing && !billingFailed && !paid ? (
+        <PlusOffer billing={billing} limits={limits} actions={actions} />
+      ) : billingPending || billingFailed ? (
+        /* The space the offer (or a subscription's lines) will take, laid
+           out unseen. Until a read has named the plan both are in the markup
+           and the pre-paint `data-plan-paid` stamp (the last plan read here)
+           picks one in CSS. */
+        <div className="acct-plan-hold" data-plan-unnamed={!planKnown || undefined}>
+          <div className="acct-ghost" aria-hidden="true" inert>
+            {!paid && (
+              <div className="acct-ghost-plan" data-plan="free">
+                <PlusOffer
+                  billing={billing ?? GHOST_FREE_BILLING}
+                  /* Unseen: any length gives the line its size. */
+                  limits={{ ...limits, paidMinutes: limits.paidMinutes ?? 10 }}
+                  actions={actions}
+                />
+              </div>
+            )}
+            {paid ? (
+              <ExtraRunsLine billing={GHOST_PAID_BILLING} />
+            ) : planKnown ? null : (
+              <div className="acct-ghost-plan acct-plan-more" data-plan="paid">
+                <p>Videos up to {limits.paidMinutes ?? 10} minutes, no Gemini key needed</p>
+                <div className="acct-ghost-extra">
+                  <ExtraRunsLine billing={GHOST_PAID_BILLING} />
+                </div>
+              </div>
+            )}
+          </div>
+          <p role="status" className={billingFailed ? "acct-plan-hold-note" : "sr-only"}>
+            {billingFailed ? "Billing unavailable." : "Loading billing"}
+          </p>
+        </div>
+      ) : null}
+
+      {actions.error && (
+        <p role="alert" className="acct-plan-warning">
+          {actions.error}
+        </p>
+      )}
+      <p role="status" className="acct-plan-status">
+        {actions.handedOff && "Opened in your browser. Come back here when you’re done."}
+      </p>
     </section>
   );
+}
+
+/* With an own key there is no count of runs left, so the card shows what the
+   key used (owner, 2026-12-27): the last 7 days of this browser's own-key
+   runs that History still keeps, as tokens in and out, never a cost. Both
+   states are the same height, so nothing moves when the total is read. */
+function OwnKeyUsage({ tokens }: { tokens: OwnKeyTokens | null }) {
+  return (
+    <>
+      <div className="acct-plan-tokens">
+        {tokens ? (
+          <>
+            {/* The word once, over both numbers (owner, 2026-12-27). Read
+                aloud, each number keeps it. */}
+            <p className="acct-tokens-label" aria-hidden="true">
+              Tokens
+            </p>
+            <div className="acct-tokens-counts">
+              <p>
+                <span className="acct-plan-number">{formatTokens(tokens.input)}</span>{" "}
+                <span className="acct-plan-of">
+                  <ArrowDown aria-hidden="true" />
+                  <span className="sr-only">tokens </span>in
+                </span>
+              </p>
+              <p>
+                <span className="acct-plan-number">{formatTokens(tokens.output)}</span>{" "}
+                <span className="acct-plan-of">
+                  <ArrowUp aria-hidden="true" />
+                  <span className="sr-only">tokens </span>out
+                </span>
+              </p>
+            </div>
+          </>
+        ) : (
+          <p className="acct-plan-count--words">On your own Gemini key</p>
+        )}
+      </div>
+      <p className="acct-plan-window">
+        {tokens ? `Last ${OWN_KEY_TOKEN_DAYS} days in this browser` : "Tokens show here after your next run"}
+      </p>
+    </>
+  );
+}
+
+function usageShare(remaining: number, limit: number): number {
+  return limit > 0 ? Math.min(100, Math.max(0, (remaining / limit) * 100)) : 0;
+}
+
+/* "$12 a month. Renews January 27, 2027." Only what `GET /api/billing`
+   returned; an unknown price says how it is billed. */
+function subscriptionLine(billing: BillingDetails): string {
+  const price = billing.interval ? billing.prices[billing.interval] : null;
+  const end = billing.currentPeriodEnd ? formatLongDay(billing.currentPeriodEnd) : null;
+  return [
+    billing.interval
+      ? price
+        ? `${formatPrice(price)} a ${billing.interval}.`
+        : `Billed ${billing.interval === "year" ? "yearly" : "monthly"}.`
+      : null,
+    end ? `${billing.cancelAtPeriodEnd ? "Ends" : "Renews"} ${end}.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function PlaceholderLine() {
   return <span className="acct-placeholder" aria-hidden="true" />;
 }
 
-/* ------------------------------------------------------- upgrade and billing */
-
-/* Stand-ins for the group's reserved height while the plan is read (see
-   SignedIn). Never seen and never announced; the prices only size the lines
-   they would fill. */
+/* Stand-ins that size the space held while the plan is read (PlanCard).
+   Never seen and never announced. */
 const GHOST_FREE_BILLING: BillingDetails = {
   enabled: true,
   stripe: true,
@@ -1041,7 +1272,6 @@ const GHOST_PAID_BILLING: BillingDetails = {
   interval: "month",
   currentPeriodEnd: "2026-12-13T00:00:00Z",
   runs: { limit: PAID_RUNS_PER_DAY, used: 0, period: "day" },
-  /* Reserves the "Extra runs this month" row, including older servers. */
   extraRuns: { used: 0, limit: PAID_EXTRA_RUNS_PER_MONTH, period: "month", resetsAt: null },
 };
 
@@ -1051,40 +1281,39 @@ function extraRunTerms(included: number, extraRun: string | null): string {
     : `Past the ${included}, extra runs are billed per run, up to ${PAID_EXTRA_RUNS_PER_MONTH} a month.`;
 }
 
-/* What the two billing groups share under their own content: the action's
-   failure and the note that Stripe opened elsewhere (the installed app). */
-function BillingActionStatus({ actions }: { actions: ReturnType<typeof useBillingActions> }) {
+/* A subscription's extra runs: the server's own count and cap (no cap means
+   the count alone, never an invented number), then what one costs. */
+function ExtraRunsLine({ billing }: { billing: BillingDetails }) {
+  const { extraRuns } = billing;
+  const price = billing.prices.extraRun ? formatPrice(billing.prices.extraRun) : null;
   return (
     <>
-      {actions.error && (
-        <p role="alert" className="error-note key-error">
-          {actions.error}
+      {extraRuns && (
+        <p>
+          {extraRuns.limit === null ? extraRuns.used : `${extraRuns.used} of ${extraRuns.limit}`} extra runs used
+          this month
         </p>
       )}
-      <p role="status" className="key-status-slot">
-        {actions.handedOff && (
-          <span className="key-status">Opened in your browser. Come back here when you’re done.</span>
-        )}
-      </p>
+      <p className="acct-plan-terms">{extraRunTerms(billing.runs.limit, price)}</p>
     </>
   );
 }
 
-/* A free account where the server sells the plan: the two tiers side by
-   side, the price, one action, and the extra-run terms on their own line.
+/* A free account where the server sells the plan: what Plus adds, one
+   action, the price beside it, and the extra-run terms under them.
 
-   The length row is exact on purpose (owner, 2026-11-14). A free account's
-   included runs need no Gemini key either, so "no key needed" is not a paid
-   benefit in general; the one thing only the paid plan has is longer videos
-   *without* a key. The free column therefore says what a key adds, and the
-   paid column ties "no key" to the length. Never "unlimited": the extra
-   runs are priced and capped, and both are stated.
-
-   The free count is the server's (`runs.limit` on a free body is the free
-   allowance); the paid number is the server's too (`GET /api/limits`). The
-   200 cap is the sold constant: no body a free account can read carries it. */
-function UpgradeGroup({ billing, limits }: { billing: BillingDetails; limits: MediaLimitsState }) {
-  const actions = useBillingActions();
+   The numbers are the server's (`GET /api/limits`); a length it has not
+   reported is not quoted. Never "unlimited": the extra runs are priced and
+   capped, and both are stated. */
+function PlusOffer({
+  billing,
+  limits,
+  actions,
+}: {
+  billing: BillingDetails;
+  limits: MediaLimitsState;
+  actions: ReturnType<typeof useBillingActions>;
+}) {
   const month = billing.prices.month ? formatPrice(billing.prices.month) : null;
   const year = billing.prices.year ? formatPrice(billing.prices.year) : null;
   const extraRun = billing.prices.extraRun ? formatPrice(billing.prices.extraRun) : null;
@@ -1092,229 +1321,143 @@ function UpgradeGroup({ billing, limits }: { billing: BillingDetails; limits: Me
   const primary: BillingAction = month ? "month" : "year";
 
   return (
-    <section className="acct-group" aria-labelledby="acct-grp-upgrade">
-      <h2 id="acct-grp-upgrade" className="history-group-label acct-group-label">
-        Upgrade
-      </h2>
-      <div className="key-card acct-card acct-plan">
-        <table className="acct-compare">
-          <caption className="sr-only">Your free account compared with Plus</caption>
-          <thead>
-            <tr>
-              <th scope="col">Your free account</th>
-              <th scope="col">Plus</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="rowgroup" colSpan={2}>
-                Runs a day
-              </th>
-            </tr>
-            <tr>
-              <td>
-                <strong className="acct-figure">{billing.runs.limit}</strong>
-              </td>
-              <td>
-                <strong className="acct-figure">{limits.paidRunsPerDay}</strong>
-              </td>
-            </tr>
-          </tbody>
-          {/* Saved history (2026-11-14): where runs are kept, per plan. */}
-          <tbody>
-            <tr>
-              <th scope="rowgroup" colSpan={2}>
-                History
-              </th>
-            </tr>
-            <tr>
-              <td>
-                <strong>Last {HISTORY_LIMIT}</strong> in this browser
-              </td>
-              <td>
-                <strong>Saved to your account</strong> on every device
-              </td>
-            </tr>
-          </tbody>
-          {/* Only where the server reports the paid tier's length: the
-              comparison never quotes a number it has not heard. */}
-          {limits.paidMinutes !== null && (
-            <tbody>
-              <tr>
-                <th scope="rowgroup" colSpan={2}>
-                  Video length
-                </th>
-              </tr>
-              <tr>
-                <td>
-                  <strong>Up to {durationLabel(limits.standardSeconds)}</strong>
-                  {limits.byokMinutes !== null && <> or {limits.byokMinutes} with your own Gemini key</>}
-                </td>
-                <td>
-                  <strong>Up to {limits.paidMinutes} minutes</strong> with no Gemini key
-                </td>
-              </tr>
-            </tbody>
-          )}
-        </table>
-
-        {(month || year) && (
-          <>
-            <p className="acct-price">
-              {month ? (
-                <>
-                  <strong>{month}</strong> a month
-                </>
-              ) : (
-                <>
-                  <strong>{year}</strong> a year
-                </>
-              )}
-            </p>
-            <div className="key-actions">
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                onClick={() => void actions.run(primary)}
-                aria-disabled={busy || undefined}
-              >
-                {actions.busy === primary ? "Opening…" : "Upgrade to Plus"}
-              </button>
-              {month && year && (
-                <button
-                  type="button"
-                  className="acct-link acct-yearly"
-                  onClick={() => void actions.run("year")}
-                  aria-disabled={busy || undefined}
-                >
-                  {actions.busy === "year" ? "Opening…" : `Or pay ${year} a year`}
-                </button>
-              )}
-            </div>
-          </>
-        )}
-        <p className="key-help acct-extra-terms">{extraRunTerms(limits.paidRunsPerDay, extraRun)}</p>
-        <BillingActionStatus actions={actions} />
-      </div>
-      <p className="key-help acct-group-note">
-        Billed through Stripe. Cancel anytime. Runs with your own Gemini key never count.
+    <div className="acct-plan-more">
+      <p className="acct-plan-pitch">
+        Plus: {limits.paidRunsPerDay} runs a day,{" "}
+        {limits.paidMinutes !== null && <>videos up to {limits.paidMinutes} minutes with no Gemini key, </>}
+        and every run saved, not just your last 50
       </p>
-    </section>
-  );
-}
-
-/* A paid account: what it has and the one way to change it. Only what
-   `GET /api/billing` returns is shown. It carries no count of extra runs
-   used this month, so none is drawn; the terms line states the price and
-   the cap instead. Runs left today is in the Plan and usage card directly
-   above, so it is not repeated here. Leaves for Stripe's hosted portal; nothing here takes
-   card details. */
-function BillingGroup({ billing }: { billing: BillingDetails }) {
-  const actions = useBillingActions();
-  const price = billing.interval ? billing.prices[billing.interval] : null;
-  const amount = price ? formatPrice(price) : null;
-  const extraRun = billing.prices.extraRun ? formatPrice(billing.prices.extraRun) : null;
-  const periodEnd = billing.currentPeriodEnd ? formatLongDay(billing.currentPeriodEnd) : null;
-  const paymentFailed = billing.status === "past_due" || billing.status === "unpaid";
-
-  return (
-    <section className="acct-group" aria-labelledby="acct-grp-billing">
-      <h2 id="acct-grp-billing" className="history-group-label acct-group-label">
-        Billing
-      </h2>
-      <div className="key-card acct-card acct-plan">
-        {paymentFailed && (
-          <p className="error-note key-error acct-plan-warning">
-            Payment failed. Update your card in Manage billing.
-          </p>
-        )}
-        <dl className="acct-facts acct-facts-flush">
-          {billing.interval && (
-            <div className="acct-fact">
-              <dt>Price</dt>
-              <dd>
-                {amount
-                  ? `${amount} a ${billing.interval}`
-                  : billing.interval === "year"
-                    ? "Billed yearly"
-                    : "Billed monthly"}
-              </dd>
-            </div>
-          )}
-          {periodEnd && (
-            <div className="acct-fact">
-              <dt>{billing.cancelAtPeriodEnd ? "Ends" : "Renews"}</dt>
-              <dd>{periodEnd}</dd>
-            </div>
-          )}
-          {/* The server's own count and cap (2026-11-14). No limit means the
-              cap is off: the count alone, never an invented number. */}
-            <div className={billing.extraRuns ? "acct-fact" : "acct-fact acct-ghost"} aria-hidden={!billing.extraRuns || undefined}>
-              <dt>Extra runs this month</dt>
-              <dd>
-                {billing.extraRuns
-                  ? billing.extraRuns.limit === null
-                    ? billing.extraRuns.used
-                    : `${billing.extraRuns.used} of ${billing.extraRuns.limit}`
-                  : "—"}
-              </dd>
-            </div>
-        </dl>
-        <p className="key-help acct-extra-terms">{extraRunTerms(billing.runs.limit, extraRun)}</p>
-        <div className="key-actions">
+      {(month || year) && (
+        <div className="acct-plan-actions">
           <button
             type="button"
-            className={`btn ${paymentFailed ? "btn-primary" : "btn-secondary"} btn-pill`}
-            onClick={() => void actions.run("portal")}
-            aria-disabled={actions.busy !== null || undefined}
+            className="btn btn-pill acct-plan-btn"
+            onClick={() => void actions.run(primary)}
+            aria-disabled={busy || undefined}
           >
-            {actions.busy === "portal" ? "Opening…" : "Manage billing"}
+            {actions.busy === primary ? "Opening…" : "Upgrade to Plus"}
           </button>
+          <span>{month ? `${month} a month` : `${year} a year`}</span>
+          {month && year && (
+            <button
+              type="button"
+              className="acct-link acct-yearly"
+              onClick={() => void actions.run("year")}
+              aria-disabled={busy || undefined}
+            >
+              {actions.busy === "year" ? "Opening…" : `Or pay ${year} a year`}
+            </button>
+          )}
         </div>
-        <BillingActionStatus actions={actions} />
-      </div>
-    </section>
+      )}
+      <p className="acct-plan-terms">
+        {extraRunTerms(limits.paidRunsPerDay, extraRun)} Billed through Stripe. Cancel anytime.
+      </p>
+    </div>
   );
 }
 
-/* Ends every session, this device's last. A single click, like Sign out: it
-   is undone by signing in again. The copy says what it cannot do: tokens are
-   checked by signature only, so another device stays in until its access
-   token expires, and API keys are a separate credential. */
+/* Ends every session, this device's last. Asks first, in the same card
+   Delete account opens (owner, 2026-12-27); nothing to type, since signing in
+   again undoes it, and no red for the same reason. The copy says what it
+   cannot do: tokens are checked by signature only, so another device stays in
+   until its access token expires, and API keys are a separate credential. */
 function SignOutEverywhere({ runInProgress }: { runInProgress: boolean }) {
-  const { phase, error, run } = useSignOutEverywhere();
+  const { phase, error, run, reset } = useSignOutEverywhere();
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
   const helpId = useId();
   const errorId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const closedByCancel = useRef(false);
   const working = phase === "working";
 
+  /* Focus lands on the question, not on the button that answers it, and the
+     whole card comes into view: it opens at the bottom of the page. */
+  useEffect(() => {
+    if (open) {
+      titleRef.current?.focus({ preventScroll: true });
+      cardRef.current?.scrollIntoView({ block: "nearest" });
+    } else if (closedByCancel.current) toggleRef.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  if (!open) {
+    return (
+      <div className="acct-end-item">
+        <button
+          ref={toggleRef}
+          type="button"
+          className="acct-link acct-end-control"
+          aria-expanded={false}
+          aria-describedby={helpId}
+          onClick={() => setOpen(true)}
+        >
+          Sign out everywhere
+        </button>
+        <p id={helpId} className="key-help acct-end-help">
+          Signs you out on every device. Others may stay signed in for up to an hour. API keys keep working
+          until you revoke them.
+        </p>
+      </div>
+    );
+  }
+
+  const cancel = () => {
+    if (working) return;
+    closedByCancel.current = true;
+    setOpen(false);
+    reset();
+  };
+
+  const confirm = () => {
+    if (working || runInProgress) return;
+    void run();
+  };
+
   return (
-    <div className="acct-end-item">
-      <button
-        type="button"
-        className="acct-link acct-end-control"
-        onClick={() => {
-          if (working || runInProgress) return;
-          void run();
-        }}
-        aria-disabled={working || runInProgress || undefined}
-        aria-describedby={error ? `${errorId} ${helpId}` : helpId}
-      >
-        {working ? "Signing out everywhere…" : "Sign out everywhere"}
-      </button>
-      <p id={helpId} className="key-help acct-end-help">
-        Signs you out on every device. Others may stay signed in for up to an hour. API keys keep working
-        until you revoke them.
+    <section ref={cardRef} className="key-card acct-delete" aria-labelledby={titleId}>
+      <h3 ref={titleRef} id={titleId} tabIndex={-1} className="acct-card-title acct-focus-title" aria-describedby={helpId}>
+        Sign out everywhere?
+      </h3>
+      <p id={helpId} className="key-help">
+        This signs you out here and on every other device, though the others can take up to an hour. API
+        keys keep working until you revoke them.
       </p>
-      {runInProgress && <p className="pending-note acct-guard">{RUN_GUARD}</p>}
       {error && (
-        <div id={errorId} role="alert" className="error-inline acct-gap-sm">
+        <div ref={errorRef} id={errorId} role="alert" tabIndex={-1} className="error-inline acct-gap-sm">
           <p>{error}</p>
         </div>
       )}
-      <p role="status" className="sr-only">
-        {working ? "Signing out on every device…" : ""}
-      </p>
-    </div>
+      {runInProgress && <p className="pending-note acct-guard">{RUN_GUARD}</p>}
+      <div className="key-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          onClick={confirm}
+          aria-disabled={working || runInProgress || undefined}
+          aria-describedby={error ? errorId : undefined}
+        >
+          {working ? "Signing out…" : "Sign out everywhere"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-pill key-remove"
+          onClick={cancel}
+          aria-disabled={working || undefined}
+        >
+          Cancel
+        </button>
+        <p role="status" className="key-status-slot">
+          {working && <span className="key-status">Signing out on every device…</span>}
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -1343,26 +1486,19 @@ function ApiKeyManager({ enabled }: { enabled: boolean | null }) {
 
   return (
     <details
-      className="key-card acct-card acct-disclosure"
+      className="acct-disclosure"
       onToggle={(event) => {
         const isOpen = event.currentTarget.open;
         setOpen(isOpen);
         if (isOpen) setVisited(true);
       }}
     >
-      <summary className="acct-row acct-disclosure-toggle">
-        <span className="acct-row-text">
-          <span className="acct-row-title">VideoLens API access</span>
-          <span className="acct-row-description">
-            VideoLens API keys let other tools submit runs through your account.
-          </span>
+      <summary className="acct-index-row">
+        <h2 className="acct-index-name">API keys</h2>
+        <span className="acct-index-meta" data-fresh={meta?.fresh || undefined}>
+          {meta?.text ?? "For scripts and tools"}
+          <ArrowRight aria-hidden="true" />
         </span>
-        {meta && (
-          <span className="acct-row-meta" data-fresh={meta.fresh ? "true" : undefined}>
-            {meta.text}
-          </span>
-        )}
-        <ChevronDown aria-hidden="true" />
       </summary>
       {visited &&
         (enabled === null ? (
@@ -1378,117 +1514,46 @@ function ApiKeyManager({ enabled }: { enabled: boolean | null }) {
   );
 }
 
-function AccountTabLink({ tab, title, description }: { tab: MainTab; title: ReactNode; description?: string }) {
-  return (
-    <Link href={mainTabHref(tab)} prefetch={false} className="acct-row" onClick={(event) => {
-      if (!isPlainLeftClick(event)) return;
-      event.preventDefault();
-      goToMainTab(tab);
-    }}>
-      <span className="acct-row-text">
-        <span className="acct-row-title">{title}</span>
-        {description && <span className="acct-row-description">{description}</span>}
-      </span>
-      <ChevronRight aria-hidden="true" />
-    </Link>
-  );
-}
-
-/* The two link groups every state shows: plain rows, one tap to go. Signed
-   in, Developer tools sits between them. */
-function DeviceGroup({
-  signedIn = false,
-  saved = "off",
-  savedUntil = null,
-  ownKeyTokens = null,
+/* The index: large names, a few words each, one tap to go. The states
+   without an account (deleted, held, sign-in unavailable) show the two links
+   alone; signed in, the API keys row (`children`) sits between them. */
+function IndexLinks({
+  hasKey,
+  connectedApps = [],
+  children,
 }: {
-  signedIn?: boolean;
-  saved?: SavedHistoryMode;
-  savedUntil?: string | null;
-  ownKeyTokens?: OwnKeyTokens | null;
+  hasKey: boolean;
+  /** Apps this account has allowed; empty also when that isn't known. */
+  connectedApps?: ConnectedApp[];
+  children?: ReactNode;
 }) {
-  /* Saved history (2026-11-14): a paid account's runs live on the account,
-     so the row says so instead of "this browser". */
-  const until = savedUntil && !Number.isNaN(new Date(savedUntil).getTime()) ? formatLongDay(savedUntil) : null;
-  const onAccount = saved === "saving" || saved === "window";
-  const historyLine =
-    saved === "saving"
-      ? "Saved to your account · On every device"
-      : saved === "window"
-        ? until
-          ? `Saved to your account until ${until}`
-          : "Saved to your account for 30 days"
-        : `Saved in this browser · Up to ${HISTORY_LIMIT} runs`;
   return (
-    <section className="acct-group" aria-labelledby="acct-grp-device">
-      <h2 id="acct-grp-device" className="history-group-label acct-group-label">
-        On this device
-      </h2>
-      <div className="key-card acct-card">
-        <AccountTabLink
-          tab="history"
-          title={onAccount ? "History" : "Recent history"}
-          description={historyLine}
-        />
-        <AccountTabLink
-          tab="api-key"
-          title={
-            <>
-              Your Gemini key <span className="acct-optional">(optional)</span>
-            </>
-          }
-          description="Use your own Google AI access."
-        />
-        {/* 2026-11-27 (owner): Gemini tokens this browser's own-key runs used,
-            as input and output counts only, never a cost. A plain row, not a
-            link: nothing to open. Only while a key is saved and History holds
-            an own-key run from the window that carries counts. The total is
-            read by HomeScreen before this tab opens, so the row does not
-            arrive late. */}
-        {ownKeyTokens && (
-          <div className="acct-row acct-row-static">
-            <span className="acct-row-text">
-              <span className="acct-row-title">Tokens on your key</span>
-              <span className="acct-row-description">
-                {formatTokenCounts(ownKeyTokens.input, ownKeyTokens.output)} · last {OWN_KEY_TOKEN_DAYS} days,
-                this browser only
-              </span>
-            </span>
-          </div>
-        )}
-      </div>
-      <p className="key-help acct-group-note">
-        {onAccount
-          ? "Your Gemini key is not synced and stays in this browser when you sign out. This browser’s copies of your runs stay too, hidden from History until you sign in here again. On a shared computer, remove them under History before you sign out."
-          : `Not synced between devices.${signedIn ? " When you sign out, your account’s runs stay in this browser, hidden from History until you sign in here again. On a shared computer, remove them under History before you sign out." : ""}`}
-      </p>
-    </section>
-  );
-}
-
-/* No support or contact row: there is no monitored address yet. */
-function InformationGroup() {
-  return (
-    <section className="acct-group acct-group-information" aria-labelledby="acct-grp-info">
-      <h2 id="acct-grp-info" className="history-group-label acct-group-label">
-        Information
-      </h2>
-      <div className="key-card acct-card">
-        <Link href="/mcp" prefetch={false} className="acct-row">
-          <span className="acct-row-title">Connect your AI app</span>
-          <ChevronRight aria-hidden="true" />
-        </Link>
-        <Link href="/privacy" prefetch={false} className="acct-row">
-          <span className="acct-row-title">Privacy policy</span>
-          <ChevronRight aria-hidden="true" />
-        </Link>
-        <Link href="/terms" prefetch={false} className="acct-row">
-          <span className="acct-row-title">Terms of use</span>
-          <ChevronRight aria-hidden="true" />
-        </Link>
-        <AccountTabLink tab="releases" title="What’s new" />
-      </div>
-    </section>
+    <div className="acct-index">
+      <Link
+        href={mainTabHref("api-key")}
+        prefetch={false}
+        className="acct-index-row"
+        onClick={(event) => {
+          if (!isPlainLeftClick(event)) return;
+          event.preventDefault();
+          goToMainTab("api-key", { push: true });
+        }}
+      >
+        <h2 className="acct-index-name">Gemini key</h2>
+        <span className="acct-index-meta">
+          {hasKey ? "Saved in this browser" : "Optional"}
+          <ArrowRight aria-hidden="true" />
+        </span>
+      </Link>
+      {children}
+      <RouteLink href="/mcp" className="acct-index-row">
+        <h2 className="acct-index-name">Connect your AI app</h2>
+        <span className="acct-index-meta">
+          {connectedApps.length > 0 ? `${appNames(connectedApps)} connected` : "Claude and others"}
+          <ArrowRight aria-hidden="true" />
+        </span>
+      </RouteLink>
+    </div>
   );
 }
 
@@ -1730,6 +1795,7 @@ function DeleteAccountSection({
   const regionId = useId();
   const confirmId = useId();
   const confirmHelpId = useId();
+  const closedHelpId = useId();
   const errorId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -1776,21 +1842,24 @@ function DeleteAccountSection({
     void remove();
   };
 
-  /* Closed, a muted text link and nothing else: the page's last item. Open,
-     the confirmation card takes its place. */
+  /* Closed, a text link and what it does: the page's last item. Open, the
+     confirmation card takes its place. */
   if (!open) {
     return (
       <div className="acct-end-item">
         <button
           ref={toggleRef}
           type="button"
-          className="acct-link acct-delete-link"
+          className="acct-link acct-end-control"
           aria-expanded={false}
-          aria-controls={regionId}
+          aria-describedby={closedHelpId}
           onClick={() => setOpen(true)}
         >
-          Delete account…
+          Delete account
         </button>
+        <p id={closedHelpId} className="key-help acct-end-help">
+          Signs you out now and deletes your account after 30 days. Sign in before then to get it back.
+        </p>
       </div>
     );
   }
@@ -1802,7 +1871,7 @@ function DeleteAccountSection({
       </h3>
       <p className="key-help">
         Your account stops working now and is kept for 30 days, in case you change your mind. After
-        that it is removed for good. Its runs also leave this browser&apos;s History.
+        that it is removed for good. Its runs also leave this browser’s History.
       </p>
 
       <form
@@ -2013,7 +2082,7 @@ function HeldAccount({
       {closed ? (
         <p className="key-help">
           The 30 days to restore it have passed, so it is being removed for good. Sign out to keep using
-          VideoLens without an account. Signing out also removes its runs from this browser&apos;s History.
+          VideoLens without an account. Signing out also removes its runs from this browser’s History.
           Once it is gone, signing in with the same email starts a new one.
         </p>
       ) : (

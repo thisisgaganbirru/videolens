@@ -6,7 +6,6 @@ import {
   type HistoryRecord,
   type RunPlatform,
   type RunSummary,
-  type SlideKind,
 } from "@/domain/entities";
 import { knownPlatformName, linkHost, platformFromUrl } from "@/domain/platforms";
 import { sourceTitle } from "@/domain/slides";
@@ -43,14 +42,11 @@ export interface HistoryEntry extends RunSummary {
    *  before its result reached this browser (`EXPIRED_MESSAGE`). Nothing was
    *  wrong with the source, so the row says "Expired", not "Failed". */
   expired: boolean;
-  /** Each slide's kind, in slide order, from the record's `slides`; absent
-   *  for reels, uploads, saved runs and records written before slides were
-   *  kept. The poster drops its play disc when every slide is an image
-   *  (`hasNothingToPlay`, components/history.ts). */
-  slide_kinds?: SlideKind[] | null;
+  /** When this browser saw it finish, if it did (`HistoryRecord.finished_at`). */
+  finished_at?: string | null;
 }
 
-const STORAGE_MESSAGE = "History can't be saved in this browser.";
+const STORAGE_MESSAGE = "History can’t be saved in this browser.";
 const UNKNOWN_MESSAGE = "History could not be read from this browser.";
 
 /* Refinement 9 (item 10): a link run that failed before the server sent any
@@ -95,7 +91,7 @@ function toEntry(record: HistoryRecord, thumbnailUrl: string | null): HistoryEnt
     height: record.height,
     thumbnail_url: thumbnailUrl,
     expired: record.status === "failed" && record.error === EXPIRED_MESSAGE,
-    slide_kinds: Array.isArray(record.slides) && record.slides.length > 0 ? record.slides.map((s) => s.kind) : null,
+    finished_at: record.finished_at ?? null,
   };
 }
 

@@ -53,12 +53,12 @@ hydration agree.
 
 ## UI (IntakeFreeApp.png, IntakeLimitApp.png, IntakeWeb.png)
 
-- One white strip of text above the "New analysis" eyebrow on **every** shell (installed app, phone web, desktop web; in the left column on desktop). Since 2026-11-14 (UX fix spec) it has **no button**: the "Add key" pill is gone from every branch, and the way out of a spent allowance is offered in the intake card (see "Strip and out-of-runs offer (UX fix spec)" below).
-- Copy: see the table in that section. The words are "runs", "today" and the local reset time; never "free runs", "tomorrow" or "midnight". When spent the strip gets a `--color-danger-border` hairline. Nothing else turns red.
+- One plain sentence, the first of two lines beside "New analysis" (owner, 2026-12-27; see "Analyze head" below). It was a white strip above the title, then a pill at the title's right. Since 2026-11-14 (UX fix spec) it has **no button**: the "Add key" pill is gone from every branch, and the way out of a spent allowance is offered in the intake card (see "Strip and out-of-runs offer (UX fix spec)" below).
+- Copy: see the table in that section. The words are "runs", "today" and the local reset time; never "free runs", "tomorrow" or "midnight". When spent the bold sentence is `--color-danger` (6.0:1 light, 6.9:1 dark on paper); the words say the state too. Nothing else turns red.
 - Blocked: Analyze link uses the existing `.btn-primary:disabled` grey. **Browse files is disabled too, and drop is refused** (`dropEffect = "none"`, no highlight). The board draws Browse looking normal, but a control that cannot succeed should not look pressable. The link field and the terms box stay usable, so a typed link survives saving a key and coming back.
-- Accessibility: the `.free-runs-slot` wrapper is always rendered with `role="status"` (implicitly polite), so the count and the switch to "used" are announced without moving focus. It is `display: none` while empty.
+- Accessibility: the `.free-runs-slot` wrapper is always rendered with `role="status"` (implicitly polite), so the count and the switch to "used" are announced without moving focus. It is `display: none` while empty. Since 2026-12-27 it holds the sentence only: "Sign in for 10 a day" is on the links line outside it, so no link is announced.
 - Large text (refinement 15): the size container that stacked the "Add key" pill under the sentence went with the pill (2026-11-14). The slot's font-size stays pinned to 1rem; the strip is all rem and wraps like any paragraph.
-- Short desktop windows (`min-width: 60rem` and `max-height: 50rem`): while the banner is shown (`.intake-layout:has(.free-runs)`), the top padding drops to 1rem, the headline margin to 1rem, the banner's block padding to 0.5rem and its line-height to 1.35. Measured: 1366×768 fits with no scroll in all six states (3 left, spent, none × light/dark).
+- Short desktop windows (`min-width: 60rem` and `max-height: 50rem`): the intake's padding and the card's margin tighten. The sentence has no box of its own since 2026-12-27, so nothing of it changes there.
 
 ## Known issues
 
@@ -140,6 +140,10 @@ refocus clears it and the pill appears; 400 on either or both shows nothing.
 
 ## Account allowance (2026-11-13)
 
+**Superseded:** the free account counts 10 a **day** since 2026-11-14
+("Daily account allowance" below); the code has no monthly free allowance.
+`period: "month"` is still read if an older server sends it.
+
 Owner decision: a signed-in account gets **10 free shared-key runs per UTC
 calendar month**, tied to the account across devices, used *instead of* the
 device's 3 per day while signed in. A saved Gemini key is still exempt.
@@ -198,14 +202,17 @@ cover it.
 Owner decision: a signed-in **free** account gets **10 runs per UTC day**,
 not 10 a month (3 a day anonymous against 10 a month signed in made signing
 in look like a downgrade). Anonymous devices stay at 3 a day; the paid plan
-is unchanged (100 a month, extra runs billed).
+was unchanged that morning (100 a month), and became daily the same day (see
+"Paid daily allowance": 60 a day since 2026-12-26).
 
 - **Contract.** `GET /api/free-runs` gains `period: "day" | "month"` on
   every response: device `day`, free account `day` (`limit: 10`,
-  `resets_at` next UTC midnight), paid `month`. `FreeRunsStatus.period` and
+  `resets_at` next UTC midnight), paid `month` at the time (paid is `day`
+  too since later that day). `FreeRunsStatus.period` and
   `FreeRunsBanner.period` (`domain/entities.ts` `FreeRunsPeriod`). A server
-  that does not send it yet is read by plan in `freeRunsGateway.normalise`:
-  paid `month`, anything else `day`. A 402 `free_runs_used` is only ever the
+  that does not send it was read by plan then (paid `month`); today
+  `freeRunsGateway.normalise` reads a missing `period` as `day` for every
+  plan and only a literal `"month"` as a month. A 402 `free_runs_used` is only ever the
   free plan, so `markFreeRunsUsed` publishes `day`.
 - **Copy follows `period`, not `scope`.** The strip, the blocked note
   (`UploadForm` prop renamed `blockedScope` -> `blockedPeriod`), the Account
@@ -266,20 +273,20 @@ time is unknown the reset sentence is left out. The first sentence is
 
 | State | Text |
 |---|---|
-| Free, runs left, signed out, sign-in offered | **3 of 3 runs left today.** Resets at 7:00 PM. [Sign in] for 10 a day. |
+| Free, runs left, signed out, sign-in offered | **3 of 3 runs left today.** Resets at 7:00 PM. (and, on the head's links line, [Sign in for 10 a day] · See a sample result; until 2026-12-27 "[Sign in] for 10 a day." ended this sentence) |
 | Free, runs left, otherwise | **7 of 10 runs left today.** Resets at 7:00 PM. |
-| Free, spent | **You've used today's 3 runs.** They reset at 7:00 PM. ("today's runs" when the limit is unknown; "this month's" / "They reset on Dec 1, 2026." for a monthly period) |
+| Free, spent | **You've used today's 3 runs.** They reset at 7:00 PM. ("today's runs" when the limit is unknown; "this month's" / "They reset on Dec 1, 2026." only if an older server sends `period: "month"`; every allowance is daily today) |
 | Paid, runs left | **12 of 60 runs left today.** Resets at 7:00 PM. |
 | Paid, past the 60 (`overage`) | **You've used today's 60 runs.** Extra runs are billed at $X each, up to 200 a month. |
 | Paid, spent, no overage | **You've used today's 60 runs.** They reset at 7:00 PM. |
 
-The spent headline sits on its own line below 32rem only (as on the phone
-board); from 32rem it flows, so the spent strip is the stand-in's height at
-desktop widths and nothing above the card moves when the count lands.
+The spent sentence flows like the others at every width (2026-12-27; it used
+to break after the headline below 32rem): one line at 360 and up, two at 320.
 
 **Out-of-runs block** (`UploadForm` `blockedOffer`, computed in
 `HomeScreen`): `#intake-blocked` is a `div` with "Analyzing is paused until
-your runs reset." and one way out:
+your runs reset." and one way out. Since 2026-12-27 it sits under the link
+box, before the "or" divider (it was above the field; see `upload-form.md`):
 
 | `blockedOffer` | When | Actions |
 |---|---|---|
@@ -303,6 +310,58 @@ Measured (Playwright, mocked `/api/`, CLS from `layout-shift` entries):
 runs left, signed out: 0 at 320 and 412 (web and app shell), 0.0016 at 1280
 (the nav's account pill, not the strip). Spent: one shift inside the card
 (0.08 to 0.11 on phones, 0.019 at 1280); nothing above the card moves.
+
+## Analyze head (2026-12-27, owner)
+
+Owner: keep "New analysis" as it is on the left; on the right, level with
+it, two right-aligned lines ending on the card's right edge: the runs
+sentence, then "Sign in for 10 a day" next to "See a sample result".
+Nothing sits on its own line under the title, so the card moves up by that
+row (56px at 1440x900).
+
+- **Markup** (`HomeScreen`): `.intake-head` = `h1.intake-title` +
+  `.intake-head-aside` (the `role="status"` slot with `FreeRunsBanner`, then
+  `.intake-head-links`). The links line is `FreeRunsSignInLink` (exported
+  from `FreeRunsBanner.tsx`) and a muted middle dot when sign-in is offered,
+  then the sample button, always last so it never moves when the sign-in
+  link comes or goes. `offerSignIn` = count known, device scope, free plan,
+  runs left, sign-in offered, nobody signed in. Spent, the way out is in the
+  card, so the link is not shown.
+- **Stand-ins.** While the count is pending the slot keeps its three
+  sentence stand-ins and the links line an invisible `.intake-signin-ghost`
+  ("Sign in for 10 a day ·"), dropped pre-paint by `data-session`,
+  `data-byok` or `data-runs-spent`.
+- **Desktop (60rem up):** grid `max-content | 1fr`, `align-items: last
+  baseline` (the links line sits on the title's baseline), the aside
+  right-aligned, max 28rem, `text-wrap: balance`. With a mouse outside the
+  installed app the links are 24px tall and the block (~43px) fits inside
+  the title's height; touch and the installed app keep 44px targets, so
+  there the row is 13px taller (1024x768: card top 273 against 260), the
+  same with the stand-in and with the count, so nothing jumps.
+- **Narrow:** the two lines stack under the title, left-aligned, 14px, 44px
+  link targets, each link `nowrap`.
+- **Measured** (headless Chromium, `/api/free-runs` stubbed; card top /
+  head height):
+
+  | State | 1440x900 | 1024x768 | 390x844 | 320x640 |
+  |---|---|---|---|---|
+  | Signed out, 3 or 1 left | 353 / 53 | 260 / 50 | 227 / 110 | 227 / 110 |
+  | Signed in free, Plus | 353 / 53 | 260 / 50 | 227 / 110 | 227 / 110 |
+  | Plus past 60 (2 lines) | 370 / 70 | 279 / 69 | 246 / 129 | 246 / 129 |
+  | Spent (red) | 353 / 53 | 260 / 50 | 227 / 110 | 246 / 129 |
+  | Installed app, signed out (390/360/320) | | | 227 / 110 | 227 / 110 |
+  | Monthly (older server) | 353 / 53 | 260 / 50 | 227 / 110 | 246 / 129 |
+  | Own key (no sentence) | 353 / 53 | 259 / 49 | 209 / 92 | 209 / 92 |
+  | Count pending (stand-in) | 353 / 53 | 260 / 50 | 227 / 110 | 227 / 110 |
+  | Server down | the "Can't reach the server" notice above; head 53, sample link on the right | | head 92 | head 91 |
+
+  Before: card top 409 at 1440x900; phone head 138px at 390 and 189px at
+  360/320. No sideways scroll; no link wraps. Still moves once: the Plus
+  past-60 sentence (two lines against a one-line stand-in, 17-19px; measured
+  with the no-price fallback, the priced sentence is longer; it cannot fit in
+  the title's height, owner's call), and at
+  320 a spent or monthly sentence without its stamp (19px); on phones a
+  failed read drops the sign-in stand-in and the sample link moves left.
 
 ## Reserved strip height (2026-11-14, Android QA run 22)
 
@@ -449,3 +508,5 @@ real-event case.
 - 2026-11-26 · frontend agent · Android QA run 25: re-read on the `online` event in `useFreeRuns` (same throttled path as resume), and `useServerReachability` no longer gates its `online` retry on `navigator.onLine`, so after an offline launch the strip comes back and the "Can't reach the server" notice clears without leaving the app
 - 2026-11-26 · frontend agent · Android QA run 25b: note on the capabilities reconnect fix (the strip's sign-in hint depends on the `auth` row) and why the run 25 synthetic `online` check missed the real-event race
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
+- 2026-12-27 · frontend agent · Analyze head (owner): allowance sentence and "Sign in for 10 a day · See a sample result" as two right-aligned lines beside the title (stacked under it on phones); sentence is plain text, red when spent; sign-in link moved out of the live region (`FreeRunsSignInLink`); stale monthly wording marked superseded against the code
+- 2026-12-27 · frontend agent · out-of-runs block now under the link box (upload-form.md)

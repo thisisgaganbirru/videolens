@@ -30,17 +30,18 @@ import SiteFooter from "@/components/SiteFooter";
  * No wordmark in the body. The nav directly above already is one, and two
  * stacked wordmarks read as repetition — the same call the legal footer makes.
  *
- * Plain <a>, not next/link, in the body and footer: this page is served from
- * the service worker cache with the network down, where the RSC payload a
- * client-side navigation wants cannot resolve. HomeScreen's footer uses plain
- * anchors too. AppNav's tabs *are* next/link and that is fine — measured
+ * Plain <a>, not next/link, in the body, the footer and the More sheet's page
+ * rows (`plainLinks`): this page is served from the service worker cache with
+ * the network down, where the RSC payload a client-side navigation wants
+ * cannot resolve. Every other page uses client-side links there (`RouteLink`,
+ * 2026-12-27). AppNav's tabs *are* next/link and that is fine — measured
  * offline, the prefetch fails, Next falls back to a document navigation, and
  * the worker answers it.
  * pre-emit critique: P5 H5 E5 S5 R5 V4
  */
 /* The service worker's fallback document, never a search result. */
 export const metadata: Metadata = {
-  title: "You're offline",
+  title: "You’re offline",
   robots: { index: false, follow: false },
 };
 
@@ -59,7 +60,7 @@ export default function OfflinePage() {
           <span className="offline-frame" aria-hidden="true">
             <WifiOff />
           </span>
-          <h1 className="offline-title">You&apos;re offline</h1>
+          <h1 className="offline-title">You’re offline</h1>
           <p className="offline-lede">
             VideoLens needs a connection to analyze new videos. Your History is still here.
           </p>
@@ -74,8 +75,8 @@ export default function OfflinePage() {
         </div>
       </main>
 
-      <SiteFooter />
-      <BottomTabBar activeTab={null} />
+      <SiteFooter plainLinks />
+      <BottomTabBar activeTab={null} plainLinks />
     </div>
   );
 }

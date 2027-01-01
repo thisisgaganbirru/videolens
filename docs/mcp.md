@@ -55,3 +55,4 @@ Lets terminal AI agents (Claude Code, Cursor, Codex, Antigravity, ...) call Vide
 - 2026-12-27 · claude (project thread) · a VideoLens key is required for every tool and the Gemini key is gone; runs count toward the account's daily runs; `clientId.ts` and `~/.videolens` removed (an existing folder can be deleted)
 - 2026-12-27 · claude (project thread) · a repeated `analyze_video` whose answer was lost picks up the same run (`idempotency_key`)
 - 2026-12-27 · Claude (MCP online thread) · the tools moved from `index.ts` to `tools.ts` so that the online version can share them; the local version behaves as before
+- 2026-12-28 · Claude (project thread) · the online server alone has `search_saved_runs` and `get_saved_run`; the API refuses saved history to API keys

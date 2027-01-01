@@ -41,6 +41,9 @@ class GeminiConfigurationError(UserFacingError):
     """
 
 
+# The website matches this sentence word for word to mark the saved key as not
+# accepted (KEY_REFUSED_MESSAGE, frontend/application/historySync.ts): change
+# both together.
 INVALID_GEMINI_KEY_MESSAGE = (
     "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio."
 )

@@ -48,7 +48,13 @@ async def _rate_limited(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=429, content={"detail": str(error)}, headers=retry_after_headers(error))
 
 
-app = FastAPI(title="VideoLens AI", lifespan=lifespan)
+# The generated API description and its pages are for local work only: a
+# deployment (REDIS_URL set) serves none of them (the pages load from it).
+app = FastAPI(
+    title="VideoLens AI",
+    lifespan=lifespan,
+    openapi_url=None if container.settings.queue_enabled else "/openapi.json",
+)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limited)
 app.add_middleware(SlowAPIMiddleware)

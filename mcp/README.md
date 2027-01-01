@@ -4,8 +4,9 @@ MCP server exposing VideoLens AI's video analysis to terminal AI agents —
 Claude Code, Cursor, Codex, Antigravity, or any MCP-speaking client.
 
 The same server can also run online, for Claude's custom connectors, with
-sign-in instead of a key and links only, no local files: see
-`docs/mcp-online.md`. The rest of this page is about the local version.
+sign-in instead of a key and links only, no local files. Only there can the
+agent search and open the saved History (`search_saved_runs`,
+`get_saved_run`): see `docs/mcp-online.md`. The rest of this page is about the local version.
 
 Not yet published to npm. Until it is, build and run it locally
 (Node 22 or newer):

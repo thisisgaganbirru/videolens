@@ -62,11 +62,63 @@
   --color-dock-muted:  #B4B1A8;
   --color-dock-accent: #3FB950;
 
-  /* ---- dark band (Phase 5c: the landing page's closing call to action,
-     LandingWeb.png). Near-black in light mode; in dark mode the same raised
+  /* ---- dark band (Phase 5c: once the landing page's closing call to
+     action, LandingWeb.png; since 2026-12-27 the home and platform pages
+     end on a tint closing block, and /mcp's dark panel and the consent page
+     keep these). Near-black in light mode; in dark mode the same raised
      tint as the dock, for the same reason. ---- */
   --color-band:     #15161A;
   --color-band-ink: #FFFFFF;
+
+  /* ---- green band (2026-12-27, owner: behind the landing page's "How it
+     works" and the TikTok page's steps). Owner's choice, 2026-12-27: the
+     band is the primary button's own green, #1A7F37, in both themes (not
+     dark mode's brighter #3FB950, which would glare across the full
+     width). The steps sit on it as darker tiles. Contrast, computed:
+     ink 5.08:1 on the band and 8.34 on a tile, ink-2 on a tile 6.19, the
+     step numbers on a tile 5.43; tile against band 1.64:1. ---- */
+  --color-band-green:        #1A7F37;
+  --color-band-green-raised: #125A27;
+  --color-band-green-ink:    #FFFFFF;
+  --color-band-green-ink-2:  #CFE3D4;
+  --color-band-green-accent: #7EE787;
+
+  /* ---- sign-in green (2026-12-27, owner: "Forest, matched"). The
+     signed-out Account page below 60rem is this page in both themes, no
+     card: forest matched to the primary green's hue (OKLCH 148), a mint
+     email button, light text. The page re-points the ordinary tokens to
+     these (globals.css, SIGN-IN PAGE), so every state of the form follows.
+     Not repeated in the dark block: the same in both themes. Contrast on
+     the forest, computed: ink 12.42, ink-2 10.69, muted 9.35, links 10.33,
+     the error 7.10, the logo dot 5.43; the button against the page 11.67
+     and its text 14.55 (12.87 on its hover); the field edge 4.25. The wells
+     are the field's and the Google button's darker fill. ---- */
+  --color-forest:             #15331B;
+  --color-forest-ink:         #F1F4EC;
+  --color-forest-ink-2:       #DCE5DA;
+  --color-forest-muted:       #CBD8CB;
+  --color-forest-link:        #A9EFB6;
+  --color-forest-button:      #CBF7D0;
+  --color-forest-on-button:   #0B1F14;
+  --color-forest-mark:        #3FB950;
+  --color-forest-danger:      #FFA198;
+  --color-forest-well:        rgba(0, 0, 0, 0.22);
+  --color-forest-well-strong: rgba(0, 0, 0, 0.32);
+  --color-forest-well-solid:  #102815; /* the well flattened, for autofill */
+  --color-forest-line:        rgba(241, 244, 236, 0.28);
+  --color-forest-edge:        rgba(241, 244, 236, 0.5);
+
+  /* ---- sign-in wall (2026-12-27): the pictures and two result tiles to
+     the right of the form from 60rem. Same in both themes: it is a set of
+     pictures, not the page. Notes on pale green (ink 16.24:1), Transcript
+     on the button green (white 5.08:1), white captions over a top scrim. ---- */
+  --color-wall:           #15161A;
+  --color-wall-note:      #DAFBE1;
+  --color-wall-note-ink:  #15161A;
+  --color-wall-green:     #1A7F37;
+  --color-wall-green-ink: #FFFFFF;
+  --color-wall-caption:   #FFFFFF;
+  --color-wall-scrim:     rgba(0, 0, 0, 0.62);
 
   /* ---- poster tints (History placeholders until real thumbnails exist) ---- */
   --poster-1: #D9E6DA;
@@ -74,6 +126,12 @@
   --poster-3: #D8DEE9;
   --poster-4: #E7D6D2;
   --poster-5: #E3DFD5;
+
+  /* ---- a quiet control on top of a video picture (History's remove cross).
+     Same in both themes: it sits on the picture, not on the page. White on
+     the scrim is at least 4.7:1 even over a pure white picture. ---- */
+  --color-picture-scrim:     rgba(21, 22, 26, 0.6);
+  --color-picture-scrim-ink: #FFFFFF;
 
   /* ---- type. `--font-hanken` / `--font-newsreader` are the CSS variables
      next/font sets on <html> (app/layout.tsx); the fallbacks only show if the
@@ -116,6 +174,14 @@
      1184px between the two 48px gutters on the 1280 board) plus those gutters,
      because .shell is border-box and carries the gutter as padding. */
   --page-gutter: clamp(1rem, 4vw, 3rem);
+  /* The one narrow column (2026-12-27): Analyze's intake and both FAQ lists
+     share it, so their edges line up from page to page. 46rem is the intake's
+     width, set by the owner on 2026-11-14 ("don't wrap anything, extend the
+     box"); the others were widened to match. Text inside keeps its own
+     reading measure (--measure). Privacy, Terms and Contact left it the same
+     day: they run the nav's full content width (owner: "full width, not a
+     narrow column"). */
+  --column-width: 46rem;
   --shell-width: calc(74rem + 2 * 3rem);
   --measure: 40rem;
   /* The serif reading measure (Notes, TL;DR, transcript). Newsreader sets
@@ -191,6 +257,16 @@
 
   --color-band:     #212522;
   --color-band-ink: #ECEDE8;
+
+  /* The same green band as light mode (owner's choice, 2026-12-27): the
+     button green, not this theme's brighter accent, and the same text on
+     it; this theme's ink (#ECEDE8) would be 4.32:1 on the band and its
+     accent 4.33:1 on a tile. */
+  --color-band-green:        #1A7F37;
+  --color-band-green-raised: #125A27;
+  --color-band-green-ink:    #FFFFFF;
+  --color-band-green-ink-2:  #CFE3D4;
+  --color-band-green-accent: #7EE787;
 
   --poster-1: #243228;
   --poster-2: #352F22;

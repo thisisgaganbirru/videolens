@@ -1,17 +1,24 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy, Plug } from "lucide-react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { AppIcon } from "@/components/ConnectIcons";
+import { useAuthUser } from "@/application/useAuthSession";
+import { useConnectedApps, type ConnectedApp } from "@/application/useConnectedApps";
+import { formatDay } from "@/components/format";
 
 /* Hallmark · component: app buttons, client tabs with steps, copyable code (/mcp) · genre: editorial
  * theme: custom (app/tokens.css)
  * states: code: default · copied · copy blocked (text selected instead);
- *         tabs: default · hover · focus-visible · selected
+ *         tabs: default · hover · focus-visible · selected;
+ *         connected apps: none, unknown or slow (the ordinary page) · one · several;
+ *         disconnect: asking · working · failed · done (note)
  *
  * The interactive half of the connect page. The visitor never types a key
  * here: the snippets carry a placeholder, and the key goes straight into the AI
- * app's own config. `apiBaseUrl` is this build's own API address, so the dev site hands
+ * app's own config. With `mcpAddress` (the online server) Claude connects by
+ * signing in, and the key setup is the smaller "Other apps". `apiBaseUrl` is this build's own API address, so the dev site hands
  * out dev's address and production its own. */
 
 export function CodeBlock({ code, label }: { code: string; label: string }) {
@@ -66,23 +73,180 @@ const CLIENTS: { id: Client; label: string; how: string }[] = [
 
 /* Which app is chosen, shared by the app buttons at the top and foot of the
    page and by the tabs they jump to. */
-const ClientContext = createContext<{ active: Client; choose: (client: Client) => void }>({
+const ClientContext = createContext<{
+  active: Client;
+  choose: (client: Client) => void;
+  /** "Other apps" unfolded; only on the page with the online server. */
+  othersOpen: boolean;
+  openOthers: (open: boolean) => void;
+}>({
   active: "claude-code",
   choose: () => {},
+  othersOpen: false,
+  openOthers: () => {},
 });
+
+/* Claude itself connects by signing in; Claude Code stays for local files. */
+const KEY_CLIENTS = CLIENTS.filter(({ id }) => id !== "claude-desktop");
+
+type Connected = {
+  apps: ConnectedApp[];
+  disconnect: (app: ConnectedApp) => Promise<boolean>;
+  /** Said once an app was disconnected here. */
+  gone: string | null;
+};
+
+const ConnectedContext = createContext<Connected>({ apps: [], disconnect: async () => false, gone: null });
 
 export function ConnectProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Client>("claude-code");
-  return <ClientContext value={{ active, choose: setActive }}>{children}</ClientContext>;
+  const [othersOpen, openOthers] = useState(false);
+  const userId = useAuthUser().user?.id ?? null;
+  const { apps, disconnect } = useConnectedApps(userId);
+  const [ended, setEnded] = useState<{ userId: string | null; name: string } | null>(null);
+  const connected = {
+    apps,
+    disconnect: async (app: ConnectedApp) => {
+      const done = await disconnect(app);
+      if (done) setEnded({ userId, name: app.name });
+      return done;
+    },
+    /* Not for the next person, nor once the app is connected again. */
+    gone: ended && ended.userId === userId && !apps.some(({ name }) => name === ended.name) ? ended.name : null,
+  };
+  return (
+    <ConnectedContext value={connected}>
+      <ClientContext value={{ active, choose: setActive, othersOpen, openOthers }}>{children}</ClientContext>
+    </ConnectedContext>
+  );
+}
+
+/** `connected` in place of the children once an allowed app is confirmed: any
+ *  app, or the one named. */
+export function WhenConnected({
+  app,
+  connected,
+  children,
+}: {
+  app?: string;
+  connected: ReactNode;
+  children: ReactNode;
+}) {
+  const { apps } = useContext(ConnectedContext);
+  return apps.some(({ name }) => !app || name === app) ? connected : children;
+}
+
+/** Claude has signed in already, so nothing asks for it again and the other
+ *  apps' steps are the page's own. */
+const useClaudeConnected = () => useContext(ConnectedContext).apps.some(({ name }) => name === "Claude");
+
+/** The apps the signed-in account has allowed, in the hero. */
+export function ConnectedApps() {
+  const { apps, disconnect } = useContext(ConnectedContext);
+  const [asked, setAsked] = useState<ConnectedApp | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async (app: ConnectedApp) => {
+    setBusy(true);
+    setError(null);
+    const done = await disconnect(app);
+    setBusy(false);
+    if (done) setAsked(null);
+    else setError(`${app.name} couldn’t be disconnected. Check your connection and try again.`);
+  };
+
+  return (
+    <div className="connect-on">
+      <ul className="connect-on__apps" aria-label="Connected to your account">
+        {apps.map((app) => (
+          <li key={app.name}>
+            <span className="connect-on__icon">
+              {app.name === "Claude" ? (
+                <AppIcon app="claude-desktop" />
+              ) : app.name === "Claude Code" ? (
+                <AppIcon app="claude-code" />
+              ) : (
+                <Plug aria-hidden="true" />
+              )}
+            </span>
+            <span className="connect-on__text">
+              <strong>{app.name} is connected</strong>
+              <span>Allowed on {formatDay(app.allowedAt)}</span>
+            </span>
+            <button
+              type="button"
+              className="connect-on__end"
+              aria-label={`Disconnect ${app.name}`}
+              onClick={() => {
+                setError(null);
+                setAsked(app);
+              }}
+            >
+              Disconnect
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="connect-on__next">Paste a video link there and ask about it.</p>
+      <ConfirmDialog
+        open={asked !== null}
+        title={`Disconnect ${asked?.name}?`}
+        confirmLabel="Disconnect"
+        busyLabel="Disconnecting…"
+        busy={busy}
+        error={error}
+        onConfirm={() => asked && void confirm(asked)}
+        onCancel={() => setAsked(null)}
+      >
+        <p>
+          It loses access to your VideoLens account. This can take up to an hour, and until then it may still use your
+          daily runs.
+        </p>
+        <p>VideoLens stays listed in {asked?.name} until you remove it there. You can connect it again at any time.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+/** What was just disconnected. Always there, so it is read out. */
+export function DisconnectedNote() {
+  const { gone } = useContext(ConnectedContext);
+  return (
+    <p role="status" className={gone ? "connect-gone" : "sr-only"}>
+      {gone && `${gone} is disconnected. It can take up to an hour to lose access.`}
+    </p>
+  );
 }
 
 /** One link per app: picks its tab and jumps to the steps. */
-export function AppButtons({ label }: { label: string }) {
-  const { choose } = useContext(ClientContext);
+export function AppButtons({ label, online }: { label: string; online: boolean }) {
+  const { choose, openOthers } = useContext(ClientContext);
+  const claudeDone = useClaudeConnected();
+  const withKey = online ? KEY_CLIENTS.map((client) => ({ ...client, how: "With an API key" })) : CLIENTS;
   return (
     <nav className="connect-apps" aria-label={label}>
-      {CLIENTS.map((client) => (
-        <a key={client.id} href="#connect" className="connect-jump" onClick={() => choose(client.id)}>
+      {online && !claudeDone && (
+        <a href="#connect" className="connect-jump">
+          <span className="connect-jump__icon">
+            <AppIcon app="claude-desktop" />
+          </span>
+          <span className="connect-jump__text">
+            Claude
+            <span className="connect-jump__how">Just sign in</span>
+          </span>
+        </a>
+      )}
+      {withKey.map((client) => (
+        <a
+          key={client.id}
+          href={online && !claudeDone ? "#other-apps" : "#connect"}
+          className="connect-jump"
+          onClick={() => {
+            choose(client.id);
+            openOthers(true);
+          }}
+        >
           <span className="connect-jump__icon">
             <AppIcon app={client.id} />
           </span>
@@ -93,6 +257,96 @@ export function AppButtons({ label }: { label: string }) {
         </a>
       ))}
     </nav>
+  );
+}
+
+/** The closing band's one button, to whichever steps the page leads with. */
+export function BandButton() {
+  return (
+    <a href="#connect" className="btn btn-primary btn-pill connect-band__btn">
+      <WhenConnected connected="Connect another app">Connect your AI</WhenConnected>
+    </a>
+  );
+}
+
+/** Claude, by the online server's address: no install and no key. The menu
+ *  names are Claude's own (support.claude.com, article 11175166). */
+export function ClaudeSteps({ mcpAddress }: { mcpAddress: string }) {
+  return (
+    <ol className="connect-steps">
+      <li className="connect-step">
+        <h3 className="connect-step__title">Paste the address</h3>
+        <div className="connect-step__body">
+          <p className="connect-text">
+            On claude.ai or in Claude’s desktop app, open Customize, then Connectors. Choose Add, then Add custom
+            connector. Name it VideoLens, paste this address, and keep the settings Claude suggests.
+          </p>
+          <CodeBlock label="Address" code={mcpAddress} />
+        </div>
+      </li>
+      <li className="connect-step">
+        <h3 className="connect-step__title">Sign in</h3>
+        <div className="connect-step__body">
+          <p className="connect-text">
+            Claude brings you to VideoLens. Sign in or create a free account, check what Claude will be able to do, and
+            press Connect.
+          </p>
+        </div>
+      </li>
+      <li className="connect-step">
+        <h3 className="connect-step__title">Ask away</h3>
+        <div className="connect-step__body">
+          <p className="connect-text">
+            Paste a video link in a chat and ask. If Claude doesn’t use VideoLens, turn it on under the plus button,
+            Connectors. It works in Claude’s phone app too.
+          </p>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
+/** The key setup, folded away under Claude's steps. */
+export function OtherApps({ apiBaseUrl, children }: { apiBaseUrl: string; children: ReactNode }) {
+  const { othersOpen, openOthers } = useContext(ClientContext);
+  return (
+    <details
+      id="other-apps"
+      className="connect-others"
+      open={othersOpen}
+      onToggle={(event) => openOthers(event.currentTarget.open)}
+    >
+      <summary>
+        <span>
+          Other apps
+          <small>Claude Code, Cursor, Codex and more, with an API key</small>
+        </span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      {children}
+      <ClientSetup apiBaseUrl={apiBaseUrl} clients={KEY_CLIENTS} />
+    </details>
+  );
+}
+
+/** The other apps' steps, once Claude is connected. Claude's own stay folded
+ *  underneath: removing VideoLens inside Claude leaves the approval here, and
+ *  then the address is needed again. */
+export function OtherAppsFirst({ apiBaseUrl, mcpAddress }: { apiBaseUrl: string; mcpAddress: string }) {
+  return (
+    <>
+      <ClientSetup apiBaseUrl={apiBaseUrl} clients={KEY_CLIENTS} />
+      <details className="connect-others">
+        <summary>
+          <span>
+            Removed VideoLens from Claude?
+            <small>How to add it back</small>
+          </span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        <ClaudeSteps mcpAddress={mcpAddress} />
+      </details>
+    </>
   );
 }
 
@@ -160,7 +414,7 @@ function addStep(client: Client, apiBaseUrl: string): ReactNode {
         <>
           <p className="connect-text">
             Swap in the path from step 1 and run this. Leave the key placeholder as it is, so your key does not end up
-            in the terminal&apos;s history.
+            in the terminal’s history.
           </p>
           <CodeBlock label="Terminal" code={claudeCodeCommand(apiBaseUrl)} />
           <p className="connect-text">
@@ -202,7 +456,7 @@ function addStep(client: Client, apiBaseUrl: string): ReactNode {
       return (
         <>
           <p className="connect-text">
-            Most apps that run local MCP servers take these settings in a JSON file. Your app&apos;s help will say which
+            Most apps that run local MCP servers take these settings in a JSON file. Your app’s help will say which
             one. {FILL_IN}
           </p>
           <CodeBlock label="MCP settings" code={jsonConfig(apiBaseUrl, true)} />
@@ -300,14 +554,14 @@ npm install
 npm run build
 node -p "JSON.stringify(require('path').resolve('dist/index.js'))"`;
 
-export function ClientSetup({ apiBaseUrl }: { apiBaseUrl: string }) {
+export function ClientSetup({ apiBaseUrl, clients = CLIENTS }: { apiBaseUrl: string; clients?: typeof CLIENTS }) {
   const { active, choose } = useContext(ClientContext);
 
   return (
     <PillTabs
       prefix="connect"
       label="Your AI app"
-      tabs={CLIENTS}
+      tabs={clients}
       active={active}
       onChoose={choose}
       render={(client) => (

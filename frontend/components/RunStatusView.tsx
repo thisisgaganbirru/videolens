@@ -21,14 +21,11 @@ interface PipelineStep {
   /** matches the backend `stage` values exactly */
   stage: string;
   label: string;
-  /** "The run stopped while …" */
-  verb: string;
 }
 
 const DOWNLOAD_STEP: PipelineStep = {
   stage: "downloading",
   label: "Downloading",
-  verb: "downloading",
 };
 
 /* Uploads' first frame (ProgressUploadMobile.png). The bytes have already
@@ -37,13 +34,12 @@ const DOWNLOAD_STEP: PipelineStep = {
 const FILE_STEP: PipelineStep = {
   stage: "file_received",
   label: "File received",
-  verb: "receiving the file",
 };
 
 const SHARED_STEPS: PipelineStep[] = [
-  { stage: "normalizing", label: "Normalizing", verb: "normalizing" },
-  { stage: "uploading_to_gemini", label: "Uploading", verb: "uploading" },
-  { stage: "analyzing", label: "Analyzing", verb: "analyzing" },
+  { stage: "normalizing", label: "Normalizing" },
+  { stage: "uploading_to_gemini", label: "Uploading" },
+  { stage: "analyzing", label: "Analyzing" },
 ];
 
 function stepsFor(sourceKind: SourceKind): PipelineStep[] {
@@ -101,6 +97,19 @@ function mentions(error: string | null | undefined, phrase: string): boolean {
   return !!error && error.toLowerCase().includes(phrase);
 }
 
+/* 2026-12-27 (Max): a run stopped by the length limit did not break, so the
+   same link again, or the same video as a file, fails the same way. Matches
+   `duration_over_limit_message` in backend/app/domain/entitlements.py ("This
+   video is 4:46 long. The limit is 3:00. Sign in for videos up to 10:00.").
+   The server adds its last sentence only when the video would fit. If the
+   wording changes, the ordinary failed view shows. */
+const OVER_LENGTH = / long\. The limit is (\d+):(\d{2})\.( Sign in\b.* for videos up to )?/;
+
+function overLength(error: string | null | undefined): { limitSeconds: number; signInHelps: boolean } | null {
+  const match = error?.match(OVER_LENGTH);
+  return match ? { limitSeconds: Number(match[1]) * 60 + Number(match[2]), signInHelps: Boolean(match[3]) } : null;
+}
+
 function recoveryAdvice(
   stage: string | null | undefined,
   sourceKind: SourceKind,
@@ -135,6 +144,16 @@ function recoveryAdvice(
   return sourceKind === "url" ? "Try a different link." : "Try a different file.";
 }
 
+/* The line under the heading, in two parts: what is happening now, then what
+   to expect. One row on a desktop; on a phone each part starts its own row
+   (`.run-lede` in globals.css). Nothing below it may move between steps
+   (Max, 2026-12-27), so every title and `step` must fit one row at 320px
+   (about 20 and 36 characters), and every `rest` two. */
+interface Lede {
+  step: string;
+  rest: string;
+}
+
 /* Refinement 9: the heading and lede of a run in progress, by stage AND by
    what is being analyzed. It used to be "Reading your video" / "Longer files
    take more time to normalize" from queue to finish, which was wrong twice on
@@ -145,36 +164,23 @@ function progressCopy(
   stage: string | null | undefined,
   media: MediaKind | null,
   sourceKind: SourceKind
-): { title: string; lede: string } {
+): { title: string; lede: Lede } {
   const noun = media ?? (sourceKind === "url" ? "link" : "file");
-  const stay = "You can leave this open.";
+  const rest = "Usually under a minute. You can leave this open.";
   switch (stage ? (STAGE_ALIASES[stage] ?? stage) : null) {
     case "downloading":
-      return {
-        title: media ? `Downloading the ${media}` : "Downloading from the link",
-        lede: `Fetching it from the link first. ${stay}`,
-      };
+      return { title: media ? `Getting your ${media}` : "Opening your link", lede: { step: "Downloading it from the link.", rest } };
     case "normalizing":
-      return {
-        title: `Preparing your ${noun}`,
-        lede: `Longer files take more time to normalize. ${stay}`,
-      };
+      return { title: `Preparing your ${noun}`, lede: { step: "Longer files take more time here.", rest } };
     case "uploading_to_gemini":
-      return {
-        title: `Sending your ${noun} for analysis`,
-        lede: `Uploading it to Gemini, which does the analysis. ${stay}`,
-      };
+      return { title: `Sending your ${noun}`, lede: { step: "Uploading it to Gemini to analyze.", rest } };
     case "analyzing":
-      return media === "audio"
-        ? { title: "Listening to your audio", lede: `Transcribing it and writing the summary and notes. ${stay}` }
-        : media === "video"
-          ? {
-              title: "Reading your video",
-              lede: `Transcribing it, reading the text on screen, and writing the notes. ${stay}`,
-            }
-          : { title: `Analyzing your ${noun}`, lede: `Transcribing it and writing the summary and notes. ${stay}` };
+      return {
+        title: media === "video" ? "Reading your video" : `Analyzing your ${noun}`,
+        lede: { step: "Writing the transcript and notes.", rest },
+      };
     default:
-      return { title: `Analyzing your ${noun}`, lede: `This can take a minute. ${stay}` };
+      return { title: `Analyzing your ${noun}`, lede: { step: "Starting in a moment.", rest } };
   }
 }
 
@@ -185,9 +191,11 @@ const FRAME_CAPTION: Record<FrameState, string> = {
   active: "In progress",
   waiting: "Waiting",
   failed: "Stopped here",
-  lost: "Waiting for connection",
+  /* No answer, or an error from the server: the page is retrying either way.
+     Short, so the frame keeps its height at 320px. */
+  lost: "Trying again",
   /* Captions route only: the download failed but the run carried on. */
-  missed: "Couldn't download",
+  missed: "Couldn’t download",
   skipped: "Skipped",
 };
 
@@ -212,7 +220,6 @@ function stepStatus(
 
 /* The lost state when the server answered with an error (refinement 6). */
 const SERVER_TROUBLE_PILL = "Server trouble";
-const SERVER_TROUBLE_CAPTION = "Waiting for the server";
 
 const PILL: Record<"queued" | "processing" | "failed" | "lost" | "complete", string> = {
   queued: "Queued",
@@ -272,6 +279,13 @@ interface RunStatusViewProps {
   /** Failed only: the server's count proves this run did not use a free run
    *  (refinement 9, item 8). Never set on the user's own key. */
   freeRunRefunded?: boolean;
+  /** Failed only: opens sign-in. Passed only while signed out where sign-in
+   *  works; used when the video was too long and signing in would allow it. */
+  onSignIn?: () => void;
+  /** The longest video this person can run now, in seconds. Above the limit
+   *  the run was refused under (they have signed in since), trying again
+   *  makes sense. */
+  maxDurationSeconds?: number;
 }
 
 export default function RunStatusView({
@@ -296,6 +310,8 @@ export default function RunStatusView({
   onBackToHistory,
   mediaKind = null,
   freeRunRefunded = false,
+  onSignIn,
+  maxDurationSeconds = 0,
 }: RunStatusViewProps) {
   if (status === "failed" && expired) {
     return (
@@ -341,14 +357,18 @@ export default function RunStatusView({
           ? "queued"
           : "processing";
 
+  const tooLong = mode === "failed" ? overLength(error) : null;
+  const signInFirst = Boolean(tooLong?.signInHelps && onSignIn);
+  const canTryAgain = Boolean(onRetry) && (!tooLong || (!signInFirst && maxDurationSeconds > tooLong.limitSeconds));
+
   const progress = progressCopy(stage, mediaKind, sourceKind);
 
   const title =
     mode === "failed"
-      ? "That didn't work"
+      ? "That didn’t work"
       : mode === "lost"
         ? serverTrouble
-          ? "The server is having trouble"
+          ? "Server trouble"
           : "Connection lost"
         : captionsRoute
           ? "Reading the captions"
@@ -356,18 +376,16 @@ export default function RunStatusView({
             ? "In line"
             : progress.title;
 
-  const lede =
-    mode === "failed"
-      ? `${current ? `The run stopped while ${current.verb}. ` : ""}${recoveryAdvice(stage, sourceKind, error)}`
-      : mode === "lost"
-        ? serverTrouble
-          ? "It answered with an error, not a result. The page tries again on its own and picks up where it left off."
-          : "Check your network. The page reconnects on its own and picks up where it left off."
-        : mode === "queued"
-          ? "Your run is in line and starts in a moment. You can leave this open."
-          : captionsRoute
-            ? "We couldn't download the video, so we are using its captions only. Results may have less detail."
-            : progress.lede;
+  const lede: Lede =
+    mode === "lost"
+      ? serverTrouble
+        ? { step: "The server answered with an error.", rest: "The page keeps trying and picks up from here." }
+        : { step: "Check your network.", rest: "The page reconnects and picks up from here." }
+      : mode === "queued"
+        ? { step: "Your run starts in a moment.", rest: "You can leave this open." }
+        : captionsRoute
+          ? { step: "The video wouldn’t download.", rest: "Using its captions, so expect less detail." }
+          : progress.lede;
 
   /* One sentence per state change. While the connection is lost it changes
      once per failed attempt (`reconnectAttempt`), quoting that attempt's full
@@ -411,9 +429,7 @@ export default function RunStatusView({
               </span>
               <span className="frame-text">
                 <span className="frame-label">{step.label}</span>
-                <span className="frame-caption">
-                {state === "lost" && serverTrouble ? SERVER_TROUBLE_CAPTION : FRAME_CAPTION[state]}
-              </span>
+                <span className="frame-caption">{FRAME_CAPTION[state]}</span>
               </span>
               <span className="frame-icon" aria-hidden="true">
                 {state === "done" ? (
@@ -447,7 +463,7 @@ export default function RunStatusView({
               ? error || "The run stopped before it could finish."
               : serverTrouble
                 ? `The server is having trouble right now. ${countdown}`
-                : `We can't reach the server right now. ${countdown}`}
+                : `We can’t reach the server right now. ${countdown}`}
           </p>
           {/* Refinement 9 (item 8). Only when the server's re-read count is
               back to its pre-submit value. Always in the DOM on a failed run,
@@ -455,11 +471,16 @@ export default function RunStatusView({
               finishes a moment after the failure is shown). */}
           {mode === "failed" ? (
             <p className="run-refund" aria-live="polite">
-              {freeRunRefunded ? "This didn't use one of your runs." : null}
+              {freeRunRefunded ? "This didn’t use one of your runs." : null}
             </p>
           ) : null}
           <div className="run-actions">
-            {mode === "failed" && onRetry ? (
+            {signInFirst ? (
+              <button type="button" className="btn btn-ink" onClick={onSignIn}>
+                Sign in
+              </button>
+            ) : null}
+            {mode === "failed" && canTryAgain ? (
               <button
                 type="button"
                 className="btn btn-ink"
@@ -485,7 +506,11 @@ export default function RunStatusView({
               /* Lost: the run is still going on the server, so this only
                  stops this page watching it (ProgressLostWeb's own label).
                  Failed: there is nothing left to watch. */
-              <button type="button" className="btn btn-secondary" onClick={onReset}>
+              <button
+                type="button"
+                className={`btn ${tooLong && !signInFirst && !canTryAgain ? "btn-ink" : "btn-secondary"}`}
+                onClick={onReset}
+              >
                 {mode === "lost" ? "Stop watching" : "Analyze another"}
               </button>
             ) : null}
@@ -501,7 +526,21 @@ export default function RunStatusView({
       </span>
 
       <h1 className="run-title">{title}</h1>
-      <p className="run-lede">{lede}</p>
+      {mode === "failed" ? (
+        /* Where it stopped is on the strip ("Stopped here"), so this only
+           says what to do, in one row on a desktop. */
+        <p className="run-lede">
+          {tooLong
+            ? error?.includes("videos in this post")
+              ? "The videos in this post are too long."
+              : `This ${mediaKind ?? "video"} is too long.`
+            : recoveryAdvice(stage, sourceKind, error)}
+        </p>
+      ) : (
+        <p className="run-lede" data-steady="true">
+          <span>{lede.step}</span> <span>{lede.rest}</span>
+        </p>
+      )}
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {liveMessage}

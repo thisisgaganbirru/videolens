@@ -1,5 +1,7 @@
 """Saved history (docs/backend/saved-history.md): a paid account's results
-saved once on success, never for free or anonymous callers; the API side
+saved once on success, a free account's newest few (`FreeLimitTests`; every
+other test runs with the limit at 0, free saving off), never an anonymous
+caller's; the API side
 scoped to the caller's own account; the post-cancel window, its expiry and
 a resubscribe; the deletion hold, restore and the cleanup job.
 
@@ -15,7 +17,7 @@ from app.application.cleanup import AccountCleanupUseCase
 from app.application.handle_billing_webhook import HandleBillingWebhookUseCase
 from app.application.process_run import ProcessRunUseCase
 from app.application.restore_account import RestoreAccountUseCase
-from app.application.saved_history import SavedHistory, SavedHistoryQueries, encode_cursor
+from app.application.saved_history import MAX_SEARCH_TERMS, SavedHistory, SavedHistoryQueries, encode_cursor, search_terms
 from app.domain.entities import (
     ScreenTextSegment,
     AnalysisCompleteness,
@@ -60,7 +62,7 @@ def _person(account_id: str | None = ACCOUNT) -> Principal:
 class _History:
     """Billing, a run store and saved history over one clock."""
 
-    def __init__(self, *, enabled: bool = True, max_bytes: int = 2 * 1024 * 1024) -> None:
+    def __init__(self, *, enabled: bool = True, max_bytes: int = 2 * 1024 * 1024, free_limit: int = 0) -> None:
         self.clock = _Clock()
         self.billing = _Billing(enabled=enabled, clock=self.clock)
         self.runs = FakeRunRepository()
@@ -70,6 +72,7 @@ class _History:
             saved_runs=self.saved,
             plans=self.billing.plans,
             grace_days=30,
+            free_limit=free_limit,
             max_bytes=max_bytes,
             clock=self.clock,
         )
@@ -607,6 +610,138 @@ class HoldAndCleanupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.cleanup.run()).windows_started, 1)
         self.h.clock.now += timedelta(days=31)
         self.assertEqual((await self.cleanup.run()).saved_runs_removed, 1)
+
+
+class FreeLimitTests(unittest.IsolatedAsyncioTestCase):
+    """A free account keeps its newest runs (owner decision 2026-12-27), and
+    never loses what Plus saved faster than before."""
+
+    LIMIT = 3
+
+    async def asyncSetUp(self) -> None:
+        self.h = _History(free_limit=self.LIMIT)
+        self.finished = 0
+
+    async def _finish(self, count: int = 1, account_id: str | None = ACCOUNT) -> None:
+        """`count` runs finish, a minute apart: r1 is the oldest."""
+        for _ in range(count):
+            self.finished += 1
+            run_id = await self.h.finished_run(f"r{self.finished}", account_id=account_id)
+            self.h.runs.runs[run_id].created_at = self.h.clock.now + timedelta(minutes=self.finished)
+            await self.h.history.save_completed(run_id, source_url=URL)
+
+    async def _listed(self, account_id: str = ACCOUNT) -> list[str]:
+        return [item.run_id for item in (await self.h.queries.list(_person(account_id), limit=100)).items]
+
+    async def test_a_free_account_keeps_its_newest_runs(self) -> None:
+        await self._finish(2)
+        status = await self.h.history.status(ACCOUNT)
+        self.assertEqual((status.saving, status.limit, status.used, status.expires_at), (True, 3, 2, None))
+        await self._finish(3)
+        self.assertEqual(await self._listed(), ["r5", "r4", "r3"])
+        self.assertEqual((await self.h.history.status(ACCOUNT)).used, 3)
+        self.assertIsNone(await self.h.saved.expiry(ACCOUNT))
+
+    async def test_a_retried_run_removes_nothing(self) -> None:
+        await self._finish(3)
+        self.assertFalse(await self.h.history.save_completed("r3", source_url=URL))
+        self.assertEqual(await self._listed(), ["r3", "r2", "r1"])
+
+    async def test_one_account_never_displaces_another(self) -> None:
+        await self._finish(3)
+        await self._finish(4, account_id=OTHER)
+        self.assertEqual(await self._listed(), ["r3", "r2", "r1"])
+        self.assertEqual(await self._listed(OTHER), ["r7", "r6", "r5"])
+
+    async def test_an_anonymous_run_is_not_saved(self) -> None:
+        run_id = await self.h.finished_run("anon", account_id=None)
+        self.assertFalse(await self.h.history.save_completed(run_id))
+
+    async def test_plus_has_no_limit(self) -> None:
+        await self.h.subscribe()
+        await self._finish(6)
+        status = await self.h.history.status(ACCOUNT)
+        self.assertEqual((status.saving, status.limit, status.used), (True, None, None))
+        self.assertEqual(len(await self._listed()), 6)
+
+    async def test_after_plus_everything_stays_for_the_window_then_the_newest(self) -> None:
+        await self.h.subscribe()
+        await self._finish(6)
+        await self.h.subscribe("canceled")
+        await self.h.history.sync_expiry(ACCOUNT)
+        await self._finish(2)  # still saved, and nothing makes way for them
+        status = await self.h.history.status(ACCOUNT)
+        self.assertEqual((status.saving, status.limit, status.used), (True, 3, 8))
+        self.assertEqual(status.expires_at, self.h.clock.now + timedelta(days=30))
+
+        self.h.clock.now += timedelta(days=29)
+        self.assertEqual(await self.h.history.purge_expired(), 0)
+        self.h.clock.now += timedelta(days=2)
+        self.assertEqual(await self.h.history.purge_expired(), 5)
+        self.assertEqual(await self._listed(), ["r8", "r7", "r6"])
+        # An ordinary free account from here: no second window.
+        self.assertEqual(await self.h.history.arm_lapsed(), 0)
+        self.assertIsNone((await self.h.history.status(ACCOUNT)).expires_at)
+
+    async def test_a_run_finishing_before_the_end_of_plus_is_known_removes_nothing(self) -> None:
+        # No webhook and no cleanup tick yet: the first free run must not
+        # trim what Plus saved. It starts the window instead.
+        await self.h.subscribe()
+        await self._finish(6)
+        await self.h.subscribe("canceled")
+        await self._finish()
+        self.assertEqual(len(await self._listed()), 7)
+        self.assertEqual(
+            (await self.h.history.status(ACCOUNT)).expires_at, self.h.clock.now + timedelta(days=30)
+        )
+
+    async def test_a_payment_that_may_still_settle_removes_nothing(self) -> None:
+        await self.h.subscribe()
+        await self._finish(3)
+        for status in ("past_due", "incomplete"):
+            with self.subTest(status=status):
+                await self.h.subscribe(status)
+                await self._finish()
+        self.assertEqual(len(await self._listed()), 5)
+        self.assertIsNone(await self.h.saved.expiry(ACCOUNT))
+
+    async def test_with_stripe_off_a_stored_live_subscription_removes_nothing(self) -> None:
+        await self.h.subscribe()
+        await self._finish(6)
+        self.h.billing.gateway._enabled = False
+        self.h.billing.plans._directory = InMemoryAccountDirectory()  # as deployed: saving stays on
+        await self._finish()
+        self.assertEqual(len(await self._listed()), 7)
+        self.assertIsNone(await self.h.saved.expiry(ACCOUNT))
+
+    async def test_the_cleanup_leaves_ordinary_free_accounts_alone(self) -> None:
+        await self._finish(3)
+        self.assertEqual(await self.h.history.arm_lapsed(), 0)
+        self.h.clock.now += timedelta(days=400)
+        self.assertEqual(await self.h.history.purge_expired(), 0)
+        self.assertEqual(len(await self._listed()), 3)
+
+    async def test_a_restored_free_account_gets_no_window(self) -> None:
+        await self._finish(3)
+        await self.h.history.rearm_after_restore(ACCOUNT)
+        self.assertIsNone(await self.h.saved.expiry(ACCOUNT))
+
+    async def test_a_restored_lapsed_account_gets_a_fresh_window(self) -> None:
+        await self.h.subscribe()
+        await self._finish(2)
+        await self.h.subscribe("canceled")
+        await self.h.history.sync_expiry(ACCOUNT)
+        self.h.clock.now += timedelta(days=20)
+        await self.h.history.rearm_after_restore(ACCOUNT)
+        self.assertEqual(await self.h.saved.expiry(ACCOUNT), self.h.clock.now + timedelta(days=30))
+
+
+class SearchTermsTests(unittest.TestCase):
+    def test_distinct_lower_case_words_up_to_the_limit(self) -> None:
+        self.assertEqual(search_terms(None), ())
+        self.assertEqual(search_terms(" Pasta\x00RICE pasta "), ("pasta", "rice"))
+        words = [f"w{i}" for i in range(MAX_SEARCH_TERMS + 5)]
+        self.assertEqual(search_terms("w0 w0 " + " ".join(words)), tuple(words[:MAX_SEARCH_TERMS]))
 
 
 class CursorTests(unittest.TestCase):

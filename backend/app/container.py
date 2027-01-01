@@ -127,7 +127,7 @@ class Container:
             # So do the paid plan's link to Stripe and its extra runs.
             self.billing_accounts = SqlBillingAccounts(settings, self.database)
             self.extra_run_ledger = SqlExtraRunLedger(settings, self.database)
-            # A paid account's saved runs (docs/backend/saved-history.md).
+            # Accounts' saved runs (docs/backend/saved-history.md).
             self.saved_runs = SqlSavedRuns(settings, self.database)
         else:
             in_process = not settings.queue_enabled
@@ -188,6 +188,7 @@ class Container:
             saved_runs=self.saved_runs,
             plans=self.billing,
             grace_days=settings.paid_saved_runs_grace_days,
+            free_limit=settings.free_saved_runs,
             max_bytes=settings.paid_saved_run_max_bytes,
         )
         self.saved_history_queries = SavedHistoryQueries(history=self.saved_history)
@@ -258,7 +259,7 @@ class Container:
             entitlements=self.entitlements,
             long_runs=self.long_runs,
             extra_runs=self.extra_run_billing,
-            # After billing: a paid account's result is saved, once.
+            # After billing: a signed-in account's result is saved, once.
             history=self.saved_history,
             # A run that never reaches Gemini hands its daily cap unit back.
             spend_cap=self.spend_cap,
