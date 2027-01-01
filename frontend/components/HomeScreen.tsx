@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import AppNav from "@/components/AppNav";
 import { accountEntryFrom } from "@/application/useAccountEntry";
@@ -24,6 +24,7 @@ import ApiKeyPanel from "@/components/panels/ApiKeyPanel";
 import HistoryPanel from "@/components/panels/HistoryPanel";
 import VersionLogPanel from "@/components/panels/VersionLogPanel";
 import AccountPanel from "@/components/panels/AccountPanel";
+import { keepScreen, noteShellEntry, takeKeptScreen, type KeptScreen } from "@/application/keptScreen";
 import { useAnalysisRun } from "@/application/useAnalysisRun";
 import { refreshSavedHistory, useSavedHistory } from "@/application/useSavedHistory";
 import { HISTORY_LIMIT, useHistoryBoot } from "@/application/useRunHistory";
@@ -108,6 +109,7 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
     reconnecting,
     reconnectAttempt,
     lostCause,
+    finishedRunId,
     holdsSignIn,
     submit,
     retry,
@@ -344,6 +346,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
   /* Opened from the account's saved runs, rather than this browser's own
      (2026-11-14): decides which "where it is kept" line the result shows. */
   const [openedSaved, setOpenedSaved] = useState(false);
+  /* That run's summary, while it came from the account itself: this browser
+     has no copy to open it from again. */
+  const [savedSummary, setSavedSummary] = useState<SavedRunSummary | null>(null);
   const [dismissedShare, setDismissedShare] = useState<SharedUrl | null>(null);
   const liveShare = sharedUrl && sharedUrl !== dismissedShare ? sharedUrl : null;
   const formPrefill =
@@ -452,9 +457,61 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
       setFromHistory(true);
       setSample(null);
       setOpenedSaved(outcome.kind === "shown");
+      setSavedSummary(outcome.kind === "shown" ? summary : null);
     }
     return outcome;
   };
+
+  /* Back from Privacy, Terms or another page (2027-01-01): this shell is a
+     new one, so put back the finished run the last one was showing. See
+     application/keptScreen.ts. Once per mount, like `resume`, which takes a
+     run still going; a link shared in meanwhile wins. */
+  const restoreKept = useEffectEvent((kept: KeptScreen) => {
+    if (sharedUrl) return;
+    if (kept.kind === "sample") {
+      setSample({ openedWith: sharedUrl });
+      return;
+    }
+    if (kept.kind === "saved") {
+      void openSavedRun(kept.summary).then((outcome) => {
+        if (outcome.kind !== "shown") return;
+        setFromHistory(true);
+        setOpenedSaved(true);
+        setSavedSummary(kept.summary);
+      });
+      return;
+    }
+    setFromHistory(kept.fromHistory);
+    setOpenedSaved(kept.openedSaved);
+    void openRun(kept.runId);
+  });
+  useEffect(() => {
+    /* Read now, before the effect below overwrites it. */
+    const kept = takeKeptScreen();
+    if (kept) queueMicrotask(() => restoreKept(kept));
+  }, []);
+  useEffect(() => {
+    if (showingSample) keepScreen({ kind: "sample" });
+    else if (finishedRunId) keepScreen({ kind: "run", runId: finishedRunId, fromHistory, openedSaved });
+    else if (status === "complete" && savedSummary) keepScreen({ kind: "saved", summary: savedSummary });
+    else keepScreen(null);
+  }, [showingSample, finishedRunId, fromHistory, openedSaved, status, savedSummary]);
+  useEffect(() => {
+    noteShellEntry();
+  }, [activeTab]);
+
+  /* Android's Back from a run opened from History: the run is put away once
+     the list is showing, so the next Back does not bring it up again. After
+     the switch, not before it, or the empty form would flash in between. */
+  const closeOnHistory = useRef(false);
+  const closeLeftRun = useEffectEvent(startOver);
+  useEffect(() => {
+    if (!closeOnHistory.current) return;
+    closeOnHistory.current = false;
+    if (activeTab !== "history") return;
+    const timer = setTimeout(() => closeLeftRun(), 0);
+    return () => clearTimeout(timer);
+  }, [activeTab]);
 
   /* The account's list is re-read when History opens and after a run of
      this session finishes (the server has just saved it). */
@@ -901,7 +958,17 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
         showAccount={showAccount}
         /* The sample is never "from History", even when the flag is left over
            from a run that would not open. */
-        openResult={finishedRunShown ? { fromHistory: fromHistory && !showingSample, close: startOver } : null}
+        openResult={
+          finishedRunShown
+            ? {
+                fromHistory: fromHistory && !showingSample,
+                close: startOver,
+                leaving: () => {
+                  closeOnHistory.current = true;
+                },
+              }
+            : null
+        }
       />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and

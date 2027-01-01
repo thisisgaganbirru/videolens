@@ -26,6 +26,8 @@ export type OpenResult = {
   fromHistory: boolean;
   /** Back to the empty form, as "Analyze another" does. */
   close: () => void;
+  /** Back is stepping from it to the History list. */
+  leaving: () => void;
 };
 
 /**
@@ -68,6 +70,7 @@ export function useHardwareBack(
             open?.close();
             return;
           case "history-back":
+            open?.leaving();
             window.history.back();
             return;
           case "go-analyze":

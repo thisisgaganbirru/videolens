@@ -270,6 +270,9 @@ export function useAnalysisRun() {
      advice and offers to analyze it again. `againUrl` is the link to put back
      in the field, when this browser stored one. */
   const [expired, setExpired] = useState<{ againUrl: string | null; reason?: ExpiredReason } | null>(null);
+  /* The finished run on screen (2027-01-01), for `keptScreen`: null while one
+     is going, and for a saved run read from the account. */
+  const [finishedRunId, setFinishedRunId] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runIdRef = useRef<string | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -425,6 +428,7 @@ export function useAnalysisRun() {
     }
     if (run.status === "complete") {
       activeRunStore.clear();
+      setFinishedRunId(run.run_id);
       setResult(run.result);
       setCompleteness(run.completeness ?? "full");
       setSlides(readSlides(run.slides));
@@ -434,6 +438,7 @@ export function useAnalysisRun() {
     }
     if (run.status === "failed") {
       activeRunStore.clear();
+      setFinishedRunId(run.run_id);
       setError(run.error || "The analysis failed.");
       settleFreeRuns(true);
       return true;
@@ -465,6 +470,7 @@ export function useAnalysisRun() {
         setExpired(null);
         return;
       }
+      setFinishedRunId(runId);
       setError(EXPIRED_MESSAGE);
       setExpired({ againUrl: knownUrl ?? outcome.againUrl });
     },
@@ -653,6 +659,7 @@ export function useAnalysisRun() {
       activeRunStore.clear();
       setError(null);
       setExpired(null);
+      setFinishedRunId(null);
       setResult(null);
       setCompleteness("full");
       setSlides(null);
@@ -765,6 +772,7 @@ export function useAnalysisRun() {
     setRetrySource(null);
     setError(null);
     setExpired(null);
+    setFinishedRunId(null);
   }, [clearReconnect, stopTimers]);
 
   /* 2026-11-20: signing out (here, by account deletion, "Continue signed
@@ -839,6 +847,7 @@ export function useAnalysisRun() {
       setDurationSeconds(null);
       setRetrySource(null);
       setExpired(null);
+      setFinishedRunId(null);
       liveUrlRef.current = null;
       freeRunsBeforeRef.current = null;
       setFreeRunRefunded(false);
@@ -924,6 +933,7 @@ export function useAnalysisRun() {
           setSourceKind(record.source_kind === "link" ? "url" : "file");
           if (record.source_metadata) setSourceMetadata(record.source_metadata);
           setStatus(record.status);
+          setFinishedRunId(runId);
           setStage(null);
           if (record.status === "complete") {
             setResult(record.result);
@@ -1037,6 +1047,7 @@ export function useAnalysisRun() {
         setFreeRunRefunded(false);
         setLive(false);
         setRetrySource(null);
+        setFinishedRunId(null);
         setSourceName(null);
         setStage(null);
         setSourceKind(source?.source_kind === "link" ? "url" : "file");
@@ -1123,6 +1134,7 @@ export function useAnalysisRun() {
     reconnecting,
     reconnectAttempt,
     lostCause,
+    finishedRunId,
     /* 2026-11-21: whether signing in or out should wait. Only while a
        submit is on its way (it would be filed under the wrong owner) or a
        run the server has answered for is still going with no error. A run

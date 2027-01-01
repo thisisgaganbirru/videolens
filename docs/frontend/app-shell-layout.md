@@ -1217,6 +1217,17 @@ and `decideBack` has a `close-result` action between `close-dialog` and
 `history-back`: it runs `startOver`, the same as "Analyze another". A run
 opened from History still steps back to the list. A run in progress is not a
 result: Back leaves the app, as before. Browser and PWA are unchanged.
+Once Back has shown the list, the run is put away (`openResult.leaving`), so
+the next Back does not bring it up again; a dock tap to History and back still
+finds it there.
+
+**Back from another page.** Privacy, Terms and the other pages are client-side
+navigations that unmount the shell, so the result was gone on the way back.
+`application/keptScreen.ts` remembers which finished run was showing (its id,
+or the sample; no content) with the history entries the shell was on, and the
+new shell reopens it when it mounts on one of them. Opening Analyze from a
+link is a new entry and starts on a fresh form. This applies in the browser
+too, wherever the Navigation API exists. In memory only: a reload forgets it.
 
 **Minimum WebView: 108.** Measured by running the mobile export in old
 Chromium builds on Linux (69 to 114, 23 versions). Below 94 the JavaScript
@@ -1308,3 +1319,4 @@ on the update page, the Play Store links) still needs an emulator run.
 
 - 2026-12-15 · claude (dependabot overseer session) · Capacitor 9: all `@capacitor/*` to 9.x, native project migrated by hand (Gradle 9.8.2, AGP 9.4.1, SDK 37, minSdk 26, `base.archivesName` for the APK name, explicit `EdgeToEdge.enable`); see "Capacitor 9"
 - 2027-01-01 · Claude (project thread) · Android Back closes a result instead of the app; WebViews below 108 get an "update WebView" page
+- 2027-01-01 · Claude (project thread) · after the emulator run: a result survives a visit to Privacy/Terms and Back; Back from History's list no longer reopens the run just left
