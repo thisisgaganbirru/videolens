@@ -480,8 +480,9 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
      "Analyze another" does (owner, 2026-12-27). A run still going, or a link
      typed into the form, is left alone, and from another tab the click only
      switches back, so the result is still there. */
+  const finishedRunShown = activeTab === "analyze" && (runPhase === "result" || runPhase === "failed");
   const selectTab: SelectTab = (tab, options) => {
-    if (tab === "analyze" && activeTab === "analyze" && (runPhase === "result" || runPhase === "failed")) {
+    if (tab === "analyze" && finishedRunShown) {
       startOver();
       return;
     }
@@ -894,7 +895,14 @@ export default function HomeScreen({ activeTab }: { activeTab: MainTab }) {
           if (viewport) viewport.scrollTop = 0;
         }}
       />
-      <BottomTabBar activeTab={activeTab} onSelectTab={selectTab} showAccount={showAccount} />
+      <BottomTabBar
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        showAccount={showAccount}
+        /* The sample is never "from History", even when the flag is left over
+           from a run that would not open. */
+        openResult={finishedRunShown ? { fromHistory: fromHistory && !showingSample, close: startOver } : null}
+      />
 
       {/* The expired view's picker (item 7, above). Out of the tab order and
           the accessibility tree: the visible control is the button. */}

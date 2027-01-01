@@ -95,11 +95,17 @@ export function stampInAppEntry(): void {
    to Privacy/Terms (pushed entries, client-side since 2026-12-27). Back then
    reads, in order: */
 
-export type BackAction = "close-dialog" | "history-back" | "go-analyze" | "exit";
+export type BackAction = "close-dialog" | "close-result" | "history-back" | "go-analyze" | "exit";
 
 export type BackContext = {
   /** A modal (More sheet, Welcome) is open. */
   dialogOpen: boolean;
+  /** Analyze is showing a finished run (a result, the sample, a failed or
+   *  expired run) instead of the form. Not a run still going. */
+  resultOpen: boolean;
+  /** That run was opened from History, which pushed an entry: the list is
+   *  under it. */
+  resultFromHistory: boolean;
   /** The WebView has an entry to go back to. */
   canGoBack: boolean;
   /** On the tool's home: `/app`, Analyze tab. */
@@ -107,8 +113,19 @@ export type BackContext = {
 };
 
 /** Pure, so it can be unit-tested without a WebView. */
-export function decideBack({ dialogOpen, canGoBack, atRoot }: BackContext): BackAction {
+export function decideBack({
+  dialogOpen,
+  resultOpen,
+  resultFromHistory,
+  canGoBack,
+  atRoot,
+}: BackContext): BackAction {
   if (dialogOpen) return "close-dialog";
+  /* 2027-01-01: a result replaces the form without a history entry, so Back
+     used to fall through to "exit" and close the app. It goes back to the
+     form first, whatever entry is underneath; only a run opened from History
+     still steps back to the list. */
+  if (resultOpen && !(resultFromHistory && canGoBack)) return "close-result";
   if (canGoBack) return "history-back";
   if (!atRoot) return "go-analyze";
   return "exit";
