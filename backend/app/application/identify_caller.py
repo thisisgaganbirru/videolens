@@ -24,7 +24,7 @@ asks with `allow_pending_deletion=True`.
 import asyncio
 import logging
 
-from ..domain.entities import AuthMethod, Principal
+from ..domain.entities import AuthMethod, McpCaller, Principal
 from ..domain.errors import (
     AccountPendingDeletionError,
     AuthenticationError,
@@ -100,6 +100,13 @@ class IdentifyCallerUseCase:
     ) -> Principal:
         bearer = _bearer(authorization)
         secret = api_key.strip() or (bearer if looks_like_api_key(bearer) else "")
+        if not secret and looks_like_mcp_assertion(bearer):
+            caller = self._mcp.verify(bearer) if self._mcp is not None else None
+            if caller is not None:
+                # Signed by our own MCP server, whose one IP every connected
+                # person shares: neither refused nor counted by IP, or one
+                # person's removed account would lock out all the others.
+                return await self._from_mcp_caller(caller)
         if secret or bearer:
             # Before the key lookup or the token check: an IP that has sent
             # too many credentials that failed costs nothing more.
@@ -108,7 +115,8 @@ class IdentifyCallerUseCase:
                 if secret:
                     return await self.from_api_key(secret)
                 if looks_like_mcp_assertion(bearer):
-                    return await self.from_mcp_assertion(bearer)
+                    logger.info("MCP assertion rejected")
+                    raise AuthenticationError("Invalid access token.")
                 return await self.from_token(bearer, allow_pending_deletion=allow_pending_deletion)
             except AuthenticationError:
                 await self._record_failure(client_ip)
@@ -192,9 +200,8 @@ class IdentifyCallerUseCase:
             email=email or account.email,
         )
 
-    async def from_mcp_assertion(self, assertion: str) -> Principal:
-        caller = self._mcp.verify(assertion) if self._mcp is not None else None
-        if caller is None or not self._accounts.enabled:
+    async def _from_mcp_caller(self, caller: McpCaller) -> Principal:
+        if not self._accounts.enabled:
             logger.info("MCP assertion rejected")
             raise AuthenticationError("Invalid access token.")
         account = await self._accounts.resolve_account(caller.subject, caller.email)

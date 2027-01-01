@@ -179,3 +179,4 @@ The purpose is to stop casual overuse of the shared key, not to authenticate any
 - 2026-12-26 · claude (project thread) · the paid plan includes 60 runs a day (`PAID_RUNS_PER_DAY`, was 30)
 - 2026-12-27 · claude (project thread) · API key runs always count, own Gemini key or not, and never become extra runs
 - 2026-12-27 · Claude (MCP online thread) · runs through the online MCP server follow the API key rules
+- 2027-01-01 · Claude (code review fixes) · an upload cancelled mid-intake (the API restarting) hands its free run back

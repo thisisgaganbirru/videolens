@@ -19,7 +19,7 @@ Related docs: `first-run.md`, `share-intake.md`, `free-runs.md`, `results-view.m
 | Live reload | **off**: the synced `assets/capacitor.config.json` has no `server` key |
 | Test link | `https://www.instagram.com/reel/DY2POdZonwq/` |
 | Test file | a 10–20 s MP4 pushed to `/sdcard/Download/` (`ffmpeg -f lavfi -i testsrc=duration=15:size=720x1280:rate=30 -f lavfi -i sine=duration=15 -shortest test-15s.mp4`), plus an MP3 and an unsupported `.txt` |
-| Screenshots | `C:\Users\birru\AppData\Local\Temp\qa2\<case-id>-<slug>.png` |
+| Screenshots | `%TEMP%\qa2\<case-id>-<slug>.png` |
 
 ### Real-run budget
 
