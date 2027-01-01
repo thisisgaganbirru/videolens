@@ -14,7 +14,7 @@ import json
 import re
 import urllib.request
 
-from ...domain.entities import CaptionTrack, SourceMetadata
+from ...domain.entities import CaptionTrack
 from ...domain.entitlements import MediaLimits
 from ..config import Settings
 from .deadline import DownloadDeadline, run_download

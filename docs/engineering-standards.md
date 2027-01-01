@@ -841,3 +841,4 @@ Re-verify before fixing; do not treat the line numbers as authoritative.
 - 2026-11-26 · Claude (docs agent) · switch-over step 4: the hotfix block is resolved; the first promotion (2.3.1, PR #162, 8453b00) moved `main` to `production-required`, so hotfix PRs into `main` can merge again. Commit hygiene: `main` has `scripts/commit-hygiene.sh` since the 2.3.0 promotion (PR #154, 28cb9ad), so the "until the first promotion" note is resolved
 - 2026-12-26 · Claude (MCP branch agent) · the `mcp/` entries updated for its PR into `dev`: no longer parked, has tests, still no CI job or ESLint
 - 2026-12-27 · Claude (security check) · `mcp/` has a CI job
+- 2027-01-01 · Claude (code review fixes) · cloud commits use the owner's GitHub noreply address; `/openapi.json`, `/docs` and `/redoc` are served only locally; `rimraf` override raised for the glob advisories

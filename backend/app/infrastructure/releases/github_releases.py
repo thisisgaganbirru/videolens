@@ -1,8 +1,8 @@
 """Reads the app's own release history from the GitHub Releases API.
 
-This exists because the repository is private. An unauthenticated call from a
-browser 404s, and a token cannot be shipped in client-side JavaScript - the
-constraint that previously pushed this read into CI, which then had to commit
+This exists because GitHub limits unauthenticated calls to a few per hour and
+IP, and a token cannot be shipped in client-side JavaScript - the constraint
+(with the repository being private at the time) that previously pushed this read into CI, which then had to commit
 the answer back into the repo as a static file.
 
 Doing the read here instead removes that commit entirely. The token stays

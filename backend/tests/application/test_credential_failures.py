@@ -4,6 +4,7 @@ token check (AUTH_FAILURE_LIMIT_PER_IP); successful requests never count."""
 import unittest
 
 from app.application.identify_caller import IdentifyCallerUseCase
+from app.domain.entities import McpCaller
 from app.domain.errors import AuthenticationError, AuthUnavailableError, RateLimitedError
 from app.domain.policies import is_well_formed_api_key
 from app.infrastructure.config import Settings
@@ -13,6 +14,23 @@ from app.infrastructure.quota import credential_failures
 from app.infrastructure.quota.credential_failures import CredentialFailureCounter
 
 from .fakes import FakeTokenVerifier
+
+
+class FakeMcpAssertions:
+    """`vl_mcp_signed.<sub>` is genuine; anything else is refused."""
+
+    def verify(self, assertion: str):
+        prefix = "vl_mcp_signed."
+        return McpCaller(subject=assertion[len(prefix):], email=None) if assertion.startswith(prefix) else None
+
+
+class RemovedPersonAccounts(InMemoryAccountDirectory):
+    """`gone` was removed while their token was still valid."""
+
+    async def resolve_account(self, subject, email=None):
+        if subject == "gone":
+            raise AuthenticationError("Invalid access token.")
+        return await super().resolve_account(subject, email)
 
 BOGUS_KEY = "vl_live_" + "A" * 43
 
@@ -140,6 +158,38 @@ class FailedCredentialLimitTests(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaises(AuthenticationError):
             await use_case.resolve(api_key=BOGUS_KEY, client_ip="203.0.113.1")
+
+    def _with_mcp(self) -> IdentifyCallerUseCase:
+        return IdentifyCallerUseCase(
+            accounts=RemovedPersonAccounts(),
+            api_keys=self.api_keys,
+            verifier=self.verifier,
+            allow_anonymous=True,
+            failures=self.counter,
+            mcp=FakeMcpAssertions(),
+        )
+
+    @staticmethod
+    async def _call_as(use_case: IdentifyCallerUseCase, kind: str, subject: str):
+        # Put together here so secret scanners don't take it for a real token.
+        assertion = ".".join((f"vl_mcp_{kind}", subject))
+        return await use_case.resolve(authorization=f"Bearer {assertion}", client_ip="203.0.113.9")
+
+    async def test_one_removed_person_does_not_lock_out_the_mcp_server(self) -> None:
+        use_case = self._with_mcp()
+        for _ in range(5):
+            with self.assertRaises(AuthenticationError):
+                await self._call_as(use_case, "signed", "gone")
+        other = await self._call_as(use_case, "signed", "user-123")
+        self.assertTrue(other.authenticated)
+
+    async def test_forged_mcp_assertions_still_count(self) -> None:
+        use_case = self._with_mcp()
+        for _ in range(3):
+            with self.assertRaises(AuthenticationError):
+                await self._call_as(use_case, "forged", "x")
+        with self.assertRaises(RateLimitedError):
+            await self._call_as(use_case, "forged", "x")
 
 
 class KeyFormatTests(unittest.TestCase):
