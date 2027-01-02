@@ -554,6 +554,13 @@ A base-digest bump was not used because no newer `node:24-alpine` digest
 could be confirmed to carry r32. No `.grype.yaml` entry. The backend
 (`python:3.13-slim`, Debian) has no busybox and was not affected.
 
+On 2026-12-18 the nightly scan of `main` started failing the frontend image on
+the Node binary in the base image (issue #196): `node` 24.22.3,
+CVE-2026-143941, CVE-2026-143942, CVE-2026-143943 and CVE-2026-143948, all
+High, fixed in 24.24.0. Fixed on 2026-12-26 by moving the `node:24-alpine`
+digest to `sha256:deb5d667...` (built 2026-12-16; the image config's
+`NODE_VERSION` reads 24.24.0 on linux/amd64 and arm64). No `.grype.yaml` entry.
+
 ### Runtime versions
 
 **Policy: pin the newest LTS major, never `latest`.** Current: **Node 24**,
@@ -1003,3 +1010,9 @@ require the aggregate checks (`dev-required` on `dev`, `production-required` on
 - 2026-11-26 · Claude (apk-supabase-config agent) · APKs had sign-in off: the Android sync step passed only `NEXT_PUBLIC_API_BASE_URL`. `reusable-android-checks.yml` takes `supabase_url` and `supabase_publishable_key` (literal per lane in both callers, like `api_base_url`), validates them before checkout for `upload_apk`/`dev_artifact` (https `*.supabase.co`, `sb_publishable_` only) and checks after the sync that the host is in the export JS and the origin in `out/index.html`'s CSP; section renamed "The APK's build-time configuration"; stale "dev callers omit api_base_url" text corrected
 - 2026-11-26 · Claude (docs agent) · Required checks: switch-over recorded as complete; the first promotion (2.3.1, PR #162) moved `main`'s tree to `production-required`, so hotfix PRs into `main` can merge again. Hygiene row: `main` has `scripts/commit-hygiene.sh` since the 2.3.0 promotion (PR #154), so the own-copy fallback note is resolved
 - 2026-12-03 · infra agent · cleared the PR #173 `security / frontend` failure (CVE-2026-140044, High, busybox/busybox-binsh/ssl_client 1.37.0-r31) with `>=1.37.0-r32` floors for all three in the frontend `runner` stage beside openssl/zlib; Alpine 3.24 main serves r32 on x86_64 and aarch64; no `.grype.yaml` entry; backend (Debian slim) unaffected
+- 2026-12-15 · claude (dependabot overseer session) · took the held Dependabot PRs in one branch: #186's pip group (fastapi 0.165.2, uvicorn 0.55.0, pydantic-settings 2.16.4, google-genai 3.7.0, yt-dlp 2026.12.6, boto3 1.44.19, sqlalchemy 2.1.10; transitive botocore 1.44.23) in a hand-regenerated, marker-preserving `requirements.txt` (uv `--universal`, exact versions via `-P`; five-for-five on pip PRs losing the markers), and Capacitor 9 (#190-#193, which could not install separately); `setup-android` now installs `platforms;android-37.0`. Android details in `frontend/app-shell-layout.md`, "Capacitor 9"
+- 2026-12-29 · claude (dependabot overseer session) · same branch brought up to dev: the pip part now takes #220's group instead of #186's (fastapi 0.168.3, uvicorn 0.58.0, python-multipart 0.0.37, google-genai 3.12.0, yt-dlp 2026.12.12, boto3 1.45.5, stripe 17.2.0, pydantic-settings 2.16.4, sqlalchemy 2.1.10), markers kept; npm lock rebuilt from dev's with Capacitor 9.2.1 and #227's `@capacitor/filesystem` 9.0.0
+- 2026-12-26 · Claude (error review thread) · moved the frontend `node:24-alpine` digest to Node 24.24.0, clearing the four High Node CVEs in issue #196 that would have blocked the next promotion
+- 2026-12-27 · Claude (security check) · `mcp` job added to `reusable-application-checks.yml` (build, tests, `npm audit` at high: advisory into `dev`, enforced into `main`), an `mcp` path filter in the dev lane, and an npm Dependabot entry for `/mcp`
+- 2026-12-27 · Claude (security check) · cleared the 14 frontend `npm audit` findings (1 critical, 8 high, 5 moderate, all build-time): `overrides` minimatch 11.0.28 and postcss-selector-parser 6.1.6; in the lock file cross-spawn 7.1.2, semver 6.3.2/7.8.6, glob 14.0.9, typescript-eslint 8.77.0, and `@capacitor/cli` 8.7.2, the first 8.x line on tar 8 (no tar 7 is fixed). Regenerate this lock with npm 11 (Node 24): npm 10 drops its `libc` fields
+- 2026-12-27 · Claude (MCP online thread) · `mcp/Dockerfile` (the online MCP server): Node pin check in the `mcp` job and a Docker Dependabot entry; not in the Grype scan or the GHCR publish

@@ -7,6 +7,9 @@ from starlette.testclient import TestClient
 from app.container import container
 from app.domain.entities import (
     Run,
+    RunImage,
+    RunMedia,
+    RunMediaKind,
     RunStatus,
     SlideKind,
     SlideVisual,
@@ -185,6 +188,53 @@ class RunRouteTests(unittest.TestCase):
         self.assertNotIn("thumbnail", item)
         self.assertEqual((item["width"], item["height"]), (1920, 1080))
         self.assertEqual(item["orientation"], "landscape")
+
+
+class RunMediaRouteTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+
+    def _get(self, run: Run, media: RunMedia | None) -> dict:
+        with patch.object(container.get_run_media_use_case, "execute", AsyncMock(return_value=(run, media))):
+            response = self.client.get(f"/api/runs/{run.run_id}/media", headers=HEADERS)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_returns_the_frames_with_their_times(self) -> None:
+        media = RunMedia(
+            kind=RunMediaKind.FRAMES,
+            images=[RunImage(index=1, kind=SlideKind.VIDEO, at_seconds=4.8, image="data:image/jpeg;base64,AA==")],
+        )
+        self.assertEqual(
+            self._get(LINK_RUN, media),
+            {
+                "run_id": "link-1",
+                "status": "complete",
+                "kind": "frames",
+                "images": [
+                    {"index": 1, "kind": "video", "at_seconds": 4.8, "image": "data:image/jpeg;base64,AA=="}
+                ],
+            },
+        )
+
+    def test_no_pictures_is_an_empty_list_with_the_status(self) -> None:
+        self.assertEqual(
+            self._get(FILE_RUN, None), {"run_id": "file-1", "status": "processing", "kind": None, "images": []}
+        )
+
+    def test_an_unknown_run_is_404_and_no_identity_is_400(self) -> None:
+        self.assertEqual(self.client.get("/api/runs/nope/media", headers=HEADERS).status_code, 404)
+        self.assertEqual(self.client.get("/api/runs/nope/media").status_code, 400)
+
+    def test_creating_a_run_passes_the_request_for_pictures_on(self) -> None:
+        for form, expected in (({}, False), ({"include_media": "true"}, True)):
+            with self.subTest(form=form), patch.object(
+                container.create_run_use_case, "execute", AsyncMock(return_value=LINK_RUN)
+            ) as execute:
+                self.client.post(
+                    "/api/runs", data={"url": "https://x.test/v.mp4", "accept_terms": "true", **form}, headers=HEADERS
+                )
+                self.assertIs(execute.await_args.kwargs["include_media"], expected)
 
 
 class RunUsageRouteTests(unittest.TestCase):

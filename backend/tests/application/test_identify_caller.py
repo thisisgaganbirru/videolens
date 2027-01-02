@@ -1,14 +1,21 @@
 import unittest
+from datetime import datetime, timezone
 
 from app.application.identify_caller import IdentifyCallerUseCase
-from app.domain.entities import AuthMethod
-from app.domain.errors import AuthenticationError, AuthNotConfiguredError, ClientIdInvalidError
+from app.domain.entities import AuthMethod, McpCaller
+from app.domain.errors import AccountPendingDeletionError, AuthenticationError, AuthNotConfiguredError, ClientIdInvalidError
 from app.infrastructure.persistence.account_directory import InMemoryAccountDirectory
 from app.infrastructure.persistence.api_key_repository import InMemoryApiKeyRepository
 
 from .fakes import FakeTokenVerifier
 
 CLIENT_ID = "client-0123456789abcdef"
+
+
+class HeldAccounts(InMemoryAccountDirectory):
+    async def resolve_account(self, external_id, email=None):
+        account = await super().resolve_account(external_id, email)
+        return account.model_copy(update={"purge_at": datetime.now(timezone.utc)})
 
 
 class IdentifyCallerTests(unittest.IsolatedAsyncioTestCase):
@@ -50,6 +57,14 @@ class IdentifyCallerTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(client_id=client_id), self.assertRaises(ClientIdInvalidError):
                 await self._use_case().resolve(client_id=client_id)
 
+    async def test_an_mcp_server_without_an_api_key_is_told_to_add_one(self) -> None:
+        mcp = "mcp:0b0e6a3e-1111-4222-8333-444455556666"
+        with self.assertRaises(AuthenticationError) as caught:
+            await self._use_case().resolve(client_id=mcp)
+        self.assertIn("VIDEOLENS_API_KEY", str(caught.exception))
+        secret, _, _ = await self._issue_key()
+        self.assertTrue((await self._use_case().resolve(api_key=secret, client_id=mcp)).authenticated)
+
     async def test_anonymous_refused_when_the_deployment_disallows_it(self) -> None:
         with self.assertRaises(AuthenticationError):
             await self._use_case(allow_anonymous=False).resolve(client_id=CLIENT_ID)
@@ -61,6 +76,50 @@ class IdentifyCallerTests(unittest.IsolatedAsyncioTestCase):
     async def test_an_empty_bearer_is_treated_as_no_credential(self) -> None:
         principal = await self._use_case().resolve(authorization="Bearer   ", client_id=CLIENT_ID)
         self.assertIs(principal.method, AuthMethod.ANONYMOUS)
+
+    # -- the online MCP server -------------------------------------------
+
+    def _mcp_use_case(self, accounts=None) -> IdentifyCallerUseCase:
+        class Assertions:
+            def verify(self, assertion: str) -> McpCaller | None:
+                subject = assertion.removeprefix("vl_mcp_")
+                return None if subject == "forged" else McpCaller(subject=subject)
+
+        return IdentifyCallerUseCase(
+            accounts=accounts or self.accounts, api_keys=self.api_keys, verifier=self.verifier,
+            allow_anonymous=True, mcp=Assertions(),
+        )
+
+    async def test_the_mcp_server_acts_for_exactly_the_account_it_names(self) -> None:
+        use_case = self._mcp_use_case()
+        one = await use_case.resolve(authorization="Bearer vl_mcp_user-123")
+        two = await use_case.resolve(authorization="Bearer vl_mcp_user-456")
+        person = await use_case.resolve(authorization="Bearer eyJhbGciOi.x.y")
+
+        self.assertIs(one.method, AuthMethod.MCP)
+        self.assertEqual(one.account_id, person.account_id)
+        self.assertEqual(one.owner_id, f"mcp:{person.account_id}")
+        self.assertNotEqual(one.owner_id, two.owner_id)
+        self.assertNotEqual(one.account_id, two.account_id)
+        # The app's own tokens never reach the assertion check, or the reverse.
+        self.assertEqual(self.verifier.tokens, ["eyJhbGciOi.x.y"])
+
+    async def test_a_forged_assertion_is_refused_never_anonymous(self) -> None:
+        for use_case in (self._mcp_use_case(), self._use_case()):
+            with self.assertRaises(AuthenticationError):
+                await use_case.resolve(authorization="Bearer vl_mcp_forged", client_id=CLIENT_ID)
+
+    async def test_the_mcp_server_is_refused_for_an_account_being_deleted(self) -> None:
+        accounts = HeldAccounts()
+        with self.assertRaises(AccountPendingDeletionError):
+            await self._mcp_use_case(accounts).resolve(authorization="Bearer vl_mcp_user-123")
+
+    async def test_a_token_issued_to_a_connected_app_is_not_a_session(self) -> None:
+        """It names the same person and is signed by the same project, but
+        here it could delete the account and be billed."""
+        self.verifier = FakeTokenVerifier({"sub": "user-123", "role": "authenticated", "client_id": "claude"})
+        with self.assertRaises(AuthenticationError):
+            await self._use_case().resolve(authorization="Bearer eyJhbGciOi.x.y", client_id=CLIENT_ID)
 
     # -- identity-provider token -----------------------------------------
 

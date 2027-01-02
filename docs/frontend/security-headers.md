@@ -163,3 +163,5 @@ those start fresh.
 - 2026-11-14 · frontend agent · one more pre-paint snippet, `SESSION_INIT_SCRIPT` (stamps `data-session` from the stored-session key's presence); hashed by the build, no CSP change
 - 2026-11-14 · frontend agent · one more pre-paint snippet, `LAYOUT_HINTS_INIT_SCRIPT` (`data-runs-spent`, `data-plan-paid` from localStorage presence/expiry), appended to the same inline script; hash confirmed in `out/app.html`, no CSP change
 - 2026-11-26 · Claude (apk-supabase-config agent) · the CI mobile export now gets `NEXT_PUBLIC_SUPABASE_URL`, so its meta `connect-src` carries the Supabase origin (checked in CI against `out/index.html`); confirmed locally: `connect-src 'self' https://videolens-backend-dev.up.railway.app https://pjekwwiaocywdbwqgtgl.supabase.co`
+- 2026-12-27 · frontend agent · pre-paint order changed (session stamp now before the landing redirect, which reads `data-session`); same single inline script, its hash comes from the build, no CSP change
+- 2027-01-01 · Claude (project thread) · inline script hashes ignore CRLF line endings, as the browser does; a Windows checkout of `native/update-webview.html` had its script blocked

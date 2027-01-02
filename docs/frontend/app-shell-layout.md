@@ -10,6 +10,7 @@ shells").
 - `frontend/components/HomeScreen.tsx` — the shell for one tab: nav band, active view, footer band. Takes the tab as a prop; `RoutedHomeScreen` (same file) is the variant that reads it from the URL. Also the single caller of `useCapabilities()` — see `capability-reporting.md`.
 - `frontend/components/AppNav.tsx` — the top bar as one component: brand, the four tab links (desktop, web shell), theme toggle, phone hamburger + full-screen menu panel. Exports `TAB_LABEL`. Rendered by `HomeScreen`, `LegalShell` and `/offline`.
 - `frontend/components/SiteFooter.tsx` — the web shell's footer (one copy; was three).
+- `frontend/components/RouteLink.tsx` — the link to another page: client-side (`next/link`, no prefetch), plain `<a>` on /offline only (2026-12-27).
 - `frontend/components/BottomTabBar.tsx` — the installed-app dock: Analyze, History, Account (only when sign-in is available, 2026-11-14), More. Owns the More sheet's open state.
 - `frontend/components/MoreSheet.tsx` — the More `<dialog>`; contents are `MORE_SHEET_GROUPS` (data).
 - `frontend/components/shell.ts` — `ShellMode`, `SHELL_STORAGE_KEY`; `navClick.ts` — `isPlainLeftClick` shared by every nav.
@@ -19,14 +20,27 @@ shells").
 - `frontend/app/layout.tsx` — `<html>`/`<body>`, the pre-paint theme script, and the `.viewport` flex column the shell sits in.
 - `frontend/app/tokens.css` — palette, type, space, shape, motion tokens.
 - `frontend/app/globals.css` — the shared class vocabulary (`.shell`, `.nav`, `.nav-tab`, `.view-scroll`, `.view-head`/`.view-title`, …).
-- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the installed app's "‹ Back" link above the title of API key, Releases, Privacy and Terms, and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
+- `frontend/components/AppBackLink.tsx` + `frontend/application/backNavigation.ts` — the "‹ Back" link above the title of Account (installed app) and Privacy, Terms, Contact, Releases, Gemini key (every shell), and the "is the previous entry in-app?" check behind it. See "App-shell Back link".
 
 ## Structure
 
-The shell is **locked to exactly one viewport** — `100dvh`, `overflow: clip`,
-as a flex chain: nav band → active view (`flex: 1`) → footer band. Heights are
-*measured* through that chain, never computed by subtracting a guessed constant
-from `100vh`.
+**Since 2026-12-27 the page scrolls and the footer ends it, at every width**
+(owner: the footer should not stick). `body` is one viewport (`100dvh`,
+`overflow: clip`) and `.viewport` inside it is the scroller. The top bar is
+sticky; the active view grows (`flex: 1 0 auto`), so on a short page the footer
+is on the window's bottom edge. `HomeScreen` puts `.viewport` back at the top
+on a tab switch, because it outlives the views.
+
+The one exception is the installed app where it has the dock (`max-width:
+37.5rem` or `max-height: 31.25rem`): there the shell is one measured frame and
+the view between the top bar and the dock is the scroller.
+
+`.viewport` is `container-type: size`, and `.shell` sets two lengths from it:
+`--nav-band` (the desktop bar, its hairline and the safe area) and
+`--frame-band` (the window under the bar). The home page's full-screen sections
+use `--frame-band`; Analyze centres in it less the footer's 57px, so its card
+is where it was. Older notes below that call a view "the scroller" from 32rem,
+or the footer fixed, describe the layout before this change.
 
 Two height traps worth knowing, both hit for real during the mockup work:
 
@@ -56,7 +70,7 @@ tinted `.results` surface. Phase 2 rebuilt all three states (intake two-column
 card + "What you get", progress filmstrip, results source column + card); see
 `upload-form.md`, `run-status-pipeline.md`, `results-view.md`.
 
-**Analyze scrolling (Phase 2).** At ≥ 32rem the whole `section[data-view="analyze"]`
+**Analyze scrolling (Phase 2; replaced 2026-12-27, see "Structure").** At ≥ 32rem the whole `section[data-view="analyze"]`
 is the scroller (`overflow-y: auto`) and is full-bleed — `margin-inline: calc((100% - 100cqi) / 2)`
 with matching padding — so its scrollbar sits on the window edge, not inside
 the gutter. `HomeScreen` no longer sets `data-frame`; the section scrolls only
@@ -65,11 +79,14 @@ when its content is taller than the band (measured: Main at 1280×989 is
 `.viewport` scrolls, as before. The footer band at ≥ 32rem reaches back through
 the shell's bottom gutter (`margin-bottom: -max(1rem, safe-bottom)`), so it sits
 on the window's bottom edge as drawn (y 932 at 1280×989, same as Main.png).
-History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** every view section is `<section class="view-scroll">` — Analyze, History, API key, Releases on `/`, plus `/privacy`, `/terms` and `/offline` — and the three scroller rules in `globals.css` target `.shell > section.view-scroll` instead of listing `data-view`s. `data-frame="fixed"` is no longer set by any route (its CSS remains, unused). The Terminal-era panel frame — `.tab-view`, `.surface`, `.pane`, `.home-center`, `.legal-doc`, `.legal-body`, `.page-title` — is deleted. `.col-label`/`.card-label` survive only for the dev preview harnesses. A new view: render `main.view-scroll` (a `section` until refinement 6), then a centred column (`.key-page`/`.releases`/`.legal-page` share one 43.5rem rule) with a `.view-head` (`h1.view-title` + `.view-lede`).
+History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** every view section is `<section class="view-scroll">` — Analyze, History, API key, Releases on `/`, plus `/privacy`, `/terms` and `/offline` — and the three scroller rules in `globals.css` target `.shell > section.view-scroll` instead of listing `data-view`s. `data-frame="fixed"` is no longer set by any route (its CSS remains, unused). The Terminal-era panel frame — `.tab-view`, `.surface`, `.pane`, `.home-center`, `.legal-doc`, `.legal-body`, `.page-title` — is deleted. `.col-label`/`.card-label` survive only for the dev preview harnesses. A new view: render `main.view-scroll` (a `section` until refinement 6), then a centred column (`.key-page` is 43.5rem; `.releases` and `.legal-page` run the full content width) with a `.view-head` (`h1.view-title` + `.view-lede`).
 De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
-**Footer** is a compact bar — "VideoLens AI" left, underlined Privacy/Terms right, full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+**Footer** is a compact bar — "© <year> VideoLens AI" left (`useCopyrightYear`: the build's year in the HTML, the reader's own after hydration if later; no "All rights reserved", because the code is AGPL-3.0), Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+It **ends the page and scrolls with it** at every width (2026-12-27, owner; phones first, desktop the same day). On a page shorter than the window it is on the bottom edge.
+
+**MCP** is in the menu, not the footer (owner, 2026-12-27): last of the inline links and before the Account row in the phone menu, signed in or out. It is a page (`/mcp`), not a tab, so `AppNav` draws it as a `RouteLink` and `/mcp` marks it current with the `mcp` prop. The dock and the More sheet do not list it.
 
 ## Responsive model
 
@@ -101,7 +118,7 @@ renders **both** chromes; CSS shows one.
 | Top bar | brand · tab links (≥ 48rem) · theme · Account button (≥ 48rem, when sign-in is offered) · hamburger (< 48rem) | ≤ 37.5rem: brand · theme only. Wider: same as web (links ≥ 48rem, hamburger between) |
 | Phone menu | `.menu-panel`, sibling of `.nav-wrap`, full-width 60px cards; hides the content section while open | none at ≤ 37.5rem |
 | Bottom | `SiteFooter` | ≤ 37.5rem: `BottomTabBar` (fixed dock, inset by `--page-gutter`/safe areas), no footer. Wider: `SiteFooter`, same as web |
-| Privacy / Terms | footer | ≤ 37.5rem: More sheet rows. Wider: the footer (owner decision 2026-11-01; not added to the top-bar menu) |
+| Privacy / Terms / Contact | footer | ≤ 37.5rem: More sheet rows. Wider: the footer (owner decision 2026-11-01; not added to the top-bar menu) |
 
 **Phone-only dock (Phase 2).** The bottom tab bar, the More sheet and the
 content's dock clearance all live inside `@media (max-width: 37.5rem)`, and
@@ -121,12 +138,12 @@ confined to the phone-width app shell: the rule is "same chrome on every route
 
 - **Content never sits under the dock.** *(Refinement 1: the dock is now `position: sticky` in flow at the end of `.shell`, not `position: fixed`, so the shell's old bottom padding is 0 and the scroller simply ends where the dock begins.)* See "Refinement 1" below.
 - **Top bar is sticky, full-bleed.** `.viewport` is `container-type: inline-size`; `.nav-wrap` and `.page-end` break out of the shell's gutter with `margin-inline: calc((100% - 100cqi) / 2)` + matching padding — full width without `100vw` (which counts the scrollbar and causes horizontal scroll).
-- **More sheet** is a native modal `<dialog>` opened with `showModal()`: top layer, inert page, Escape via `cancel`, `::backdrop` click closes (dialog has no own padding, so only a backdrop click targets the element), focus returns to More on every close path. Add rows by editing `MORE_SHEET_GROUPS` — three row kinds: `tab` (in-place nav on `/`), `route` (plain `<a>`, works from `/offline`), `theme` (a System/Light/Dark radio group since refinement 4, THM-01; see "Refinement 13" for how it fits at large text).
+- **More sheet** is a native modal `<dialog>` opened with `showModal()`: top layer, inert page, Escape via `cancel`, `::backdrop` click closes (dialog has no own padding, so only a backdrop click targets the element), focus returns to More on every close path. Add rows by editing `MORE_SHEET_GROUPS` — three row kinds: `tab` (in-place nav on `/`), `route` (a client-side `RouteLink` since 2026-12-27; plain `<a>` only on `/offline`, through `plainLinks`), `theme` (a System/Light/Dark radio group since refinement 4, THM-01; see "Refinement 13" for how it fits at large text).
 - **Cascade-layer trap.** The responsive `@media` blocks in `globals.css` are *unlayered*, so they beat anything in `@layer components` regardless of specificity. The ≥ 48rem `.nav-links { display: flex }` is therefore written `:root:not([data-shell="app"]) .nav-links` — unscoped, it would resurrect the links in app mode. Any new unlayered responsive rule touching chrome needs the same guard.
 
 ### App-shell Back link (2026-11-01)
 
-**Refinement 10:** Privacy and Terms now show the link in the web shell too (`<AppBackLink everywhere />`); API key and Releases stay app-only. See `legal-offline-routes.md`.
+**Refinement 10:** Privacy and Terms now show the link in the web shell too (`<AppBackLink everywhere />`); Gemini key joined them on 2026-12-27, being out of the menu too. Releases joined them on 2026-12-27 (owner), once the footer became its way in; its footer link pushes a history entry on Android too, so Back returns to the view it was opened from. See `legal-offline-routes.md`.
 
 The Phase 4 crumb/back bar stays **removed in the web shell** (desktop and
 phone browser). In the **app shell only** (`html[data-shell="app"]`), API key,
@@ -135,8 +152,8 @@ Releases, Privacy and Terms carry a small `‹ Back` link (`.app-back`,
 and iOS standalone has no back button.
 
 - **Visibility is CSS.** `.app-back` is `display: none`; `:root[data-shell="app"] .app-back` is `inline-flex`. Same layer (`components`), no media query, so it shows at every app width (an iPad in standalone has no back button either). `data-shell` is stamped pre-paint, so no flash; `display: none` keeps it out of the tab order and the accessibility tree in the web shell (measured: 0 `link "Back"` in phone web and 1366, 1 in app).
-- **Look.** Lucide `ChevronLeft` + "Back", Hanken 15px/500, `--color-muted`, ink on hover/active/focus, 2px `--color-focus` ring (`outline-offset: 0`, `--radius-control`). The 44px target is padding pulled out with negative margins (12px up into the column's top padding, 6px left so the chevron sits on the title's edge), so the title moves down only ~32px: measured at 390×844 app, title top 132 vs 100 in the web shell; link box 69×44.
-- **Behaviour** (`application/backNavigation.ts` → `hasInAppPrevious()`). A real `<Link href="/">` (middle-click / copy link = Analyze). Plain left-click: if the previous history entry is in-app → `history.back()` (returns to the view the user came from: a tab on `/` or a legal route); else on `/` → `goToMainTab("analyze")` (push, like any tab switch); else (legal route opened cold) the link navigates to `/`. "In-app previous" is, in order: Navigation API `navigation.currentEntry.index > 0` (same-origin entries only); else the `videolensInApp` marker `goToMainTab` now writes into every entry it pushes (Next's patched `pushState` keeps its own `__NA`/tree keys beside it — measured); else a same-origin `document.referrer` (Privacy/Terms are document navigations from the More sheet's plain `<a>`).
+- **Look (2026-12-27, owner: "squeezed", floating under the nav, then "stuck to the title").** Lucide `ChevronLeft` at 20px + "Back", Hanken 16px/500, `--color-ink-2`; 8px between the chevron's stroke and the word; the chevron's visible stroke (8 of its 24 units in) on the logo's and title's left edge, not its box. Privacy, Terms and Contact, and Gemini key and Releases in the installed app, start 1.25rem under the nav, so the word is 24px below the nav's line; below the link a positive margin (`--app-back-after`, 0.5rem; 0.125rem under 48rem, where the title is smaller) puts the word 27-28px above the title's capitals on desktop and 20-21px on phones, measured from screenshot pixels at 1440, 1024, 768 and 390, light and dark, web and installed shell (Account, Gemini key, Releases, Privacy). Target 73x44, no overflow. Earlier look, superseded: Lucide `ChevronLeft` + "Back", Hanken 15px/500, `--color-muted`, ink on hover/active/focus, 2px `--color-focus` ring (`outline-offset: 0`, `--radius-control`). The 44px target is padding pulled out with negative margins (12px up into the column's top padding, 6px left so the chevron sits on the title's edge), so the title moves down only ~32px: measured at 390×844 app, title top 132 vs 100 in the web shell; link box 69×44.
+- **Behaviour** (`application/backNavigation.ts` → `hasInAppPrevious()`). A real `<Link href="/">` (middle-click / copy link = Analyze). Plain left-click: if the previous history entry is in-app → `history.back()` (returns to the view the user came from: a tab on `/` or a legal route); else on `/` → `goToMainTab("analyze")` (push, like any tab switch); else (legal route opened cold) the link navigates to `/`. "In-app previous" is, in order: Navigation API `navigation.currentEntry.index > 0` (same-origin entries only); else the `videolensInApp` marker `goToMainTab` now writes into every entry it pushes (Next's patched `pushState` keeps its own `__NA`/tree keys beside it — measured); else a same-origin `document.referrer` (for a page reached by a document load). Since 2026-12-27 the sheet rows, the footer and the text links to Privacy/Terms are client-side, which keeps the old referrer, so `RouteLink` and `AppBackLink` put the marker on those entries instead (see "Page links without a reload").
 - **Measured** (Playwright, mocked `/api`, app shell 390×844), with and without the Navigation API (`window.navigation` shadowed to `undefined`): Analyze → More → API key → Back = `/` Analyze; History → More → Releases → Back = `/?view=history`; History → More → Privacy → Back = `/?view=history`; Analyze → More → Terms → Back = `/`; cold `/?view=api-key`, `/?view=releases`, `/privacy`, `/terms` → Back = `/` Analyze. 16/16 pass.
 - **Not covered:** a tab view reached by a *Next router* navigation (e.g. the More sheet's API key row tapped on `/privacy`) on a browser **without** the Navigation API has no marker and no useful referrer, so Back goes to Analyze instead of the legal page. Chromium and Safari 26+ take the Navigation API path and are unaffected.
 
@@ -531,8 +548,8 @@ with `THEME_COLOR[theme]`.
   negative `margin-bottom` matching its `padding-bottom` (`globals.css`,
   mobile-first block), reaching back into the gutter `.shell` already reserves
   instead of stacking a second one; the padding itself stays, since it's what
-  carries `.page-end`'s `--color-paper` fill to the bottom edge while the
-  footer is mid-scroll. The one-viewport scroll model is unchanged — this only
+  carries `.page-end`'s `--color-paper` fill down through the safe area (the
+  footer is no longer sticky on phones since 2026-12-27). The one-viewport scroll model is unchanged — this only
   moves where the footer rests. All four routes now agree at y=800.1 at
   390x844; see `legal-offline-routes.md` § "The footer's 16px offset between
   `flow` and `fixed` — fixed" for the full measurement.
@@ -954,13 +971,26 @@ dark. `verify_reach.py` covers the reachability notice (32/32).
 ## Document titles (UX fix spec, 2026-11-14)
 
 `application/useDocumentTitle.ts` sets `document.title` in an effect to
-`<label> · <suffix>`; the suffix is the prerendered title's last " · " part
-(the site name), read once. `HomeScreen` labels: Analyze idle "Analyze a
+`<label> · VideoLens AI` (`SITE_NAME`; since 2026-12-27 no longer read off
+the current title, see "Tab title kept"). `HomeScreen` labels: Analyze idle "Analyze a
 video", queued/processing/lost "Analyzing", failed "Run failed", expired "Run
 expired", result the result title (or "Result"); "History", "Gemini key",
 "Releases", "Account". No render-time DOM read, no localStorage.
 
 ## Phone menu order (UX fix spec 6.1, 2026-11-14)
+
+**2026-12-27 (owner): Gemini key is not in the menu**, top bar or phone.
+It is reached from Account, and signed out from the link under the Analyze
+card.
+
+**2026-12-27 (owner): Releases is not in the menu either**, "not something a
+user needs". It is a footer link after MCP on every page with a footer.
+`navTabs` leaves both out (`OFF_MENU`), so the bar reads Analyze, History and
+the phone menu Analyze, History, Account; `MENU_ORDER` and
+`.menu-item--minor-first` are gone. The views, their addresses and the More
+sheet rows in the installed app are unchanged. On `/app` the footer link
+switches in place (`onSelectReleases`), elsewhere it is a client-side link.
+The list below is the earlier one.
 
 - `.menu-panel` rows are picked from `navTabs(showAccount)` in the order
   Analyze, History, Account (when offered), Gemini key, Releases (`menuTabs` in
@@ -1004,6 +1034,227 @@ check ends the loop its own write starts. Plain DOM in an effect: the same
 in the web build and the static export, and no inline script, so nothing
 for the CSP. The disconnect on unmount drops any pending record, so another
 route's title is left alone.
+
+**Freeze fixed (2026-12-27).** Going from `/privacy`, `/contact` or `/terms`
+into `/app` on a slow phone could freeze the tab for good. The site name was
+read off `document.title`, which can be empty during that move, so the
+wanted title ended in " · ". A title reads back trimmed, the equality check
+never passed, and the observer rewrote it without end. The name now comes
+from `SITE_NAME`, and the check compares with what `document.title` read back
+after the last write, so no title can start that loop. Checks:
+`website-tests/check-freeze.js` and `check-titles.js` in the project files.
+
+## One frame, one narrow column (2026-12-27)
+
+At 1440x900 with a classic scrollbar the nav's content ran 128 to 1312 while
+the landing and `/mcp` ran 169 to 1257, and the narrow columns disagreed
+(Analyze 345 to 1081, Privacy/Terms 43.5rem, `/mcp` questions 48rem).
+
+- **`--frame-content`** (registered `<length>` on `.shell`): the nav's
+  content width, `min(100cqi, --shell-width) - 2 * gutter`, resolved against
+  `.viewport`'s container width. Registered so it is a pixel value by the
+  time it is used inside the nested size containers (the landing and intake
+  bands). `.landing` and `.connect` are exactly this wide with
+  `margin-inline: 0 calc(100% - var(--frame-content))`. The scroller's
+  scrollbar sits inside the band, so a plain centred column lands half the
+  bar off the nav's centre; starting at 0 lines it up with the nav, and the
+  explicit end margin (negative by the bar's width) stops Chrome counting it
+  as sideways overflow (15px of horizontal scroll otherwise).
+- **`--column-width: 46rem`** (tokens.css): the one narrow column for the
+  Analyze intake and both question lists (Privacy and Terms used it until
+  they moved left the same day; see below). `.intake-layout` is centred on
+  the nav's centre inside the frame
+  (`--frame-column`, `--frame-start`): 352 to 1088 at 1440. Text inside keeps
+  `--measure`. API key, Releases and History are unchanged (43.5rem).
+- Checked: no sideways scroll at 390, 768, 1024 and 1440 on `/`, `/app`,
+  `/mcp`, `/privacy` and `/terms`.
+
+### Gemini key and Releases on the shared line (2026-12-27)
+
+`.key-page` and `.releases` join the frame rule with `.intake-layout` and
+`.legal-page`. The rule's column is now
+`min(var(--frame-measure, var(--column-width)), var(--frame-content))`, and
+those two set `--frame-measure: 43.5rem`, so they keep their own width but are
+centred on the nav like Analyze. At 1440: Analyze 352 to 1088, Gemini key and
+Releases 372 to 1068. At 320 they span 16 to 304 with no sideways scroll.
+
+### Privacy, Terms and Contact at full width (2026-12-27)
+
+`.legal-page` left that rule (owner: not in the centre; then, rejecting a
+34rem left column the same day, "full width, not a narrow column"). It is
+`--frame-content` wide like the landing: 128 to 1312 at 1440, 368 to 1552 at
+1920, the logo's edge to the nav's right edge. Same end-margin arithmetic,
+so no sideways scroll. From 60rem the sections are two columns between
+hairlines. Details in `legal-offline-routes.md`.
+
+### One FAQ list (2026-12-27)
+
+The homepage questions now sit like `/mcp`'s: heading centred, list in
+`--column-width` on the page's centre line (352 to 1088 at 1440, 16 to 374
+at 390, the same on both pages). The list's rules are one shared
+`.faq-list` block in `globals.css`; the copies in `connect.css` and
+`landing.css` are gone. See `landing-page.md`.
+
+## Page links without a reload (2026-12-27)
+
+Max: moving from one page to another (MCP, Privacy, Terms) reloaded the whole
+site. The footer and the More sheet's page rows were plain `<a>` on every page,
+because /offline shares them. Now they are client-side links.
+
+- `components/RouteLink.tsx` is the one link for moving to another page:
+  `next/link` with `prefetch={false}`, or a plain `<a>` when `plain` is set.
+  `SiteFooter` and the More sheet's route rows use it, and so do the text links
+  to Privacy, Terms and app tabs (Contact, the three transcript pages, /mcp,
+  the Gemini key page and the Analyze terms line).
+- Only /offline asks for plain links: `<SiteFooter plainLinks />` and
+  `<BottomTabBar plainLinks />` (passed to `MoreSheet`). Nothing guesses it from
+  the address.
+- A route row closes the sheet itself before navigating: a client-side
+  navigation does not dispose of the open modal the way a document load did.
+- Back without a Navigation API (older iOS): a client-side link leaves the
+  referrer unchanged, so `RouteLink` notes the target (`noteInAppNavigation`)
+  and `AppBackLink` stamps the `videolensInApp` marker on the new entry
+  (`stampInAppEntry`). Measured with `window.navigation` removed: History, then
+  Privacy from the sheet or the footer, then Back lands on History.
+- `prefetch={false}`: the footer is on every page (always visible on desktop),
+  so default prefetching would fetch four pages' data on every load, /app
+  included. From the 2026-12-05 build, a page's data is about 4 to 6 KB
+  gzipped plus a small tree file each (no /mcp or /contact in that build); an
+  estimate. Without prefetch a click waits for one request; nothing reloads.
+
+Measured on the dev server (3005), headless Chromium: every footer link from
+/, /app, /mcp, /privacy, /terms, /contact and /tiktok-transcript, the sheet rows
+and the text links keep the same document. The new page opens at the top
+(every scroller), title, canonical link and the footer's `aria-current` update,
+focus goes to the body, no dialog stays open, and Back returns in the same
+document, the sign-in page (`/app?view=account`) included. Each public page
+and /app opened cold vs reached by a click from / and from /tiktok-transcript,
+and back again: element positions identical at 1529x726 and 390x844, light
+and dark, and pixels identical once images have settled (the first pass's
+differences on /mcp were an early screenshot; cold vs cold showed the same).
+Computed styles of every element compared at 1529x726, light, for /mcp,
+/privacy, /app, /contact and /. Page CSS (landing.css,
+platform.css, connect.css) stays loaded after leaving its page, which changes
+nothing because every rule in them is scoped to their own pages' classes.
+
+Still a document load: links on /offline (by design), and links from the 404
+page, where Next loads a new document for every link, the existing "Open the
+app" and header tabs included (measured on the dev server). Not verified here: the service worker and the
+Capacitor export (both need a production build).
+
+## Text selection (2026-12-27)
+
+Max asked why no text on the website could be selected. `<body>` carried
+`select-none` in both shells, to feel like an app. People expect to copy a
+heading or an error message from a website, so it is now split by shell, in one
+rule near the top of `globals.css`:
+
+- **Website** (`data-shell="web"`, or no attribute): all text is selectable.
+- **Installed app** (`data-shell="app"`): off on `<body>`, as before. The result
+  panels and the legal pages opt back in with `select-text`.
+- **Both**: off on buttons, `.btn` links, tabs, the segmented control, the
+  Account page's index rows, the top bar, the phone menu, the dock and the
+  footer links. The homepage questions stay selectable although they toggle,
+  because they read as content.
+
+The highlight is the accent green, which would vanish on the solid green bands
+(`.landing-how`, `.pp-steps`, `.acct-plan`, the green wall note), so it inverts
+to white with green text there. A new solid green surface needs adding to that
+rule.
+
+## Analyze pressed while on Analyze (2026-12-27)
+
+Pressing the tab you are on goes back to its start (owner). `selectTab` in
+`HomeScreen.tsx` wraps `goToMainTab` for the top bar, the phone menu and the
+dock: with Analyze showing and a finished run up (a result, the sample, a
+failed or expired run), it calls `startOver()`, the same as "Analyze another".
+Nothing is pushed to the browser history, and the result stays in History.
+
+- A run still going is left on screen; only its own controls stop it.
+- On the form itself nothing happens, so a typed link is not lost.
+- From another tab the press only switches back, so a result left for History
+  or Account is still there; pressing Analyze once more opens New analysis.
+- The brand, for a visitor with a stored session, is the Analyze tab's own
+  link and does the same.
+
+## Capacitor 9 (2026-12-15)
+
+All `@capacitor/*` packages moved to 9.x together (Dependabot's split PRs
+#190-#193 could not install on their own). The native project was migrated by
+hand, following what `npx cap migrate` does, since no Gradle runs in a cloud
+session; CI's `android / Android` job is the build check.
+
+- Gradle 9.8.2, AGP 9.4.1, google-services 4.5.0, compile and target SDK 37,
+  and `variables.gradle` matches Capacitor 9's template. CI installs
+  `platforms;android-37.0` (`.github/actions/setup-android`). From API 37 the
+  SDK repository names platforms with the minor level; there is no
+  `platforms;android-37`, and asking for it fails the job.
+- **minSdk is now 26 (Android 8.0).** Capacitor 9 requires it, so Android 7.x
+  phones (API 24-25) can no longer install new APKs. Installed copies keep
+  working but will not update.
+- AGP 9 removed the old variant API, so the APK name comes from
+  `base.archivesName` in `app/build.gradle` instead of `applicationVariants`.
+  Debug APKs keep the same name; an unsigned release build ends in
+  `-release-unsigned.apk`, which the sign job renames anyway.
+- The empty `capacitor-cordova-android-plugins` project is gone from
+  `settings.gradle` and `app/build.gradle`; Capacitor 9 only adds it when a
+  Cordova plugin is installed. The release build type's ProGuard base file is
+  `proguard-android-optimize.txt` (AGP 9 dropped `proguard-android.txt`);
+  `minifyEnabled` stays false, unlike the Capacitor 9 template.
+- Capacitor 9 no longer turns edge-to-edge on itself, so
+  `MainActivity.onCreate` calls `EdgeToEdge.enable(this)` after
+  `super.onCreate`. `SystemBars.insetsHandling` stays `"css"` (Capacitor 9's
+  default is now `"native"`), so the WebView and the `--safe-*` tokens behave
+  as before. Not yet checked on a device.
+
+## Back from a result, and WebViews too old to run the app (2027-01-01)
+
+**Back from a result.** A result replaces the form on Analyze without a
+history entry, so Android's Back fell through `decideBack` to "exit" and
+closed the app. `HomeScreen` now passes `BottomTabBar` an `openResult` while
+Analyze shows a finished run (a result, the sample, a failed or expired run),
+and `decideBack` has a `close-result` action between `close-dialog` and
+`history-back`: it runs `startOver`, the same as "Analyze another". A run
+opened from History still steps back to the list. A run in progress is not a
+result: Back leaves the app, as before. Browser and PWA are unchanged.
+Once Back has shown the list, the run is put away (`openResult.leaving`), so
+the next Back does not bring it up again; a dock tap to History and back still
+finds it there.
+
+**Back from another page.** Privacy, Terms and the other pages are client-side
+navigations that unmount the shell, so the result was gone on the way back.
+`application/keptScreen.ts` remembers which finished run was showing (its id,
+or the sample; no content) with the history entries the shell was on, and the
+new shell reopens it when it mounts on one of them. Opening Analyze from a
+link is a new entry and starts on a fresh form. This applies in the browser
+too, wherever the Navigation API exists. In memory only: a reload forgets it.
+
+**Minimum WebView: 108.** Measured by running the mobile export in old
+Chromium builds on Linux (69 to 114, 23 versions). Below 94 the JavaScript
+does not parse. 94 to 107 run it but lack `dvh`, which the shell's height is
+built on: the page is blank or the dock is off screen. 108 to 114 are right.
+Next's own compile target is Chrome 111, so a Next or CSS change can raise
+the real minimum without any error; repeat the measurement if a newer CSS or
+JavaScript feature becomes load-bearing.
+
+`android.minWebViewVersion` in `capacitor.config.ts` holds the number. Below
+it, Capacitor opens `server.errorPath` instead of the app:
+`frontend/native/update-webview.html`, plain HTML with no bundle that works
+back to Chrome 60, asking the person to update Android System WebView and
+Chrome. `scripts/write-webview-update.mjs` (in `build:mobile`, before
+`inject-csp.mjs`) copies it into `out/` and fills in the number. The website
+does not get the page. Three things to know:
+
+- Capacitor also opens `errorPath` when a page of the app fails to load. On a
+  new enough WebView the page then says it didn't open, with a link back in.
+- The page gets no Capacitor bridge, so `@capacitor/app` swallows Back there.
+  `MainActivity.closeOnBackWhenWebViewTooOld` closes the app instead.
+- Huawei's own WebView numbers its versions differently and keeps Capacitor's
+  default minimum.
+
+Checked with an emulated Capacitor bridge in Chromium 108 and 114, and the
+page itself in 69, 80, 107 and 108. The native side (the version check, Back
+on the update page, the Play Store links) still needs an emulator run.
 
 ## Changelog
 
@@ -1049,3 +1300,23 @@ route's title is left alone.
 - 2026-11-14 · frontend agent · idle Analyze column widened to 46rem (one line per intake line on desktop); Codex's single-column layout verified in the browser at 320-1440, both shells, both themes
 - 2026-11-20 · Claude (frontend agent) · `useDocumentTitle` re-asserts the view's title when something overwrites it (MutationObserver on head); removed the deleted `components/useMediaQuery.ts` from the file list
 - 2026-11-26 · frontend agent · Android QA run 25: More sheet rows (Gemini key, Releases) push on the native shell (`SelectTab` / `TabSwitchOptions` in `useMainTab.ts`), so hardware Back and the Back link return to the view the sheet was opened over instead of Analyze; sheet-to-sheet replaces. See "More sheet rows push"
+- 2026-12-27 · frontend agent · `--frame-content` (nav content width) for the landing and `/mcp`; `--column-width` 46rem for Analyze's intake, Privacy, Terms and the question lists, centred on the nav; Analyze moved 7px right at 1440 to sit on that centre
+- 2026-12-27 · claude (project thread) · Contact added to the footer and the More sheet; one row at 390px, and at 320px the links sit on a second row (footer 65px, no overflow)
+- 2026-12-27 · frontend agent · Gemini key and Releases centred on the same frame line as Analyze via `--frame-measure`, keeping their 43.5rem width
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact moved to the nav's left edge at `--measure-legal`; the two FAQ lists share `.faq-list` in globals.css, centred like `/mcp`
+- 2026-12-27 · frontend agent · Privacy, Terms and Contact now run `--frame-content` (owner: "full width, not a narrow column"); `--measure-legal` deleted
+- 2026-12-27 · frontend agent · Back link: 16px ink-2 text, 20px chevron with its stroke on the title edge, 8px to the word, 24px under the nav and 27-28px (desktop) / 20-21px (phone) above the title, measured from pixels; Gemini key and Releases in the installed app get the legal pages' 1.25rem top padding
+- 2026-12-27 · Claude (project thread) · History joins the `--frame-content` width rule (run-history.md)
+- 2026-12-27 · frontend agent · footer no longer sticky below 32rem: it ends the page (short pages still put it on the bottom edge); Back link's left pull capped at the room between the safe area and the content edge, so with a phone held sideways (47px inset at 844x390) the chevron box starts at 47, not 34; desktop and upright phones unchanged (stroke on the logo edge)
+- 2026-12-27 · frontend agent · footer, More sheet page rows and text links to other pages navigate client-side through `RouteLink` (no reload); plain `<a>` only on /offline via `plainLinks`; sheet rows close the sheet; Back marker for client-side links; footer links lose their underline
+- 2026-12-27 · Claude (project thread) · Gemini key taken out of the top bar and phone menu (owner); still in the installed app's More sheet
+- 2026-12-27 · Claude (project thread) · text is selectable on the website (Max); off only on controls, menus and in the installed app; highlight inverts on the green bands
+- 2026-12-27 · Claude (project thread) · fixed the tab freezing on the way from another page into `/app`: `useDocumentTitle` takes the site name from `SITE_NAME` and compares with the title as read back
+- 2026-12-27 · Claude (project thread) · pressing Analyze while a result, the sample or a failed run shows opens New analysis (`selectTab` in `HomeScreen.tsx`)
+- 2026-12-27 · Claude (project thread) · Releases moved from the top bar and phone menu to the footer (Max); five footer links stay on one row at 320px (gap `clamp(12px, 4cqi, 24px)`) and wrap with enlarged text
+- 2026-12-27 · Claude (project thread) · Releases shows the Back link on the web too, in the same place as Privacy, Terms and Contact (Max)
+- 2026-12-27 · Claude (project thread) · MCP moved from the footer to the menu for everyone; the footer ends the page on desktop too (`.viewport` scrolls at every width, `--frame-band`); "© <year> VideoLens AI" (owner)
+
+- 2026-12-15 · claude (dependabot overseer session) · Capacitor 9: all `@capacitor/*` to 9.x, native project migrated by hand (Gradle 9.8.2, AGP 9.4.1, SDK 37, minSdk 26, `base.archivesName` for the APK name, explicit `EdgeToEdge.enable`); see "Capacitor 9"
+- 2027-01-01 · Claude (project thread) · Android Back closes a result instead of the app; WebViews below 108 get an "update WebView" page
+- 2027-01-01 · Claude (project thread) · after the emulator run: a result survives a visit to Privacy/Terms and Back; Back from History's list no longer reopens the run just left

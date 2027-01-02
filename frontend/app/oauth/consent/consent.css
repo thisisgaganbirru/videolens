@@ -1,0 +1,255 @@
+/* The approval page (/oauth/consent). One decision and nothing else. On a wide
+ * window it is a centred card; on a phone it is an ordinary full page under the
+ * VideoLens bar, with no card, so it reads as the website it is and not as
+ * something floating over the app (owner, 2026-12-27). Its own sheet, so the
+ * text pages' styles can change without moving it. Shared tokens only. */
+
+.consent-bar {
+  display: none;
+}
+.consent {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding-block: max(var(--space-md), var(--safe-top)) var(--space-sm);
+}
+/* Auto margins, not justify-content: a card taller than the window keeps its
+   top reachable. */
+.consent-body {
+  margin-block: auto;
+  min-width: 0;
+}
+.consent-card {
+  padding: var(--space-md) 1.25rem;
+  background: var(--color-surface);
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* The two sides of the connection */
+.consent-marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.consent-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--color-paper);
+  border: var(--rule-w) solid var(--color-border-strong);
+  border-radius: 16px;
+  color: var(--color-ink);
+}
+.consent-mark svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.consent-mark[data-mark="videolens"] {
+  background: var(--color-band);
+  border-color: var(--color-band);
+}
+.consent-mark[data-mark="videolens"] .brand-ring {
+  stroke: var(--color-band-ink);
+}
+.consent-mark[data-mark="videolens"] .brand-dot {
+  fill: var(--color-dock-accent);
+}
+/* Claude's own colour, as Google's mark keeps its own on the sign-in button:
+   it is their logo, not a second accent. */
+.consent-mark[data-mark="claude"] {
+  background: #d97757;
+  border-color: #d97757;
+  color: #ffffff;
+}
+.consent-arrow {
+  width: 4rem;
+  height: 0.75rem;
+  color: var(--color-muted);
+}
+
+.consent-head {
+  text-align: center;
+}
+.consent-title {
+  margin: 1.125rem 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.875rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
+.consent-text {
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--color-muted);
+}
+
+/* Whose account it is, with the way to change it */
+.consent-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 0.25rem 0.875rem;
+  background: var(--color-paper);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.consent-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.consent-account .acct-link {
+  flex-shrink: 0;
+}
+
+.consent-can {
+  display: grid;
+  gap: 0.875rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.consent-can li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.consent-can svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+.consent-can small {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.consent-cannot {
+  margin: 1.125rem 0 0;
+  padding-top: 1.125rem;
+  border-top: var(--rule-w) solid var(--color-rule);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.consent-warning {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.875rem;
+  background: var(--color-tint);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.consent-error {
+  margin: 1rem 0 0;
+}
+
+.consent-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.consent-actions .btn {
+  min-height: 3rem;
+}
+.consent-goes {
+  margin: 0.875rem 0 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.consent-goes strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* The sign-in card brings its own frame, so its heading sits above it. */
+.consent .key-card {
+  margin-top: var(--space-md);
+}
+
+.consent-foot {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  padding-top: var(--space-sm);
+  font-size: 0.8125rem;
+}
+.consent-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+.consent-foot a:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+@media (min-width: 32rem) {
+  .consent-card {
+    padding: var(--space-lg);
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .consent-bar {
+    display: flex;
+    align-items: center;
+    min-height: 3.5rem;
+    margin-inline: calc((100% - 100cqi) / 2);
+    padding-top: var(--safe-top);
+    padding-inline: calc((100cqi - 100%) / 2);
+  }
+  .consent {
+    max-width: none;
+    padding-top: var(--space-sm);
+  }
+  .consent-card,
+  .consent .key-card {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .consent-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .consent-mark {
+    width: 4rem;
+    height: 4rem;
+  }
+  .consent-mark svg {
+    width: 2rem;
+    height: 2rem;
+  }
+  .consent-account {
+    background: var(--color-surface);
+    border: var(--rule-w) solid var(--color-rule);
+  }
+  .consent-title {
+    font-size: 2rem;
+  }
+}

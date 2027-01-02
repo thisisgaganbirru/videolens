@@ -6,12 +6,12 @@ import { API_BASE_URL } from "./apiBase";
 // Not distributed through Play Store, so nothing else checks for updates.
 //
 // This asks this app's own backend (`GET /api/releases`, see
-// docs/backend/releases.md), never GitHub directly. The repo is private: an
-// unauthenticated client-side call to api.github.com always 404s, and a token
-// cannot safely live in client-side JS - so the read has to happen somewhere
-// that can hold a credential. Calling GitHub's API from here silently disabled
-// update notifications entirely, because a 404 is indistinguishable from "no
-// update" in this code path.
+// docs/backend/releases.md), never GitHub directly. GitHub limits
+// unauthenticated calls to a few per hour and IP, and a token cannot safely
+// live in client-side JS - so the read has to happen somewhere that can hold a
+// credential. While the repo was private, calling GitHub's API from here
+// silently disabled update notifications entirely, because a refused call is
+// indistinguishable from "no update" in this code path.
 //
 // It used to be CI that held the credential, writing the answer into a static
 // `version.json` and committing it back to `dev`. That bot commit is the thing

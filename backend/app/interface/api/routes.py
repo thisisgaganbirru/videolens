@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
@@ -8,11 +10,13 @@ from ...domain.entities import (
     ApiKey,
     BillingPrices,
     CapabilityReport,
+    InstagramReelPage,
     Price,
     Principal,
     ReleaseIndex,
     Run,
     SavedHistoryStatus,
+    SavedRunFilter,
     SavedRunSource,
 )
 from ...domain.errors import WebhookSignatureError
@@ -20,11 +24,13 @@ from ...domain.run_facts import describe_run
 from .dependencies import (
     get_optional_signed_in_principal,
     get_principal,
+    get_run_creator,
     get_signed_in_principal,
+    require_history_reader,
     require_person,
     require_person_even_if_deleted,
 )
-from .rate_limiter import client_ip, limiter
+from .rate_limiter import client_ip, limiter, not_on_paid_plan, on_paid_plan
 from .schemas import (
     AccountDeletionResponse,
     AccountResponse,
@@ -43,9 +49,12 @@ from .schemas import (
     FreeRunsResponse,
     LimitsResponse,
     MediaLimitsResponse,
+    PaidLimitsResponse,
     PriceResponse,
     RunCreateResponse,
+    RunImageResponse,
     RunListResponse,
+    RunMediaResponse,
     RunStatusResponse,
     RunSummary,
     SavedHistoryResponse,
@@ -104,8 +113,8 @@ async def capabilities() -> CapabilityReport:
 async def releases() -> ReleaseIndex:
     """The app's own release history, read server-side.
 
-    Exists because the repository is private: a browser calling GitHub's API
-    gets a 404 and a token cannot ship in client-side JavaScript. Reading it
+    Exists because GitHub allows a browser only a few unauthenticated calls an
+    hour and a token cannot ship in client-side JavaScript. Reading it
     here is what lets CI stop committing a static manifest back into the repo.
     """
     return await container.get_releases_use_case.execute()
@@ -167,21 +176,33 @@ async def limits(request: Request, response: Response) -> LimitsResponse:
             max_file_size_mb=resolver.signed_in_byok.max_file_size_mb,
         ),
         # Listed whether or not billing is on: the paid plan's own numbers.
-        paid=MediaLimitsResponse(
+        paid=PaidLimitsResponse(
             max_duration_seconds=resolver.paid.max_duration_seconds,
             max_file_size_mb=resolver.paid.max_file_size_mb,
+            runs_per_day=container.billing.paid_runs_per_day,
         ),
     )
 
 
+# Runs one caller may start per hour. Exactly one of the two applies: the paid
+# plan has its own, never below everyone else's.
+_RUN_LIMIT = f"{container.settings.rate_limit_per_hour}/hour"
+_PAID_RUN_LIMIT = f"{max(container.settings.rate_limit_per_hour, container.settings.paid_rate_limit_per_hour)}/hour"
+
+
 @router.post("/api/runs", response_model=RunCreateResponse, status_code=202)
-@limiter.limit(f"{container.settings.rate_limit_per_hour}/hour")
+@limiter.limit(_RUN_LIMIT, exempt_when=on_paid_plan)
+@limiter.limit(_PAID_RUN_LIMIT, exempt_when=not_on_paid_plan)
 async def create_run(
     request: Request,
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
     accept_terms: bool = Form(default=False),
-    principal: Principal = Depends(get_principal),
+    include_media: bool = Form(default=False),
+    # A form field, not a header: a new request header would need the CORS
+    # allowlist, so a newer web app could not start runs on an older API.
+    idempotency_key: str | None = Form(default=None, max_length=200),
+    principal: Principal = Depends(get_run_creator),
 ) -> RunCreateResponse:
     gemini_api_key = request.headers.get("x-gemini-api-key", "").strip() or None
     run = await container.create_run_use_case.execute(
@@ -192,6 +213,8 @@ async def create_run(
         gemini_api_key=gemini_api_key,
         device_token=request.headers.get("x-device-token"),
         client_ip=client_ip(request),
+        include_media=include_media,
+        idempotency_key=idempotency_key,
     )
     return RunCreateResponse(run_id=run.run_id, status=run.status)
 
@@ -261,6 +284,43 @@ async def get_run(
     )
 
 
+@router.get("/api/runs/{run_id}/media", response_model=RunMediaResponse)
+@limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
+async def get_run_media(
+    request: Request,
+    run_id: str,
+    principal: Principal = Depends(get_principal),
+) -> RunMediaResponse:
+    """The pictures behind a finished run created with `include_media`: key
+    frames of a video, or every slide of a carousel (docs/backend/run-media.md).
+    A read: it never counts as a run."""
+    run, media = await container.get_run_media_use_case.execute(run_id, principal)
+    return RunMediaResponse(
+        run_id=run.run_id,
+        status=run.status,
+        kind=media.kind.value if media else None,
+        images=[
+            RunImageResponse(index=item.index, kind=item.kind.value, at_seconds=item.at_seconds, image=item.image)
+            for item in (media.images if media else [])
+        ],
+    )
+
+
+@router.get("/api/instagram/accounts/{username}/reels", response_model=InstagramReelPage)
+@limiter.limit(f"{container.settings.instagram_lookups_per_hour}/hour")
+async def list_account_reels(
+    request: Request,
+    username: str,
+    posts: int = Query(default=25, ge=1, le=50),
+    cursor: str | None = Query(default=None, max_length=512),
+    principal: Principal = Depends(get_signed_in_principal),
+) -> InstagramReelPage:
+    """The reels among an Instagram business or creator account's latest
+    `posts` posts (docs/backend/instagram-accounts.md). Signed in or an API
+    key only: Meta's quota is shared. Analyse one with `POST /api/runs`."""
+    return await container.list_account_reels_use_case.execute(username, posts=posts, cursor=cursor)
+
+
 @router.get("/api/me", response_model=AccountResponse)
 @limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
 async def me(request: Request, principal: Principal = Depends(get_signed_in_principal)) -> AccountResponse:
@@ -292,7 +352,9 @@ async def me(request: Request, principal: Principal = Depends(get_signed_in_prin
 
 
 def _saved_history(status: SavedHistoryStatus) -> SavedHistoryResponse:
-    return SavedHistoryResponse(saving=status.saving, expires_at=status.expires_at)
+    return SavedHistoryResponse(
+        saving=status.saving, expires_at=status.expires_at, limit=status.limit, used=status.used
+    )
 
 
 @router.delete("/api/me", response_model=AccountDeletionResponse)
@@ -323,9 +385,9 @@ async def restore_me(
 
 
 # ----------------------------------------------------------- saved history
-# docs/backend/saved-history.md. A paid account's results, saved by the
-# worker; a signed-in session only (`require_person`), always the caller's
-# own account. Readable and deletable in the post-cancel window too.
+# docs/backend/saved-history.md. A signed-in account's results, saved by the
+# worker. The person or an app they connected may read them, only the person
+# (`require_person`) may delete, always the caller's own account. Readable and deletable in the post-cancel window too.
 
 
 def _source(source: SavedRunSource) -> SavedRunSourceResponse:
@@ -339,17 +401,26 @@ async def list_history(
     request: Request,
     limit: int = Query(default=20, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=200),
-    principal: Principal = Depends(require_person),
+    source: SavedRunFilter = Query(default=SavedRunFilter.ALL),
+    q: str | None = Query(default=None, max_length=200),
+    sort: Literal["newest", "oldest"] = Query(default="newest"),
+    principal: Principal = Depends(require_history_reader),
 ) -> SavedRunListResponse:
-    """The caller's saved runs, newest first, light fields only. A free
-    account that never paid gets `items: []` and `saving: false`; in the
-    post-cancel window `expires_at` says when they go."""
+    """The caller's saved runs, newest first unless `sort` says otherwise,
+    light fields only. `source` and `q` narrow the whole list, not one page
+    of it; send them again with each `cursor`. A free
+    account keeps its newest `limit` runs and `used` says how many it has; in
+    the post-cancel window `expires_at` says when the ones past that go."""
     queries = container.saved_history_queries
     status = await queries.status(principal)
-    page = await queries.list(principal, limit=limit, cursor=cursor)
+    page = await queries.list(
+        principal, limit=limit, cursor=cursor, source=source, search=q, oldest_first=sort == "oldest"
+    )
     return SavedRunListResponse(
         saving=status.saving,
         expires_at=status.expires_at,
+        limit=status.limit,
+        used=status.used,
         items=[
             SavedRunSummaryResponse(
                 run_id=item.run_id,
@@ -369,7 +440,7 @@ async def list_history(
 @router.get("/api/history/{run_id}", response_model=SavedRunResponse)
 @limiter.limit(_READ_LIMIT, exempt_when=lambda: not _READS_LIMITED)
 async def get_history_run(
-    request: Request, run_id: str, principal: Principal = Depends(require_person)
+    request: Request, run_id: str, principal: Principal = Depends(require_history_reader)
 ) -> SavedRunResponse:
     """One saved run in full (transcript, notes, on-screen text). 404 when
     the caller's account has no saved run with that id."""

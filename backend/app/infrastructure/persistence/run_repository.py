@@ -8,6 +8,7 @@ from ...domain.entities import (
     AnalysisCompleteness,
     MediaVisuals,
     Run,
+    RunMedia,
     RunStatus,
     SourceMetadata,
     TokenUsage,
@@ -39,6 +40,16 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
 return 1
 """
 
+# Pictures are only worth keeping next to a run that still exists (it may
+# have expired, or its account may have been deleted, while they were made).
+_SET_MEDIA_IF_RUN_EXISTS = """
+if redis.call('EXISTS', KEYS[1]) == 0 then
+  return 0
+end
+redis.call('SET', KEYS[2], ARGV[1], 'EX', tonumber(ARGV[2]))
+return 1
+"""
+
 
 class RunStore:
     """RunRepository adapter: Redis-backed when a queue is configured
@@ -55,6 +66,7 @@ class RunStore:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._memory: dict[str, Run] = {}
+        self._media: dict[str, RunMedia] = {}
         self._lock = asyncio.Lock()
         self._redis: Redis | None = None
 
@@ -66,6 +78,10 @@ class RunStore:
     @staticmethod
     def _key(run_id: str) -> str:
         return f"videolens:run:{run_id}"
+
+    @classmethod
+    def _media_key(cls, run_id: str) -> str:
+        return f"{cls._key(run_id)}:media"
 
     @staticmethod
     def _owner_index_key(owner_id: str) -> str:
@@ -89,6 +105,7 @@ class RunStore:
         expired = [run_id for run_id, run in self._memory.items() if run.updated_at < cutoff]
         for run_id in expired:
             del self._memory[run_id]
+            self._media.pop(run_id, None)
 
     async def _refresh_owner_index(self, owner_id: str) -> None:
         if self._settings.queue_enabled:
@@ -107,6 +124,7 @@ class RunStore:
         media_tier: str | None = None,
         admitted_byok: bool = False,
         account_id: str | None = None,
+        include_media: bool = False,
     ) -> Run:
         now = datetime.now(timezone.utc)
         run = Run(
@@ -121,6 +139,7 @@ class RunStore:
             media_tier=media_tier,
             admitted_byok=admitted_byok,
             account_id=account_id,
+            include_media=include_media,
         )
         await self._write(run)
         if self._settings.queue_enabled:
@@ -261,6 +280,28 @@ class RunStore:
     async def set_visuals(self, run_id: str, visuals: MediaVisuals) -> None:
         await self._update(run_id, visuals=visuals)
 
+    async def set_media(self, run_id: str, media: RunMedia) -> None:
+        if self._settings.queue_enabled:
+            await self._client().eval(
+                _SET_MEDIA_IF_RUN_EXISTS,
+                2,
+                self._key(run_id),
+                self._media_key(run_id),
+                media.model_dump_json(),
+                self._settings.run_ttl_seconds,
+            )
+            return
+        async with self._lock:
+            if run_id in self._memory:
+                self._media[run_id] = media
+
+    async def get_media(self, run_id: str) -> Optional[RunMedia]:
+        if self._settings.queue_enabled:
+            payload = await self._client().get(self._media_key(run_id))
+            return RunMedia.model_validate_json(payload) if payload else None
+        async with self._lock:
+            return self._media.get(run_id)
+
     async def set_error(self, run_id: str, error: str) -> bool:
         run = await self._update(run_id, status=RunStatus.FAILED, error=error)
         if run is None:
@@ -280,12 +321,15 @@ class RunStore:
             run_ids = await client.zrange(index_key, 0, -1)
             keys = [self._key(run_id) for run_id in run_ids]
             removed = await client.delete(*keys) if keys else 0
+            if run_ids:
+                await client.delete(*(self._media_key(run_id) for run_id in run_ids))
             await client.delete(index_key)
             return int(removed or 0)
         async with self._lock:
             doomed = [run_id for run_id, run in self._memory.items() if run.owner_id == owner_id]
             for run_id in doomed:
                 del self._memory[run_id]
+                self._media.pop(run_id, None)
         return len(doomed)
 
     async def ping(self) -> bool:

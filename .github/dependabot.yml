@@ -27,7 +27,7 @@ version: 2
 
 updates:
   # Dependabot's Dockerfile parser matches literal `FROM image:tag@sha256:...`
-  # references only. Both application Dockerfiles declare their base image
+  # references only. Every application Dockerfile declares their base image
   # exactly once in that shape (`FROM python:3.13-slim@sha256:... AS base`,
   # `FROM node:24-alpine@sha256:... AS base`) and every other stage inherits it
   # with `FROM base`, so these two entries propose digest bumps within the
@@ -69,6 +69,17 @@ updates:
       # Same policy as the backend entry: newest LTS major only, pinned in
       # /.nvmrc. Node's odd majors (25, 27, ...) are never LTS, and even an LTS
       # major is upgraded by hand. Closed #93 (24 -> 25) is why this exists.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+  # The online MCP server's image: same policy as the frontend's.
+  - package-ecosystem: docker
+    directory: /mcp
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
   # `docker-compose`, not `docker`. The intent has always been the literal
@@ -123,6 +134,16 @@ updates:
       # weekly bump. Remove this entry when that migration is picked up.
       - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /mcp
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      mcp-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: pip
     directory: /backend
     target-branch: dev

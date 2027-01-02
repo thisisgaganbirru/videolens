@@ -2,6 +2,7 @@
 the Protocol methods application-layer tests need, plus a bit of call
 tracking so tests can assert on how a use case drove its dependencies."""
 
+import asyncio
 import dataclasses
 from datetime import datetime, timezone
 
@@ -29,6 +30,9 @@ class FakeRunRepository:
         self.runs: dict[str, Run] = {}
         self.created_ids: list[str] = []
         self.set_visuals_error: Exception | None = None
+        self.media: dict = {}
+        self.set_media_error: Exception | None = None
+        self.media_written_while: list[RunStatus] = []
         self.visuals_written_while: list[RunStatus] = []
         self.deleted_owners: list[str] = []
         self.delete_error: Exception | None = None
@@ -48,6 +52,7 @@ class FakeRunRepository:
         media_tier: str | None = None,
         admitted_byok: bool = False,
         account_id: str | None = None,
+        include_media: bool = False,
     ) -> Run:
         now = datetime.now(timezone.utc)
         run = Run(
@@ -62,6 +67,7 @@ class FakeRunRepository:
             media_tier=media_tier,
             admitted_byok=admitted_byok,
             account_id=account_id,
+            include_media=include_media,
         )
         self.runs[run_id] = run
         self.created_ids.append(run_id)
@@ -140,6 +146,16 @@ class FakeRunRepository:
         if visuals.slides is not None:
             run.slides = list(visuals.slides)
 
+    async def set_media(self, run_id: str, media) -> None:
+        if self.set_media_error:
+            raise self.set_media_error
+        run = self.runs[run_id]
+        self.media_written_while.append(run.status)
+        self.media[run_id] = media
+
+    async def get_media(self, run_id: str):
+        return self.media.get(run_id)
+
     async def set_error(self, run_id: str, error: str) -> bool:
         if (run := self._live(run_id)) is None:
             return False
@@ -176,6 +192,11 @@ class FakeMediaProcessor:
         self.visuals = MediaVisuals(thumbnail="data:image/jpeg;base64,AAAA", width=1280, height=720)
         self.visuals_error: BaseException | None = None
         self.visuals_calls: list[dict] = []
+        self.captured_media = None
+        self.media_error: Exception | None = None
+        self.media_hangs = False
+        self.media_stopped_before_cleanup: bool | None = None
+        self.media_calls: list[dict] = []
         # The MediaLimits each call was given, per method, in call order.
         self.limits_seen: dict[str, list] = {}
         self.upload_size_bytes: int | None = None
@@ -260,6 +281,18 @@ class FakeMediaProcessor:
         if self.normalize_error:
             raise self.normalize_error
         return f"{run_dir}/normalized.mp4"
+
+    async def capture_media(self, **kwargs):
+        self.media_calls.append(kwargs)
+        if self.media_hangs:
+            try:
+                await asyncio.Event().wait()
+            finally:
+                # Whether the run directory was still there when it stopped.
+                self.media_stopped_before_cleanup = not self.cleaned_up
+        if self.media_error:
+            raise self.media_error
+        return self.captured_media
 
     async def describe_visuals(self, **kwargs) -> MediaVisuals:
         self.visuals_calls.append(kwargs)
@@ -459,6 +492,7 @@ class FakeAnalysisEngine:
 class FakeUploadedFile:
     def __init__(self, filename: str = "upload.mp4") -> None:
         self.filename = filename
+        self.size: int | None = 3
         self.closed = False
 
     async def read(self, size: int = -1) -> bytes:

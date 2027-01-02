@@ -67,23 +67,20 @@ android {
         }
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }
         }
     }
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            outputFileName = "videolens-ai-v${appVersionName}-code${appVersionCode}-${buildRef}-${variant.buildType.name}.apk"
-        }
-    }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
+// AGP 9 removed the old variant API (applicationVariants / outputFileName).
+// AGP names each APK "<archivesName>-<variant>.apk", which gives the same
+// videolens-ai-v<name>-code<code>-<ref>-debug.apk as before (an unsigned
+// release build gets "-release-unsigned.apk"; the sign job renames it anyway).
+base {
+    archivesName = "videolens-ai-v${appVersionName}-code${appVersionCode}-${buildRef}"
 }
 
 dependencies {
@@ -98,7 +95,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

@@ -10,13 +10,16 @@ does not re-derive what was already there).
 | File | What it does |
 |---|---|
 | `infrastructure/siteOrigin.ts` | `SITE_URL` (from `NEXT_PUBLIC_SITE_URL`, falling back to the production Railway domain), `SITE_NOINDEX` (`NEXT_PUBLIC_NOINDEX=1`), `SITE_NAME`, `SITE_DESCRIPTION`. The one place every absolute self-URL comes from. |
-| `app/layout.tsx` `metadata` | `metadataBase`, the title template (`%s · VideoLens AI`), site description, `application-name`, icons (favicon.ico first, then the PNGs, apple-touch-icon), Open Graph and Twitter card pointing at `/og.png`, and a `noindex` robots meta when `SITE_NOINDEX`. |
-| `app/page.tsx`, `app/app/page.tsx`, `app/privacy/page.tsx`, `app/terms/page.tsx` | Per-page `title`, `description` and `alternates.canonical`. The landing uses `title.absolute` so the home tab reads "VideoLens AI · Turn any short video into clean notes" instead of a templated string. `/app` is the canonical for every `?view=`. |
+| `app/layout.tsx` `metadata` | `metadataBase`, the title template (`%s · VideoLens AI`), site description, `application-name`, icons (favicon.ico first, then the PNGs, apple-touch-icon), the fallback Open Graph and Twitter card (`/og.png`, no `og:url`), and a `noindex` robots meta when `SITE_NOINDEX`. |
+| `infrastructure/socialCard.ts` | `socialCard({ title, description, path?, image, alt })` returns whole `openGraph` and `twitter` objects (type, site name, title, description, url, 1200x630 image with alt). Next replaces these objects per page instead of merging them, so every page builds both here (2026-12-27). |
+| `app/page.tsx`, `app/app/page.tsx`, `app/mcp/page.tsx`, `app/privacy/page.tsx`, `app/terms/page.tsx` | Per-page `title`, `description`, `alternates.canonical` and their own link-preview card through `socialCard` (2026-12-27). `app/not-found.tsx` sets one too, with no address, so a shared broken link does not preview as the home page. The landing uses `title.absolute` so the home tab reads "VideoLens AI · Turn any short video into a transcript and clean notes" (since 2026-12-27; before, "... into clean notes") instead of a templated string. `/app` is the canonical for every `?view=`. |
 | `app/offline/page.tsx` | `noindex, nofollow`: the service worker's fallback document is not a search result. `not-found.tsx` relies on the `noindex` Next writes on its own. |
-| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
+| `app/sitemap.ts` | `/sitemap.xml` with `/`, `/app`, the three platform pages (`platform-pages.md`), `/mcp`, `/contact`, `/privacy`, `/terms`. No `lastModified` (a build-time date would move on every deploy and say nothing true). |
 | `app/robots.ts` | `/robots.txt`: allow all, `Disallow: /offline`, `Sitemap:` line. With `SITE_NOINDEX`, `Disallow: /` instead. |
 | `next.config.mjs` | Adds `X-Robots-Tag: noindex, nofollow` to every response when `NEXT_PUBLIC_NOINDEX=1` (covers images, the manifest and sitemap.xml itself, which a meta tag cannot). |
-| `public/og.png` | The social preview, 1200×630, 29 KB. Rendered from an HTML board using the site's own self-hosted Hanken Grotesk and Newsreader files, then quantised to 255 colours. One site-level image on purpose: the four public pages are one product. |
+| `public/og.png` | The fallback preview (404 and any page that sets none), 1200×630, 29 KB. |
+| `public/og/{home,app,mcp,privacy,terms}.png`, `public/og/*-transcript.png` | One preview per public page, 1200×630, 23 to 28 KB, in the look of `og.png`. Not precached by the service worker (its list is the icons, `_next/static` and five documents), like `og.png`. |
+| `scripts/render-og.mjs` | Renders all of the above; see "Link-preview images". |
 | `public/favicon.ico` | 48/32/16 from `icon-512.png`. Crawlers, unfurlers and old browsers ask for `/favicon.ico` without reading `<link>` tags. |
 | `frontend/Dockerfile` | Declares `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_NOINDEX` as build `ARG`s so Railway's service variables reach the build stage. Both optional. |
 
@@ -39,14 +42,30 @@ fallback is the production domain.
   Railway variable is the owner's call (`CLAUDE.md`, Railway rules), so it was
   left for them.
 
-## Regenerating the preview image
+## Link-preview images
 
-There is no script checked in; the render was a one-off with Playwright over
-an HTML board (fonts from `.next/static/media` after a build, viewport
-1200×630, `deviceScaleFactor: 1`), followed by
-`convert og-raw.png -strip -dither None -colors 255 og.png`. The board's copy
-is the landing hero: eyebrow, headline, lede, the four chips. If the hero
-copy changes, re-render so the card and the page agree.
+Made by `scripts/render-og.mjs` (2026-12-27; before, `og.png` was a one-off
+render with no script). The copy for every card is in its `BOARDS` list and
+the product name is one constant, `NAME`, so a rename is one edit and a run:
+
+```bash
+cd frontend
+npm run dev                                   # once, so .next/static has the fonts
+node scripts/render-og.mjs                    # every image
+node scripts/render-og.mjs og/mcp.png         # only the ones named
+```
+
+Each board is HTML in the site's look (paper, ink, the one green; Newsreader
+headline, Hanken Grotesk text) using the self-hosted font files next/font
+wrote under `.next/static/media`, so no network is needed. Playwright's cached
+`chrome-headless-shell` screenshots it at 1200×630, scale 1 (`npx playwright
+install chromium-headless-shell` if it is missing; any Chrome via
+`CHROME_PATH` also works, though a full Chrome on Windows hung after its
+screenshot here). `sharp`, already a dependency, quantises to 255 colours
+without dithering. Keep each card's words true to its page, and update the
+`alt` text in that page's `socialCard` call with them (and the product name
+in `infrastructure/siteOrigin.ts`). `og.png` was not re-rendered on
+2026-12-27; its board reproduces it.
 
 ## Icon compression (2026-11-12)
 
@@ -82,7 +101,7 @@ build and APK; moving it out of `public/` is an open suggestion.
 | # | Item | State before | Action |
 |---|---|---|---|
 | 1 | sitemap + robots.txt | missing | added (`app/sitemap.ts`, `app/robots.ts`) |
-| 2 | privacy policy page | `/privacy` exists | per-page title/description/canonical added. **The "Contact" clause is still a placeholder** ("Before public release, replace this section with the verified operator contact address"); only the owner can fill it |
+| 2 | privacy policy page | `/privacy` exists | per-page title/description/canonical added. **There is still no contact address**: the Contact clause and `/contact` say so until `CONTACT_EMAIL` in `components/contactAddress.ts` is set; only the owner can fill it |
 | 3 | terms page | `/terms` exists | per-page title/description/canonical added |
 | 4 | cookie consent banner | none | **deliberately not added.** The site sets no cookies and runs no trackers; storage is localStorage/IndexedDB for the app's own function (theme, shell, BYOK key, History, device token), which needs no consent banner. A banner here would claim a data practice the site does not have. Revisit only if analytics (19) is adopted |
 | 5 | secrets off the frontend | already so | verified: the only `NEXT_PUBLIC_*` values are the API origin, the version string and now the site origin/noindex flag. The Gemini BYOK key is the user's own, stored client-side by design, never in the bundle |
@@ -103,14 +122,28 @@ build and APK; moving it out of `public/` is an open suggestion.
 
 ## Known issues
 
-- Open Graph `url` and `title` are the site-level ones on every page (a
-  page-level `openGraph` replaces the whole object, so per-page values would
-  mean repeating the image block four times). Acceptable for one product;
-  revisit if a page ever needs its own card.
+- ~~Open Graph `url` and `title` are the site-level ones on every page.~~
+  Fixed 2026-12-27: each page builds its own card through `socialCard`;
+  checked in the served HTML of `/`, `/app`, `/mcp`, `/privacy`, `/terms`
+  and a 404.
 - The canonical for `/` renders without a trailing slash
   (`https://host`), which is how Next serialises `metadataBase` + `/`.
   Equivalent to the slash form for crawlers.
 
+## Contact card (2026-12-27)
+
+`/contact` has its own `socialCard` (title "Contact · VideoLens AI", image
+`/og/contact.png`, alt "Contact VideoLens AI. Questions, problems,
+feedback."). The board is in `scripts/render-og.mjs` (eyebrow "Contact",
+no chips). Neither the card nor the board mentions an email address, because
+none is set up yet.
+
 ## Changelog
 
 - 2026-11-12 · launch-checklist session · created: site origin module, sitemap, robots, per-page metadata, Open Graph/Twitter card and `og.png`, `favicon.ico`, icon compression, noindex switch, the 19-item audit table and Lighthouse baseline
+- 2026-12-27 · claude (project thread) · `/mcp` added to the sitemap, with its own title, description and canonical
+- 2026-12-27 · frontend agent · every public page has its own link preview (title, description, url, 1200x630 image with alt) through `infrastructure/socialCard.ts`; the 404 has one with no address; five images in `public/og/`; `scripts/render-og.mjs` renders them and `og.png`
+- 2026-12-27 · claude (project thread) · `/contact` added to the sitemap, with its own title, description and canonical
+- 2026-12-27 · frontend agent · `/contact` link preview: own social card and `public/og/contact.png` from `render-og.mjs`; claims no email address
+- 2026-12-27 · claude (project thread) · three platform pages added to the sitemap, each with its own title, description, canonical and link preview; in a root container `render-og.mjs` needs a `CHROME_PATH` wrapper that adds `--no-sandbox`
+- 2026-12-27 · frontend agent · home title, description and preview alt carry "transcript" (the hero's new headline); `og/home.png` re-rendered with it (`render-og.mjs og/home.png`, one-line lede so the chips keep their bottom margin). `og.png`, the fallback, keeps the old headline and is not re-rendered; `app/layout.tsx`, `not-found.tsx` and `siteOrigin.ts` still describe it

@@ -50,6 +50,8 @@ in flight the failed view stays up with its button reading "Starting…".
 
 **Free runs (Phase 5b).** In `submit`, a 401 with `ApiError.code === "device_token_invalid"` calls `refreshFreeRuns()` (which stores the fresh token) and sends the same `createRun` once more. A 402 `free_runs_used` calls `markFreeRunsUsed(limit, used)`, sets no error (the limit banner says it), and returns the screen to idle if the submit came from the failed view's retry. An accepted run calls `noteRunAccepted()` to re-read the count. See `free-runs.md`.
 
+**Retried starts (2026-12-27).** `FetchRunsGateway.createRun` sends an `idempotency_key` with every start (`docs/backend/run-intake.md`, "Retried starts"). It keeps the key until a run id arrives, so pressing Analyze again after a dropped connection gets the first run back instead of a second one. Once the id has arrived the key is gone, so "Try again" on a failed run, or analyzing the same link again, is a new run. The key belongs to the source (link, or file name, size and date) and to whether the person's own Gemini key is used. It lives in memory only: a page reload between the drop and the retry loses it. A run handed back may have ended already; `submit` shows it as processing until the first poll brings its result.
+
 **History writes (Phase 5a).** `submit` calls `recordSubmitted` right after the 202 (even if the screen has since moved on — the run exists); `applyRun` calls `recordRunResponse(run)` for every response it applies. Both live in `application/historySync.ts` and never throw. See `run-history.md`.
 
 **openRun(runId)** — Phase 5a: reads `historyStore.get(runId)` first. A `complete` record with a `result`, or a `failed` record, is applied straight from the store (status, result, completeness, source_metadata, sourceKind, error) with **no request** — this is what makes reopening work offline. Otherwise (still running, or no usable store) it continues as follows: used by the History panel to resume viewing a past run. Clears any active poll first, optimistically sets status to processing, fetches the run once - if it's still in progress, starts polling it like a normal submit; if it's already complete or failed, just shows the result or error directly without polling.
@@ -224,6 +226,16 @@ found." behaviour. Network errors and 5xx keep the reconnect countdown.
   whose timers Chrome throttles to once a minute may release and re-take
   the hold between answers; nobody can press anything in a hidden tab.
 
+## Starts that were never answered (2027-01-02)
+
+`submit` notes each start in `unansweredStartStore` (localStorage, an id and a
+time, never the link or file name) before the request goes out. It is cleared
+when the run is filed, or when the server refuses with a 4xx. It stays when the
+app closes, the connection drops, the upload is cancelled or the server answers
+5xx, because none of those says whether a run exists. The next app load looks
+for the run: `run-history.md`, the `findUnansweredStarts` row. Before this, such a run
+counted and finished without ever reaching History.
+
 ## Changelog
 
 - 2026-08-21 · main session · made reset() clear the poll interval, and added the generation counter that drops a superseded submit/openRun response
@@ -244,3 +256,5 @@ found." behaviour. Network errors and 5xx keep the reconnect countdown.
 - 2026-11-21 · Claude (frontend agent) · `openRun`: a sign-out (or another person signing in) during the History read is deferred until the record's owner is known (`ownerPendingRef`/`deferredLeaveRef`), so a resumed anonymous run is not cleared on the provisional guess
 - 2026-11-21 · Claude (frontend agent) · `holdsSignIn` (submit in flight, or a server-confirmed run with no error) replaces HomeScreen's `runInProgress` expression; `openRun` refuses a History row hidden from the viewer
 - 2026-11-22 · frontend agent · `live` lapses 15 s (`HOLD_FRESH_MS`) after the last server answer (`markAnswered`), so `holdsSignIn` never rests on a stale queued/processing reading
+- 2026-12-27 · claude (project thread) · starts carry an `idempotency_key`, so a retry after a dropped connection finds the first run
+- 2027-01-02 · Claude (project thread) · starts are noted until answered, so a closed app no longer loses the run

@@ -38,7 +38,7 @@ import { getClientId } from "./clientId";
    it itself (runsGateway). The capabilities and release gateways do not use
    this at all; they describe the server, not the caller. */
 
-export const UNREACHABLE = "Can't reach the server. It may be offline, or your connection dropped.";
+export const UNREACHABLE = "Can’t reach the server. It may be offline, or your connection dropped.";
 export const UNREADABLE = "The server replied with something this app could not read.";
 const SIGN_IN_UNCONFIRMED =
   "Your sign-in could not be confirmed just now. Check your connection; the app will try again.";

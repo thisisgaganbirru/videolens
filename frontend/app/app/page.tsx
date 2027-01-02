@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import { Suspense } from "react";
 import HomeScreen, { RoutedHomeScreen } from "@/components/HomeScreen";
 import Splash from "@/components/Splash";
@@ -29,11 +30,20 @@ import "../first-run.css";
    browser tab. See application/useFirstRun.ts. */
 /* Every `?view=` is a view of this one document, so `/app` is the canonical
    address for all of them. */
+const DESCRIPTION =
+  "Paste a YouTube, TikTok or Instagram link, or add an audio or video file, and get a transcript, on-screen text, summary and notes.";
+
 export const metadata: Metadata = {
   title: "Analyze a video",
-  description:
-    "Paste a YouTube, TikTok or Instagram link, or add an audio or video file, and get a transcript, on-screen text, summary and notes.",
+  description: DESCRIPTION,
   alternates: { canonical: "/app" },
+  ...socialCard({
+    title: "Analyze a video · VideoLens AI",
+    description: DESCRIPTION,
+    path: "/app",
+    image: "/og/app.png",
+    alt: "Analyze a video with VideoLens AI. Paste a link, get the notes: a YouTube, TikTok or Instagram link, or an MP3, MP4 or MOV file.",
+  }),
 };
 
 export default function AppPage() {

@@ -38,6 +38,8 @@ export default function nextConfig(phase) {
     output: isCapacitorBuild ? "export" : "standalone",
     env: {
       NEXT_PUBLIC_APP_VERSION: appVersion,
+      // The footer's copyright year (application/useCopyrightYear.ts).
+      NEXT_PUBLIC_BUILD_YEAR: String(new Date().getUTCFullYear()),
     },
     images: {
       unoptimized: true,

@@ -41,6 +41,23 @@ class GeminiConfigurationError(UserFacingError):
     """
 
 
+# The website matches this sentence word for word to mark the saved key as not
+# accepted (KEY_REFUSED_MESSAGE, frontend/application/historySync.ts): change
+# both together.
+INVALID_GEMINI_KEY_MESSAGE = (
+    "Gemini didn't accept your API key. Check that it's correct, or create a new one in Google AI Studio."
+)
+
+
+class InvalidGeminiKeyError(GeminiConfigurationError):
+    """Gemini refused the key the caller brought: wrong, expired, revoked or
+    not allowed to use the API. The caller's to fix, and trying again with
+    the same key never helps."""
+
+    def __init__(self, *, log_detail: str | None = None) -> None:
+        super().__init__(INVALID_GEMINI_KEY_MESSAGE, log_detail=log_detail)
+
+
 class TermsNotAcceptedError(Exception):
     """The caller did not accept the media-use terms."""
 
@@ -76,6 +93,24 @@ class RateLimitedError(Exception):
 
 class RunSchedulingError(Exception):
     """The run could not be queued for analysis after being accepted."""
+
+
+class RunStartInProgressError(Exception):
+    """The same start (same idempotency key) is still being accepted, so
+    there is no run to hand back yet. Asking again shortly finds it."""
+
+    retry_after_seconds = 2
+
+    def __init__(self) -> None:
+        super().__init__("This analysis is already being started. Try again in a moment.")
+
+
+class IdempotencyKeyReusedError(Exception):
+    """An idempotency key came back with a different source or options. A
+    client bug: a new analysis needs a new key."""
+
+    def __init__(self) -> None:
+        super().__init__("That idempotency key was already used for a different analysis. Use a new one.")
 
 
 class RunNotFoundError(Exception):
@@ -295,6 +330,54 @@ class SubscriptionCancelFailedError(AccountDeletionError):
 
     def __init__(self, *, log_detail: str | None = None) -> None:
         super().__init__(SUBSCRIPTION_CANCEL_FAILED_MESSAGE, log_detail=log_detail)
+
+
+# ------------------------------------------------------- Instagram accounts
+# docs/backend/instagram-accounts.md. Each carries a `code` for API clients.
+
+
+class InstagramAccountsError(UserFacingError):
+    code = "instagram_unavailable"
+    retry_after_seconds: int | None = None
+
+    def __init__(
+        self, message: str = "Instagram can't be reached right now. Try again later.", *, log_detail: str | None = None
+    ) -> None:
+        super().__init__(message, log_detail=log_detail)
+
+
+class InstagramAccountsDisabledError(InstagramAccountsError):
+    """No Meta credentials on this deployment (503)."""
+
+    code = "instagram_disabled"
+
+    def __init__(self) -> None:
+        super().__init__("Looking up Instagram accounts is not available on this server.")
+
+
+class InstagramLookupInvalidError(InstagramAccountsError):
+    """A username or cursor that cannot be one (400)."""
+
+    code = "invalid_instagram_lookup"
+
+
+class InstagramAccountNotFoundError(InstagramAccountsError):
+    """Meta knows no such account, or it is a personal one (404)."""
+
+    code = "instagram_account_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("No Instagram business or creator account has that name. Personal accounts can't be looked up.")
+
+
+class InstagramBusyError(InstagramAccountsError):
+    """Our shared Meta quota is used up for now (503, `Retry-After`)."""
+
+    code = "instagram_busy"
+    retry_after_seconds = 3600
+
+    def __init__(self, *, log_detail: str | None = None) -> None:
+        super().__init__("Too many Instagram lookups right now. Try again later.", log_detail=log_detail)
 
 
 # ------------------------------------------------- deletion hold, saved history

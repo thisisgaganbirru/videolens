@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialCard } from "@/infrastructure/socialCard";
 import LandingScreen from "@/components/LandingScreen";
 import "./landing.css";
 
@@ -12,12 +13,23 @@ import "./landing.css";
    through it and gets the page below. */
 
 /* `absolute`: the home page is the one place the bare site name is the
-   title, not "Something · VideoLens AI". The description is the hero's lede. */
+   title, not "Something · VideoLens AI". The title is the hero's headline;
+   the description says what the hero and "What you get" say (2026-12-27). */
+const TITLE = "VideoLens AI · Turn any short video into a transcript and clean notes";
+const DESCRIPTION =
+  "Paste a TikTok, Instagram or YouTube link, or add a file. You get a transcript, the text on screen, a short summary and notes you can keep. Free runs every day, no account needed.";
+
 export const metadata: Metadata = {
-  title: { absolute: "VideoLens AI · Turn any short video into clean notes" },
-  description:
-    "Paste a link or add a file. You get a transcript, the text on screen, a short summary and notes you can keep. Free runs every day, no account needed.",
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
   alternates: { canonical: "/" },
+  ...socialCard({
+    title: TITLE,
+    description: DESCRIPTION,
+    path: "/",
+    image: "/og/home.png",
+    alt: "VideoLens AI. Turn any short video into a transcript and clean notes. A transcript, the text on screen, a short summary and notes.",
+  }),
 };
 
 export default function Page() {

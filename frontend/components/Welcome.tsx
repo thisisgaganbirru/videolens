@@ -29,10 +29,26 @@ const STEPS = [
 export default function Welcome() {
   const { open, dismiss } = useWelcome();
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (open && dialog && !dialog.open) dialog.showModal();
+    if (!open || !dialog || dialog.open) return;
+    dialog.showModal();
+    /* showModal focuses the first button, Start analyzing, and the browser
+       scrolls the dialog to bring it into view. On a phone held sideways
+       (844x390) the dialog is taller than the screen, so Welcome opened
+       scrolled to the bottom: the buttons showed and the heading did not
+       (2026-12-27). It now opens at the top. Focus stays on Start analyzing
+       where that button is in view at the top (upright, as before: Enter
+       starts); where it is not, focus goes to the heading instead, which a
+       screen reader reads first and from which Tab reaches the buttons. */
+    dialog.scrollTop = 0;
+    const start = startRef.current;
+    const startInView = start ? start.getBoundingClientRect().bottom <= dialog.getBoundingClientRect().bottom : false;
+    if (start && startInView) start.focus({ preventScroll: true });
+    else titleRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   if (!open) return null;
@@ -50,7 +66,7 @@ export default function Welcome() {
     >
       <div className="welcome-body">
         <BrandMark className="welcome-mark" />
-        <h1 id="welcome-title" className="welcome-title">
+        <h1 id="welcome-title" className="welcome-title" ref={titleRef} tabIndex={-1}>
           Notes from any short video.
         </h1>
         <p id="welcome-lede" className="welcome-lede">
@@ -76,10 +92,10 @@ export default function Welcome() {
             You get runs every day, no account needed. Add your own Gemini key any time for more.
           </p>
           <button
+            ref={startRef}
             type="button"
             className="btn btn-primary btn-pill btn-block welcome-btn"
             onClick={() => dismiss("analyze")}
-            autoFocus
           >
             Start analyzing
           </button>

@@ -103,7 +103,21 @@ function createRunFailureMessage(status: number, body: unknown, retryAfter: stri
   return detail ?? CREATE_UNREADABLE_REFUSAL;
 }
 
+/** What makes two starts "the same one" when the first got no answer. */
+function startSignature(source: MediaSource, byok: boolean): string {
+  const { file, url } = source;
+  return JSON.stringify([url, file && [file.name, file.size, file.lastModified], byok]);
+}
+
 export class FetchRunsGateway implements RunsGateway {
+  /* Idempotency keys of starts whose run id never arrived, by
+     `startSignature`. If the connection drops after the server accepted a
+     start, pressing Analyze again sends the same key and gets that run back
+     instead of a second one. A key is dropped once its run id is here, so
+     analyzing the same thing again on purpose is a new run. Keeping it after
+     a refusal is safe: the server frees the key of a start it refused. */
+  private readonly unansweredStarts = new Map<string, string>();
+
   constructor(
     private readonly client: ApiClient,
     private readonly apiKeyStore: ApiKeyStore
@@ -155,6 +169,10 @@ export class FetchRunsGateway implements RunsGateway {
     let res: Response;
     let owner: string | null;
     const { extra, byok } = this.keyHeaders(true);
+    const signature = startSignature(source, byok);
+    const startKey = this.unansweredStarts.get(signature) ?? crypto.randomUUID();
+    this.unansweredStarts.set(signature, startKey);
+    formData.append("idempotency_key", startKey);
     try {
       ({ res, owner } = await this.client.sendAs("/api/runs", { method: "POST", body: formData, signal }, extra));
     } catch (error) {
@@ -174,7 +192,9 @@ export class FetchRunsGateway implements RunsGateway {
       );
     }
 
-    return { ...(await this.parse<RunCreateResponse>(res)), owner, byok };
+    const run = await this.parse<RunCreateResponse>(res);
+    this.unansweredStarts.delete(signature);
+    return { ...run, owner, byok };
   }
 
   async getRun(runId: string): Promise<RunStatusResponse> {

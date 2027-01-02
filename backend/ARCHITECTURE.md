@@ -33,8 +33,9 @@ card shows, derived from a stored run), `schema_revision.py` (the Alembic chain 
 save, enqueue, clean up and refund on partial failure), `process_run` (the
 pipeline: fetch → normalize → analyze → persist, with the caption-only fallback
 and the concurrent poster capture; identical under the local runner and the
-arq worker), `get_run` (ownership plus the abandoned-run backstop),
-`list_runs`, `get_free_runs`, `get_capabilities`, `get_releases`,
+arq worker), `get_run` (ownership plus the abandoned-run backstop), `get_run_media`
+(a run's frames or slides),
+`list_runs`, `list_account_reels`, `get_free_runs`, `get_capabilities`, `get_releases`,
 `identify_caller` (API key, then bearer token, then client id → `Principal`),
 `get_account` + `entitlements`, and the API-key use cases (`create_api_key`,
 `list_api_keys`, `revoke_api_key`, gated by `api_key_access`). The paid plan:
@@ -42,7 +43,7 @@ arq worker), `get_run` (ownership plus the abandoned-run backstop),
 held -> due -> reported, billed once on success), `get_billing`,
 `start_checkout`, `open_billing_portal`, `handle_billing_webhook`
 (`docs/backend/billing.md`). Saved history (`docs/backend/saved-history.md`):
-`saved_history` (`SavedHistory`: save a paid result once on success, the
+`saved_history` (`SavedHistory`: save a signed-in result once on success, the
 post-cancel window; `SavedHistoryQueries`: the `/api/history*` reads),
 `delete_account` (the 30-day hold), `restore_account`, `cleanup` (the
 worker's hourly removal of held accounts and expired saved runs),
@@ -80,12 +81,13 @@ intake and the pipeline). `check_schema`
 | `ApiKeyRepository` | `persistence/api_key_repository.py` | SHA-256 only, cap enforced in the insert transaction, `last_used_at` at most once a minute |
 | `IdentityProviderUsers` | `persistence/identity_users.py` | Whether Supabase still has a user (`auth_user_exists`); asked on first sight of a subject and before key issue, so a token that outlived its deleted user cannot re-create rows. SQLite and in-memory: always yes |
 | `AccountDeleter` | `persistence/account_deleter.py` | The deletion hold (`schedule_deletion`, `restore`, `due_for_purge`) and the final removal: the Supabase user via the `SECURITY DEFINER` function from `0002_auth_user_deleter` (skipped on SQLite and in memory), then the rows in one transaction, re-checked against `purge_at` |
-| `SavedRunRepository` | `persistence/saved_run_repository.py` | A paid account's saved results (migration `0006_saved_history`): insert-once on `(account_id, run_id)`, keyset pages, the post-cancel expiry on `accounts`; SQL or in-memory |
+| `SavedRunRepository` | `persistence/saved_run_repository.py` | An account's saved results (migration `0006_saved_history`): insert-once on `(account_id, run_id)`, keyset pages, the post-cancel expiry on `accounts`; SQL or in-memory |
 | — | `persistence/database.py`, `schema.py` | One async engine (pool `DATABASE_POOL_SIZE` + `DATABASE_MAX_OVERFLOW`; `sslmode=` passed to asyncpg as `ssl=`); schema owned by Alembic (`backend/migrations/`, a release step) |
 | `SchemaRevisionReader` | `persistence/schema_revision.py` | Reads `alembic_version` (catalog first: table present, SELECT privilege); never raises |
+| `InstagramAccounts` | `instagram/graph_accounts.py`, behind `instagram/lookup_cache.py` (one hour, shared by every caller; each listed reel for a day, read by `MediaService`) | An Instagram business or creator account's reels through Meta's official Graph API; token in a header, redirects refused, `net.py`'s pinned connections; off unless `INSTAGRAM_*` is set. `docs/backend/instagram-accounts.md` |
 | `BillingGateway` | `billing/stripe_gateway.py` | Stripe-hosted Checkout and Portal, Price reads (cached), webhook signature check, subscription re-fetch, cancel, meter events (identifier = run id); stripe-python `StripeClient` in a thread; off unless `STRIPE_*` is set |
 | `BillingAccounts`, `ExtraRunLedger` | `persistence/billing_store.py` | SQL (migration `0004_billing`) or in-memory (local only); conditional `held -> due` / `held -> void` writes make billing exactly-once |
-| `CapabilityProbe` | `health/probes.py` | One per dependency (`auth` the seventh, `database` the eighth, `billing` the ninth); `probed=False` where a check would cost money |
+| `CapabilityProbe` | `health/probes.py` | One per dependency (`auth` the seventh, `database` the eighth, `billing` the ninth, `instagram_accounts` the tenth); `probed=False` where a check would cost money |
 | `ReleaseCatalog` | `releases/github_releases.py` | Server-side GitHub read; parses `v<version>-build<code>` tags |
 
 Plus `config.py` (`Settings`; `NATIVE_APP_ORIGINS` is the Capacitor WebView
@@ -96,7 +98,7 @@ origin allowed in code) and `logging_config.py`.
 the API lifespan and the worker's `on_startup` both run, plus the `Startup mode`
 log line; `docs/backend/startup-checks.md`), `api/app.py` (factory, lifespan, CORS, rate-limit middleware),
 `api/routes.py` (thin handlers: health, readiness, capabilities, releases,
-free-runs, runs, `/api/me`, `/api/keys`, `/api/billing*`), `api/schemas.py` (response DTOs; kept separate from
+free-runs, runs, `/api/instagram/accounts/{username}/reels`, `/api/me`, `/api/keys`, `/api/billing*`), `api/schemas.py` (response DTOs; kept separate from
 `domain.entities.Run` so `owner_id` never leaks), `api/dependencies.py`
 (`get_principal`, `get_signed_in_principal`, `require_person`), `api/error_handlers.py` (exception → status, `Retry-After`),
 `api/rate_limiter.py` (slowapi; not behind a port, and built at import from
@@ -133,8 +135,8 @@ one-line shims so the Dockerfile, compose file and Railway configs reference
 - Unexpected pipeline exceptions are stored as one fixed message; the real
   cause goes to the worker log only.
 - The run store is a delivery buffer, not a system of record; history is the
-  browser's. The one system of record for results is `saved_runs`, for paid
-  accounts only, written once after a run succeeds and is billed; a save
+  browser's. The one system of record for results is `saved_runs`, for
+  signed-in accounts only (all on Plus, the newest 50 on free), written once after a run succeeds and is billed; a save
   failure never fails the run.
 - A held account (deleted, inside its hold) is refused by `identify_caller`
   everywhere except the restore route; nothing is removed for good outside
@@ -195,3 +197,5 @@ one-line shims so the Dockerfile, compose file and Railway configs reference
 - 2026-11-20 · Claude (backend agent) · `LongRunGuard` row in the port table; `free_run_holds` in the application codemap; the import-time globals stated correctly (the `container` is built at import, the rate limiter is the one adapter reading the module-level `settings`); pydantic in `domain/entities.py` named as deliberate; the schema drift test under Tests
 - 2026-11-26 · Claude (session ccr-3d42b168) · multi-slide posts (Instagram carousels): `MediaSlide`/`SlideKind` and `SavedUpload.slides`, `MediaProcessor.enforce_slides_cap`/`normalize_slides`, `AnalysisEngine.analyze_slides_with_retry`, `RunRepository.set_slide_count`; `process_run` branches on slides at the cap, normalize and analyze steps
 - 2026-12-08 · claude (project thread) · `ResourceLinker` port and adapter; `ProcessRunUseCase` takes `links` and writes them into the notes (`domain/resource_links.py`) before `set_result`
+- 2026-12-26 · claude (project thread) · `InstagramAccounts` port and adapter, `ListAccountReelsUseCase`, the `instagram_accounts` probe
+- 2026-12-26 · claude (project thread) · `MediaService` takes the lookup cache and downloads listed reels from Meta's own link first

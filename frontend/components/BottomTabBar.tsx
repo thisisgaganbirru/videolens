@@ -8,7 +8,7 @@ import { TAB_LABEL } from "@/components/AppNav";
 import { isPlainLeftClick } from "@/components/navClick";
 import { setThemePreference, themePreference, type ThemePreference } from "@/components/theme";
 import { mainTabHref, type MainTab, type SelectTab } from "@/application/useMainTab";
-import { useHardwareBack } from "@/application/useHardwareBack";
+import { useHardwareBack, type OpenResult } from "@/application/useHardwareBack";
 import { useSoftKeyboard } from "@/application/useSoftKeyboard";
 
 /* Hallmark · theme: editorial · component: bottom tab bar (installed-app shell)
@@ -45,9 +45,15 @@ type BottomTabBarProps = {
   /** Draw the Account dock item (auth phase 2); off unless `/app` says
    *  sign-in is available. */
   showAccount?: boolean;
+  /** The More sheet's page rows as plain `<a>`. Set by /offline only, which
+   *  must not depend on the client router (see `RouteLink`). */
+  plainLinks?: boolean;
+  /** The finished run Analyze is showing, if any: what Android's Back button
+   *  closes before it leaves the app. Supplied only on `/app`. */
+  openResult?: OpenResult | null;
 };
 
-export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, showAccount = false }: BottomTabBarProps) {
+export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, showAccount = false, plainLinks = false, openResult = null }: BottomTabBarProps) {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -60,7 +66,7 @@ export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, sho
   /* Both mounted here because every route renders exactly one tab bar
      (refinement 1): the hardware back button (Android shell only) and the
      keyboard flag that hides this bar while typing. */
-  useHardwareBack(activeTab, onSelectTab);
+  useHardwareBack(activeTab, onSelectTab, openResult);
   useSoftKeyboard();
 
   const openSheet = () => {
@@ -125,6 +131,7 @@ export default function BottomTabBar({ activeTab, currentRoute, onSelectTab, sho
         themePreference={preference}
         onChooseTheme={handleChooseTheme}
         onClose={handleSheetClose}
+        plainLinks={plainLinks}
       />
     </>
   );

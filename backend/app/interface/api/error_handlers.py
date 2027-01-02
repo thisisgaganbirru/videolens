@@ -30,6 +30,10 @@ from ...domain.errors import (
     DeviceTokenInvalidError,
     ForbiddenError,
     FreeRunsExhaustedError,
+    IdempotencyKeyReusedError,
+    InstagramAccountNotFoundError,
+    InstagramAccountsError,
+    InstagramLookupInvalidError,
     AnalysisUnavailableError,
     InvalidSourceError,
     LongRunInProgressError,
@@ -38,6 +42,7 @@ from ...domain.errors import (
     RateLimitedError,
     RunNotFoundError,
     RunSchedulingError,
+    RunStartInProgressError,
     TermsNotAcceptedError,
 )
 
@@ -133,10 +138,37 @@ def register_error_handlers(app: FastAPI) -> None:
     async def long_run_in_progress(request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse(status_code=429, content={"detail": str(exc), "code": "long_run_in_progress"})
 
+    # Both only happen to a caller that sends `idempotency_key`
+    # (docs/backend/run-intake.md, "Retried starts").
+    async def run_start_in_progress(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={"detail": str(exc), "code": "run_start_in_progress"},
+            headers=retry_after_headers(exc),
+        )
+
+    async def idempotency_key_reused(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc), "code": "idempotency_key_reused"})
+
     async def billing_error(request: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, BillingError)
         status_code = next((code for kind, code in _BILLING_STATUS.items() if isinstance(exc, kind)), 503)
         return JSONResponse(status_code=status_code, content={"detail": str(exc), "code": exc.code})
+
+    async def instagram_error(request: Request, exc: Exception) -> JSONResponse:
+        assert isinstance(exc, InstagramAccountsError)
+        if exc.log_detail:
+            logger.warning("Instagram lookup failed: %s", exc.log_detail)
+        status_code = 503
+        if isinstance(exc, InstagramLookupInvalidError):
+            status_code = 400
+        elif isinstance(exc, InstagramAccountNotFoundError):
+            status_code = 404
+        return JSONResponse(
+            status_code=status_code,
+            content={"detail": str(exc), "code": exc.code},
+            headers=retry_after_headers(exc),
+        )
 
     async def webhook_signature(request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": "Invalid signature.", "code": "invalid_signature"})
@@ -177,10 +209,13 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AccountPendingDeletionError, account_pending_deletion)
     app.add_exception_handler(AccountRestoreClosedError, restore_closed)
     app.add_exception_handler(BillingError, billing_error)
+    app.add_exception_handler(InstagramAccountsError, instagram_error)
     app.add_exception_handler(WebhookSignatureError, webhook_signature)
     app.add_exception_handler(ExtraRunsCapReachedError, extra_runs_cap)
     app.add_exception_handler(SubscriptionCancelFailedError, subscription_cancel_failed)
     app.add_exception_handler(AuthenticationError, unauthenticated)
     app.add_exception_handler(LongRunInProgressError, long_run_in_progress)
+    app.add_exception_handler(RunStartInProgressError, run_start_in_progress)
+    app.add_exception_handler(IdempotencyKeyReusedError, idempotency_key_reused)
     app.add_exception_handler(DeviceTokenInvalidError, device_token_invalid)
     app.add_exception_handler(FreeRunsExhaustedError, free_runs_used)

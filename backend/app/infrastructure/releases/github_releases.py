@@ -1,8 +1,8 @@
 """Reads the app's own release history from the GitHub Releases API.
 
-This exists because the repository is private. An unauthenticated call from a
-browser 404s, and a token cannot be shipped in client-side JavaScript - the
-constraint that previously pushed this read into CI, which then had to commit
+This exists because GitHub limits unauthenticated calls to a few per hour and
+IP, and a token cannot be shipped in client-side JavaScript - the constraint
+(with the repository being private at the time) that previously pushed this read into CI, which then had to commit
 the answer back into the repo as a static file.
 
 Doing the read here instead removes that commit entirely. The token stays
@@ -19,7 +19,11 @@ from ...domain.entities import LatestRelease, ReleaseEntry, ReleaseIndex
 from ..config import Settings
 
 _TIMEOUT_SECONDS = 10
-_PER_PAGE = 30
+# The whole history, not the newest page: the Releases page dates a version by
+# its first build, and every rebuild would push old builds off a single page.
+# The page limit only stops a runaway loop; 1,000 builds fit under it.
+_PER_PAGE = 100
+_MAX_PAGES = 10
 
 # Release tags are written by production-environment.yml as
 # `v<version>-build<code>`; the build number is the Android versionCode an
@@ -53,9 +57,18 @@ class GithubReleaseCatalog:
         return self._to_index(payload)
 
     def _get(self) -> list[dict]:
+        releases: list[dict] = []
+        for page in range(1, _MAX_PAGES + 1):
+            batch = self._get_page(page)
+            releases.extend(batch)
+            if len(batch) < _PER_PAGE:
+                break
+        return releases
+
+    def _get_page(self, page: int) -> list[dict]:
         url = (
             f"https://api.github.com/repos/{self._settings.github_repo.strip()}"
-            f"/releases?per_page={_PER_PAGE}"
+            f"/releases?per_page={_PER_PAGE}&page={page}"
         )
         request = urllib.request.Request(
             url,

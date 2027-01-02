@@ -23,7 +23,7 @@ Related docs: `landing-page.md`, `app-shell-layout.md`, `share-intake.md`,
 | `/api` | **Mocked** with Playwright route interception (`page.route("**/api/**", …)`) for almost every case: deterministic stages, errors, 404s, slow polls, offline. Fixtures live next to the specs (a `completed` run, a `failed` run, a long-content run, a 404). The real backend is used **only** for the real-run cases (marked **REAL**), and only when the owner has restarted it from their own terminal (`:8000`, without `--reload`; the harness reaps background servers on this machine). |
 | Real-run budget | Exactly **one** real link run (RUN-R1) and, if the free-run counter allows, one real file run (RUN-R2). Real runs spend Gemini quota and a device free run. Test link: `https://www.instagram.com/reel/DY2POdZonwq/`. Test file: `ffmpeg -f lavfi -i testsrc=duration=15:size=720x1280:rate=30 -f lavfi -i sine=duration=15 -shortest test-15s.mp4`, plus a 12 s MP3 and an unsupported `.txt`. **Never** enter a real API key; use the dummy `invalid-test-key`. |
 | Memory | One build and one browser at a time. Close contexts between spec files. |
-| Screenshots | `C:\Users\birru\AppData\Local\Temp\qaweb\<case-id>-<viewport>-<theme>.png` |
+| Screenshots | `%TEMP%\qaweb\<case-id>-<viewport>-<theme>.png` |
 | Fresh profile | Each spec starts from a new browser context (empty `localStorage`, IndexedDB, caches, service workers). Cases that need state say so. |
 
 ### Viewports and themes
@@ -83,7 +83,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | ID | Steps | Expected |
 |---|---|---|
 | APP-01 | Open `/app`. | Analyze view; the nav shows Analyze active; `document.title` is "VideoLens AI". |
-| APP-02 | Click History, API key, Releases in the top bar. | URL becomes `/app?view=history`, `?view=api-key`, `?view=releases`; the view and the active nav item match; no full reload. |
+| APP-02 | Click History in the top bar, Releases in the footer; open `/app?view=api-key`. | URL becomes `/app?view=history`, `?view=api-key`, `?view=releases`; the view and the active nav item match; no full reload. |
 | APP-03 | Click Analyze from another tab. | URL becomes `/app` (no `?view=`). |
 | APP-04 | Load each `/app?view=…` URL cold. | The right view renders with the right nav item active. |
 | APP-05 | `/app?view=nonsense`. | Falls back to Analyze (or a clear state), no crash, no console error. |
@@ -91,7 +91,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | APP-07 | Browser Back/Forward across Analyze → History → API key → Releases. | Each press restores the previous view and the nav highlight; no tab is skipped or duplicated; the scroll position of the content band is sensible. |
 | APP-08 | Reload on each view. | Same view, same URL. |
 | APP-09 | Brand logo in the top bar. | A link to `/` (landing) in a browser tab. |
-| APP-10 | The nav "Releases" view. | Loads release notes, or a clear offline/error message; never blank. |
+| APP-10 | The footer's "Releases" view. | Loads release notes, or a clear offline/error message; never blank. |
 
 ## 3. Chrome: top bar, footer, scrolling frame
 
@@ -214,7 +214,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 
 | ID | Steps | Expected |
 |---|---|---|
-| HIS-01 ▦ | After two mocked runs (one link, one file) open History. | A poster grid grouped by day ("Today"); each card: portrait/frame poster, platform badge, duration, title, "Today, h:mm". |
+| HIS-01 ▦ | After two mocked runs (one link, one file) open History. | A poster grid grouped by day ("Today"); each card: portrait/frame poster, platform badge, duration, title, up to two lines of summary, "Today, h:mm"; no play button. |
 | HIS-02 | Empty History. | "No runs yet." and an "Analyze a video" button that goes to Analyze. |
 | HIS-03 | Search (type part of a title, a platform, a caption word). | The grid filters live; clearing restores it; a no-match state is clear. |
 | HIS-04 | Platform filter chips All / Instagram / TikTok / YouTube / Files. | Each filters correctly; the active chip is marked (`aria-pressed`); combining with search works. |
@@ -256,7 +256,8 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | OFF-01 | Install the service worker: visit `/app` online, wait until `navigator.serviceWorker.ready`. | A registration exists for `/`; precache lists the shell routes. |
 | OFF-02 | `context.setOffline(true)`, navigate to `/app`. | The app shell loads from cache. |
 | OFF-03 | Unknown path, online and offline. | Online: the 404 page with the shared chrome and one `<main>`. Offline: `/offline`. |
-| OFF-04 | `/offline` directly (online). | Renders the same page; its links are plain `<a>` (works with no client router); "Try again" retries and returns when online. |
+| OFF-04 | `/offline` directly (online). | Renders the same page; its links are plain `<a>` (works with no client router), footer and More sheet rows included; "Try again" retries and returns when online. |
+| LEG-05 | Set `window.__alive = 1`, then click each footer link and each More sheet page row (MCP, Privacy, Terms, Contact) from `/`, `/app` and a legal page. | `window.__alive` is still set (no reload), the page opens at the top, the sheet is closed, Back returns to the previous page. |
 | OFF-05 | Offline, reload `/`, `/privacy`, `/terms`. | Each loads from the cache. |
 | OFF-06 | Go back online while on `/offline`. | The page recovers (retry works or the app returns on its own); no stuck state. |
 | OFF-07 | Ship an updated build (rebuild with a trivial change, restart `next start`) with a tab open on the old SW. | The new SW takes over without trapping the user on stale assets; a reload gets the new build; no infinite reload. |
@@ -283,7 +284,7 @@ as a question, not a fact. A defect found in a ▦ case names the viewport.
 | A11-03 | Tabs (landing sample, result tabs): ARIA. | `role=tablist/tab/tabpanel`, `aria-selected`, `aria-controls`, roving `tabindex`. |
 | A11-04 | Form errors. | Each error is tied to its field with `aria-describedby`, the field has `aria-invalid="true"`, and the message is announced (`role="alert"` or a live region) exactly once. |
 | A11-05 | Run progress. | The stage change is announced politely (`aria-live=polite`) and the film-strip has a text alternative; "Connection lost" is announced. |
-| A11-06 | Icon-only buttons (theme toggle, eye, copy, share, hamburger, play on posters). | Each has an accessible name. |
+| A11-06 | Icon-only buttons (theme toggle, eye, copy, share, hamburger, remove on posters). | Each has an accessible name. |
 | A11-07 | Contrast spot checks, light and dark: body text, muted text, placeholder, disabled buttons, link text, the green CTA label, chips (selected and not), banner text, error text, focus ring. | Text ≥ 4.5:1, large text and UI parts ≥ 3:1. Record measured ratios for the ones within 10% of the limit; use `docs/frontend/design-direction-editorial.md`'s dark-value table as the reference. |
 | A11-08 | Reduced motion (`reduce`). | No parallax/auto-animation; transitions are instant or very short; nothing essential is motion-only. |
 | A11-09 | Zoom: 200% and 400% (via `deviceScaleFactor` or CSS zoom) at D1280. | Content reflows; no clipped text; the fixed top bar and footer don't consume the whole screen (record the band height at 400%). |
@@ -882,3 +883,4 @@ Note: the 63 px figure is the label's inner offset; the box offset I measure is 
 - 2026-11-02 · frontend-43 · run 3: resolved the six harness-artifact FAILs (all PASS) and retested refinement 7 (THM, head scripts, WEB-429, smoke at P390 and D1366): clean
 - 2026-11-02 · frontend-43 · run 4: refinement 8 retest (Browse/drop terms behaviour, redirects, head scripts, 404, smoke, build:mobile segment fix) all PASS
 - 2026-11-02 · frontend-43 · run 5: RUN-R1 started, interrupted by backend killed for memory (BLOCKED); RUN-R2 not attempted
+- 2026-12-27 · frontend agent · LEG-05 (page links do not reload); OFF-04 notes the footer and sheet rows

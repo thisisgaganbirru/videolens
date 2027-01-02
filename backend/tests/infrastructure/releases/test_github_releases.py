@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app.infrastructure.config import Settings
 from app.infrastructure.releases.github_releases import GithubReleaseCatalog
@@ -102,6 +103,36 @@ class ToIndexTests(unittest.TestCase):
 
         self.assertEqual(index.releases, [])
         self.assertIsNone(index.latest)
+
+
+class PagingTests(unittest.IsolatedAsyncioTestCase):
+    """The first build of a version dates it, so old builds must stay listed."""
+
+    @staticmethod
+    def _build(code: int) -> dict:
+        return {"tag_name": f"v2.5.0-build{code}", "html_url": "u", "draft": False}
+
+    async def test_reads_every_page_newest_first(self) -> None:
+        builds = [self._build(code) for code in range(250, 0, -1)]
+        catalog = GithubReleaseCatalog(Settings(github_token="t", gemini_api_key="k"))
+
+        with patch.object(
+            catalog, "_get_page", side_effect=lambda page: builds[(page - 1) * 100 : page * 100]
+        ) as get_page:
+            index = await catalog.fetch()
+
+        self.assertEqual(get_page.call_count, 3)
+        self.assertEqual(len(index.releases), 250)
+        self.assertEqual(index.releases[-1].tag, "v2.5.0-build1")
+        self.assertEqual(index.latest.version_code, 250)
+
+    async def test_a_short_first_page_is_the_only_request(self) -> None:
+        catalog = GithubReleaseCatalog(Settings(github_token="t", gemini_api_key="k"))
+
+        with patch.object(catalog, "_get_page", return_value=[self._build(1)]) as get_page:
+            await catalog.fetch()
+
+        get_page.assert_called_once_with(1)
 
 
 class ConfigurationTests(unittest.IsolatedAsyncioTestCase):

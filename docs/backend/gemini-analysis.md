@@ -72,6 +72,14 @@ excuses...") rather than its payoff, and the owner reported that the TL;DR did
 not read like one. The caption-only instruction asks for the same shape and says
 the caption-only notice goes after the first sentence.
 
+**Language** (owner decision, 2026-12-26): title, summary and notes are always in
+English; the transcript and on-screen text stay in the language of the media. The
+model analyzes the original directly and writes in English in the same request: a
+translation step first would cost time and tokens and can lose slang and tone.
+Until then nothing set the language, and a Spanish reel came back with Spanish
+notes and an English summary. Notes in a language the person picks is a later
+idea, not built.
+
 **Resources and links** (2026-12-08): every instruction also asks for
 `resources` (the videos, books, tools and sites the media points to) and for a
 `[[link:N]]` marker after each one's name in the notes, and forbids any web
@@ -157,7 +165,7 @@ Added before any sampling setting is turned on in production, on the reasoning t
 Gemini usage run=3f2c9a1e op=media model=gemini-3.6-flash attempt=1 fallback=false key=shared tier=paid media_seconds=180.0 slides=null fps=1.0 media_resolution=high estimated_video_tokens=54900 budget_downgraded=false prompt_token_count=54210 candidates_token_count=1830 thoughts_token_count=912 cached_content_token_count=null total_token_count=56952 prompt_tokens_by_modality=VIDEO:50400,AUDIO:4500,TEXT:1310
 ```
 
-- `op` is `media` (single file), `slides` (carousel) or `captions`. `fps` / `media_resolution` are what was actually sent after the budget check; `default` means Gemini's own (fps 0, blank resolution), `null` means not applicable (captions). On a carousel `media_resolution` is the video slides' level; image slides carry `GEMINI_SLIDE_IMAGE_RESOLUTION`.
+- `op` is `media` (single file), `link` (a YouTube address, `youtube-links.md`), `slides` (carousel) or `captions`. `fps` / `media_resolution` are what was actually sent after the budget check; `default` means Gemini's own (fps 0, blank resolution), `null` means not applicable (captions). On a carousel `media_resolution` is the video slides' level; image slides carry `GEMINI_SLIDE_IMAGE_RESOLUTION`.
 - `key` is `shared` or `byok`, a label only: no key ever reaches the line.
 - `tier` is the `MediaTier` the run was admitted under (`standard`, `signed_in_byok`, `paid`), not the account's plan; `standard` covers anonymous and signed-in free runs alike. The plan was not plumbed through on purpose (too invasive for a log field).
 - `media_seconds` is the probed length (a carousel: its video slides' total); null for a local-mode upload, which the worker never probes.
@@ -247,3 +255,6 @@ defaults; this engine neutralises the one that matters:
 - 2026-11-27 · backend agent · per-call "Gemini usage" INFO line (run, op, model, attempt, fallback, key label, tier, length, slides, effective fps/resolution, estimate, usage_metadata counts by modality; never the key, never fails a run) via a new optional `AnalysisContext` on the engine port; guardrails: `GEMINI_VIDEO_FPS` 0 or 0.5–2, pre-flight `GEMINI_VIDEO_TOKEN_BUDGET` (400000) resetting fps/resolution to defaults, optional `GEMINI_MAX_OUTPUT_TOKENS` / `GEMINI_THINKING_LEVEL`, media resolution and thinking level stripped for a pre-Gemini-3 fallback, `medium` documented as equal to `low`. Defaults leave the request unchanged. Not exercised against live Gemini
 - 2026-11-27 · backend agent · run-level token counts for the user (owner decision: counts, never cost): `usage: {input_tokens, output_tokens}` on `GET /api/runs/{run_id}`, summed over every returned call via a `TokenUsageMeter` on `AnalysisContext`, stored on the run record only (never `saved_runs`), null when unknown; the usage-log section no longer cites a gitignored mem file
 - 2026-12-08 · claude (project thread) · TL;DR prompt rewritten to lead with the takeaway itself (the UI shows the first sentence as the key takeaway), same for the caption-only instruction; every instruction now asks for `resources` and `[[link:N]]` markers and forbids made-up addresses (`resource-links.md`); `find_resource_urls` grounded lookup added. Not exercised against live Gemini
+- 2026-12-26 · claude (project thread) · every instruction asks for English title, summary and notes, with the transcript and on-screen text left in the original language
+- 2026-12-27 · claude (project thread) · `measure_link` and `analyze_link` for YouTube addresses (`youtube-links.md`)
+- 2026-12-27 · claude (project thread) · notes that arrive with escaped line breaks only (seen once on a live run) get real ones

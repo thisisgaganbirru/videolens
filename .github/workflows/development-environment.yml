@@ -32,6 +32,7 @@ jobs:
     outputs:
       backend: ${{ steps.classify.outputs.backend }}
       frontend: ${{ steps.classify.outputs.frontend }}
+      mcp: ${{ steps.classify.outputs.mcp }}
       services: ${{ steps.classify.outputs.services }}
       workflows: ${{ steps.classify.outputs.workflows }}
     steps:
@@ -47,12 +48,14 @@ jobs:
           printf 'Changed files:\n%s\n' "$changed"
           backend=false
           frontend=false
+          mcp=false
           workflows=false
           # CI, shared actions and the scan config can break any job, so a
           # change to them runs everything.
           if grep -qE '^(\.github/|\.grype\.yaml$)' <<<"$changed"; then
             backend=true
             frontend=true
+            mcp=true
           fi
           # Workflow and action files are linted only when one of them changed;
           # actionlint is a check on the CI definition, not on the application.
@@ -60,23 +63,27 @@ jobs:
           if grep -qE '^(backend/|\.python-version$)' <<<"$changed"; then backend=true; fi
           # frontend/ includes frontend/android/, so this also covers the APK.
           if grep -qE '^(frontend/|\.nvmrc$)' <<<"$changed"; then frontend=true; fi
+          if grep -qE '^(mcp/|\.nvmrc$)' <<<"$changed"; then mcp=true; fi
           services="$(jq -cn --argjson b "$backend" --argjson f "$frontend" \
             '[if $b then "backend" else empty end, if $f then "frontend" else empty end]')"
           {
             echo "backend=${backend}"
             echo "frontend=${frontend}"
+            echo "mcp=${mcp}"
             echo "services=${services}"
             echo "workflows=${workflows}"
           } >> "$GITHUB_OUTPUT"
-          echo "backend=${backend} frontend=${frontend} services=${services} workflows=${workflows}"
+          echo "backend=${backend} frontend=${frontend} mcp=${mcp} services=${services} workflows=${workflows}"
 
   application:
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.mcp == 'true'
     uses: ./.github/workflows/reusable-application-checks.yml
     with:
       backend: ${{ needs.changes.outputs.backend == 'true' }}
       frontend: ${{ needs.changes.outputs.frontend == 'true' }}
+      mcp: ${{ needs.changes.outputs.mcp == 'true' }}
+      enforce_mcp_audit: false
 
   # Gate plus a testing build: proves the Capacitor sync and Gradle build
   # still work, and keeps the APK as a 14-day workflow artifact pointed at the

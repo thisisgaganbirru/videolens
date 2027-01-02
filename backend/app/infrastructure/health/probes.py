@@ -187,6 +187,14 @@ class ObjectStoreProbe:
         return type(exc).__name__
 
 
+def _instagram_impersonation_available() -> bool:
+    try:
+        from ..media.ytdlp_net import InstagramImpersonateRH
+    except Exception:  # noqa: BLE001
+        return False
+    return InstagramImpersonateRH is not None
+
+
 class UrlDownloadProbe:
     """Reports the yt-dlp build and the cookie source, without fetching
     anything. A configured-but-missing cookie file is the exact failure this
@@ -223,6 +231,15 @@ class UrlDownloadProbe:
                 f"released {age_days} days ago; extractors for major sites are likely stale"
             )
             notes.append("Link downloads may fail on major sites.")
+
+        # Without it yt-dlp scrapes Instagram's post page instead of using its
+        # logged-out API, and Instagram rate-limits that from datacenters.
+        if _instagram_impersonation_available():
+            operator_notes.append("Instagram impersonation available")
+        else:
+            state = CapabilityState.DEGRADED
+            operator_notes.append("curl_cffi missing or unsupported; no Instagram impersonation")
+            notes.append("Instagram links may be blocked more often.")
 
         cookie_file = self._settings.ytdlp_cookies_file.strip()
         browser = self._settings.ytdlp_cookies_from_browser.strip()
@@ -498,4 +515,29 @@ class BillingProbe:
             detail="Plus is available.",
             probed=True,
             log_detail=f"Stripe ({mode}): prices read",
+        )
+
+
+class InstagramAccountsProbe:
+    """Whether Instagram accounts can be looked up. Reads configuration only:
+    a live check would spend the shared Meta quota on a public endpoint."""
+
+    def __init__(self, accounts) -> None:
+        self._accounts = accounts
+
+    @property
+    def name(self) -> str:
+        return "instagram_accounts"
+
+    async def check(self) -> Capability:
+        enabled = self._accounts.enabled
+        return Capability(
+            name=self.name,
+            state=CapabilityState.OK if enabled else CapabilityState.DISABLED,
+            detail=(
+                "Instagram account lookup is set up."
+                if enabled
+                else "Instagram account lookup is not offered on this server."
+            ),
+            probed=False,
         )

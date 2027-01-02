@@ -4,6 +4,7 @@
 
 import type { AccountHoldSource, CallerIdentity } from "@/domain/ports";
 import { SessionStorageActiveRunStore } from "./activeRunStore";
+import { LocalStorageUnansweredStartStore } from "./unansweredStartStore";
 import { FetchAccountGateway } from "./accountGateway";
 import { FetchBillingGateway } from "./billingGateway";
 import { ApiClient } from "./apiClient";
@@ -19,6 +20,7 @@ import { FetchRunsGateway } from "./runsGateway";
 import { FetchSavedHistoryGateway } from "./savedHistoryGateway";
 import { MemoryServerAuthStatus } from "./serverAuthStatus";
 import { ApiUpdateChecker } from "./updateCheck";
+import { LocalStorageHistoryLayoutStore } from "./historyLayoutStore";
 import { LocalStorageUpdateDismissalStore } from "./updateDismissalStore";
 import { WebShareUrlSource } from "./sharedUrlSource";
 import { FetchVersionLogGateway } from "./versionLogGateway";
@@ -65,6 +67,7 @@ export const capabilitiesGateway = new FetchCapabilitiesGateway(serverAuthStatus
 serverAuthStatus.setReader(() => capabilitiesGateway.fetchReport());
 export const versionLogGateway = new FetchVersionLogGateway();
 export const updateChecker = new ApiUpdateChecker();
+export const historyLayoutStore = new LocalStorageHistoryLayoutStore();
 export const updateDismissalStore = new LocalStorageUpdateDismissalStore();
 export const sharedUrlSource = new WebShareUrlSource();
 export const systemBarsStyler = new CapacitorSystemBarsStyler();
@@ -74,3 +77,4 @@ export const nativeShell = new CapacitorNativeShell();
 export const documentExporter = new CapacitorDocumentExporter();
 export const nativeThemeMirror = new CapacitorNativeThemeMirror();
 export const activeRunStore = new SessionStorageActiveRunStore();
+export const unansweredStartStore = new LocalStorageUnansweredStartStore();

@@ -131,11 +131,15 @@ never a deployment manifest. See `docs/container-workflows.md`.
 ## API
 
 - `POST /api/runs` — multipart with exactly one of `file` (MP3/MP4/MOV) or
-  `url`, plus `accept_terms=true`. Returns `202 { run_id, status }`. Needs
+  `url`, plus `accept_terms=true` (and optionally `include_media=true`, see
+  `/media` below, and `idempotency_key`, a random value per analysis: sending
+  the same start again with it returns the first run and counts once, see
+  `docs/backend/run-intake.md`). Returns `202 { run_id, status }`. Needs
   `X-Client-ID` (scopes which runs a browser can see, not quota). Checked
   before any download or FFmpeg work, in this order:
   - per source IP, or per token when signed in (`RATE_LIMIT_PER_HOUR`,
-    default 20): `429` with `Retry-After`. The IP is taken from the
+    default 20; `PAID_RATE_LIMIT_PER_HOUR`, default 60, for a paid
+    account): `429` with `Retry-After`. The IP is taken from the
     `X-Forwarded-For` entry the deployment's own proxy wrote
     (`TRUSTED_PROXY_HOPS`), so a forged header cannot pick a fresh bucket;
   - without a Gemini key of their own, callers need `X-Device-Token` and get
@@ -147,7 +151,7 @@ never a deployment manifest. See `docs/container-workflows.md`.
     needed: `402 {"code": "free_runs_used", "scope": "account", "period": "day", "limit", "used"}`;
   - `DAILY_RUN_CAP` (200) across all callers per UTC day: `503`.
   An `X-Gemini-Api-Key` header exempts the run from the last two. A paid
-  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (30)
+  account (when billing is configured) takes `PAID_RUNS_PER_DAY` (60)
   included runs a UTC day from its account counter, then each further run is
   admitted and billed once it completes, up to `PAID_EXTRA_RUNS_MONTHLY_CAP`
   (`402 {"code": "extra_runs_cap", "limit"}`); paid runs skip the daily cap
@@ -161,8 +165,11 @@ never a deployment manifest. See `docs/container-workflows.md`.
   the standard limits may be in flight per account; a second is
   `429 {"code": "long_run_in_progress"}` (a link only learns its length in the
   worker, so there the same sentence arrives as the run's `error`).
+- `GET /api/instagram/accounts/{username}/reels?posts=25&cursor=` — the reels
+  among an Instagram business or creator account's latest posts, signed in or
+  API key only. Off unless configured (`docs/backend/instagram-accounts.md`).
 - `GET /api/limits` — `{ standard: { max_duration_seconds, max_file_size_mb },
-  signed_in_byok: { ... }, paid: { ... } }` from settings. No auth, read-rate-limited,
+  signed_in_byok: { ... }, paid: { ..., runs_per_day } }` from settings. No auth, read-rate-limited,
   `Cache-Control: public, max-age=300`.
 - `GET /api/free-runs` — `{ device_token, enabled, scope, period, limit, used,
   remaining, resets_at }`; issues a token when the sent one is missing or
@@ -199,16 +206,22 @@ never a deployment manifest. See `docs/container-workflows.md`.
   counts (output includes thinking), once complete; null before that and
   when Gemini reported none. Counts only, never a cost; not on the list
   and never saved to a paid account's history.
+- `GET /api/runs/{run_id}/media` — pictures of the media, for a run created
+  with `include_media=true`: `{ run_id, status, kind: "frames" | "slides",
+  images: [{ index, kind, at_seconds, image }] }`, `image` a JPEG data URL of
+  at most 1000 px. For AI clients; the app does not use it. Not counted as a
+  run. See `docs/backend/run-media.md`.
 - `GET /api/runs` — the caller's runs still on the server, newest first,
   capped at 20.
-- `GET /api/history?limit=&cursor=` — a paid account's saved results
-  (signed-in person only), newest first: `{ saving, expires_at, items:
+- `GET /api/history?limit=&cursor=` — an account's saved results
+  (signed-in person only), newest first: `{ saving, expires_at, limit, used, items:
   [{ run_id, title, summary_snippet, completeness, created_at, source,
   thumbnail }], next_cursor }` (`thumbnail` is the same poster data URL a
   finished run returns, or null). `GET /api/history/{run_id}` adds `result`;
   `DELETE /api/history/{run_id}` (204) and `DELETE /api/history`
-  (`{ deleted }`). Free accounts get `items: []`, `saving: false`; after the
-  plan ends `expires_at` says when they go (30 days).
+  (`{ deleted }`). A free account keeps its newest `limit` (50) and has
+  `used`; both null on Plus. After the plan ends `expires_at` says when the
+  ones past the limit go (30 days).
   `docs/backend/saved-history.md`.
 - `GET /api/me`, `DELETE /api/me`, `POST /api/me/restore` — the signed-in
   account (with `saved_history`); deletion is a 30-day hold (`200 {status:
@@ -238,11 +251,11 @@ and worker capacity are spent either way. See `docs/backend/byok.md`.
 ## Use from an AI agent
 
 An MCP server (`mcp/`) lets terminal AI agents (Claude Code, Cursor, Codex,
-Antigravity, any MCP client) call VideoLens directly with two tools,
-`analyze_video` and `list_recent_runs`. It requires the caller's own Gemini
-key via the agent's MCP config. It is parked on the unmerged
-`feature/mcp-server` branch until the frontend work settles and is not on npm;
-that branch's `mcp/README.md` covers building it.
+Antigravity, any MCP client) call VideoLens directly: analyze a video, see its
+frames or slides, list recent runs, and list an Instagram account's reels. It
+requires a VideoLens account: a VideoLens API key in the agent's MCP config. Its
+runs count toward the account's daily runs. It is not on npm; `mcp/README.md` covers
+building it.
 
 ## Configuration
 

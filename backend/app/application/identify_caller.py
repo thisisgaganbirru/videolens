@@ -9,8 +9,10 @@ resolver, so they can never disagree about who is calling.
 Order, strongest credential first:
 1. An API key: `X-Api-Key`, or `Authorization: Bearer vl_live_...`. Routed on
    the prefix alone, so a JWT never costs a key lookup and vice versa.
-2. A bearer token from the identity provider (Supabase): a signed-in person.
-3. `X-Client-ID`: an anonymous browser, when the deployment allows it.
+2. The online MCP server's signed statement of who it is calling for
+   (`Bearer vl_mcp_...`, docs/mcp-online.md).
+3. A bearer token from the identity provider (Supabase): a signed-in person.
+4. `X-Client-ID`: an anonymous browser, when the deployment allows it.
 
 An account in the 30-day deletion hold (docs/backend/saved-history.md) is
 refused here, once, for every endpoint: a session gets
@@ -22,7 +24,7 @@ asks with `allow_pending_deletion=True`.
 import asyncio
 import logging
 
-from ..domain.entities import AuthMethod, Principal
+from ..domain.entities import AuthMethod, McpCaller, Principal
 from ..domain.errors import (
     AccountPendingDeletionError,
     AuthenticationError,
@@ -37,14 +39,28 @@ from ..domain.policies import (
     is_valid_client_id,
     is_well_formed_api_key,
     looks_like_api_key,
+    looks_like_mcp_assertion,
 )
-from ..domain.ports import AccountDirectory, ApiKeyRepository, CredentialFailureGuard, TokenVerifier
+from ..domain.ports import (
+    AccountDirectory,
+    ApiKeyRepository,
+    CredentialFailureGuard,
+    McpAssertionVerifier,
+    TokenVerifier,
+)
 
 logger = logging.getLogger("videolens")
 
 TOO_MANY_FAILED_CREDENTIALS_MESSAGE = (
     "Too many sign-in attempts that didn't work from this network. Wait a few minutes and try again."
 )
+
+MCP_NEEDS_A_KEY_MESSAGE = (
+    "The VideoLens MCP server needs a VideoLens account. Sign in on the VideoLens website, create an API key under "
+    "Account, and set it as VIDEOLENS_API_KEY in this server's settings, then restart the server."
+)
+# What the MCP server called itself before it required an API key.
+_MCP_CLIENT_ID_PREFIX = "mcp:"
 
 
 def _bearer(authorization: str) -> str:
@@ -62,6 +78,7 @@ class IdentifyCallerUseCase:
         verifier: TokenVerifier,
         allow_anonymous: bool,
         failures: CredentialFailureGuard | None = None,
+        mcp: McpAssertionVerifier | None = None,
     ) -> None:
         self._accounts = accounts
         self._api_keys = api_keys
@@ -69,6 +86,8 @@ class IdentifyCallerUseCase:
         self._allow_anonymous = allow_anonymous
         # None (tests, older wiring) = failed credentials are not limited.
         self._failures = failures
+        # None = the online MCP server is refused.
+        self._mcp = mcp
 
     async def resolve(
         self,
@@ -81,6 +100,13 @@ class IdentifyCallerUseCase:
     ) -> Principal:
         bearer = _bearer(authorization)
         secret = api_key.strip() or (bearer if looks_like_api_key(bearer) else "")
+        if not secret and looks_like_mcp_assertion(bearer):
+            caller = self._mcp.verify(bearer) if self._mcp is not None else None
+            if caller is not None:
+                # Signed by our own MCP server, whose one IP every connected
+                # person shares: neither refused nor counted by IP, or one
+                # person's removed account would lock out all the others.
+                return await self._from_mcp_caller(caller)
         if secret or bearer:
             # Before the key lookup or the token check: an IP that has sent
             # too many credentials that failed costs nothing more.
@@ -88,10 +114,17 @@ class IdentifyCallerUseCase:
             try:
                 if secret:
                     return await self.from_api_key(secret)
+                if looks_like_mcp_assertion(bearer):
+                    logger.info("MCP assertion rejected")
+                    raise AuthenticationError("Invalid access token.")
                 return await self.from_token(bearer, allow_pending_deletion=allow_pending_deletion)
             except AuthenticationError:
                 await self._record_failure(client_ip)
                 raise
+        if client_id.startswith(_MCP_CLIENT_ID_PREFIX):
+            # An MCP server from before it required a key. A wayfinder, not a
+            # guard: the id is self-reported, as for every anonymous caller.
+            raise AuthenticationError(MCP_NEEDS_A_KEY_MESSAGE)
         if not self._allow_anonymous:
             raise AuthenticationError("Sign in is required.")
         return self.from_client_id(client_id)
@@ -138,6 +171,12 @@ class IdentifyCallerUseCase:
         # one per throwaway sign-in.
         if claims.get("role") != SIGNED_IN_ROLE or claims.get("is_anonymous") is True:
             raise AuthenticationError("Invalid access token.")
+        # Issued to another app the person connected (Supabase's OAuth server
+        # puts `client_id` on those, and on no session of ours): such a token
+        # is for the online MCP server, and here it would pass for the person,
+        # who can delete the account and be billed (docs/mcp-online.md).
+        if claims.get("client_id"):
+            raise AuthenticationError("Invalid access token.")
         raw_email = claims.get("email")
         email = str(raw_email).strip() or None if raw_email else None
         if not self._accounts.enabled:
@@ -159,6 +198,23 @@ class IdentifyCallerUseCase:
             account_id=account.account_id,
             workspace_id=workspace.workspace_id if workspace else None,
             email=email or account.email,
+        )
+
+    async def _from_mcp_caller(self, caller: McpCaller) -> Principal:
+        if not self._accounts.enabled:
+            logger.info("MCP assertion rejected")
+            raise AuthenticationError("Invalid access token.")
+        account = await self._accounts.resolve_account(caller.subject, caller.email)
+        if account.pending_deletion:
+            raise AccountPendingDeletionError(account.purge_at)
+        return Principal(
+            # Per account, not per connection: connecting again, or from a
+            # second Claude app, still finds the last hour's runs.
+            subject=f"mcp:{account.account_id}",
+            authenticated=True,
+            method=AuthMethod.MCP,
+            account_id=account.account_id,
+            workspace_id=account.default_workspace_id,
         )
 
     async def from_api_key(self, secret: str) -> Principal:

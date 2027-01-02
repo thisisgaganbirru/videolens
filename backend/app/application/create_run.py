@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 import logging
 import os
 import uuid
@@ -8,6 +10,7 @@ from typing import Any
 
 from ..domain.entities import (
     AccountFreeRunClaim,
+    AuthMethod,
     BillingAccount,
     FreeRunClaim,
     FreeRunPeriod,
@@ -15,6 +18,7 @@ from ..domain.entities import (
     PlanStanding,
     Principal,
     Run,
+    RunStart,
     SpendClaim,
 )
 from ..domain.entitlements import MediaLimits
@@ -22,11 +26,13 @@ from ..domain.errors import (
     DeviceTokenInvalidError,
     ExtraRunsCapReachedError,
     FreeRunsExhaustedError,
+    IdempotencyKeyReusedError,
     InvalidSourceError,
     LongRunInProgressError,
     MediaValidationError,
     QuotaExceededError,
     RunSchedulingError,
+    RunStartInProgressError,
     TermsNotAcceptedError,
 )
 from ..domain.policies import is_well_formed_source_url, seconds_until_next_utc_day
@@ -41,6 +47,7 @@ from ..domain.ports import (
     MediaProcessor,
     ObjectStore,
     RunRepository,
+    RunStarts,
     SpendCap,
     UploadedFile,
 )
@@ -58,6 +65,10 @@ ACCOUNT_FREE_RUNS_USED_MESSAGE = (
 PLUS_RUNS_USED_MESSAGE = (
     "You have used today's Plus runs. Add your own Gemini key to keep going, or come back tomorrow."
 )
+# The same two for a run made with a VideoLens API key (the MCP server,
+# scripts), without the Gemini key: there it does not lift the limit.
+API_KEY_FREE_RUNS_USED_MESSAGE = "You have used today's free runs. Come back tomorrow."
+API_KEY_PLUS_RUNS_USED_MESSAGE = "You have used today's Plus runs. Come back tomorrow."
 EXTRA_RUNS_CAP_MESSAGE = (
     "You have reached this month's limit on extra runs. Add your own Gemini key to keep going, "
     "or wait for next month."
@@ -106,6 +117,12 @@ class _ExtraRunHold:
         return None
 
 
+def _fingerprint(file: UploadedFile | None, source_url: str | None, include_media: bool) -> str:
+    """What a start asks for, hashed: a file name can carry personal
+    information and a link can be private."""
+    source = [source_url] if file is None else [file.filename, file.size]
+    return hashlib.sha256(json.dumps([source, include_media]).encode()).hexdigest()
+
 
 class CreateRunUseCase:
     """Accepts a media source (file or URL), applies the intake business
@@ -133,6 +150,7 @@ class CreateRunUseCase:
         entitlements: EntitlementResolver | None = None,
         long_runs: LongRunGuard | None = None,
         billing: BillingPlans | None = None,
+        starts: RunStarts | None = None,
     ) -> None:
         self._runs = runs
         self._media = media
@@ -151,6 +169,8 @@ class CreateRunUseCase:
         self._long_runs = long_runs
         # None (tests, older wiring) or disabled = nobody is on the paid plan.
         self._billing = billing
+        # None (tests, older wiring) = idempotency keys are ignored.
+        self._starts = starts
 
     async def execute(
         self,
@@ -162,7 +182,13 @@ class CreateRunUseCase:
         gemini_api_key: str | None,
         device_token: str | None = None,
         client_ip: str = "",
+        include_media: bool = False,
+        idempotency_key: str | None = None,
     ) -> Run:
+        """A start repeated by the same caller with the same
+        `idempotency_key` returns the run the first one made: nothing is
+        counted, billed or queued again. A start that was refused frees its
+        key (docs/backend/run-intake.md, "Retried starts")."""
         if not accept_terms:
             raise TermsNotAcceptedError("Accept the media-use terms before analysis.")
 
@@ -176,6 +202,82 @@ class CreateRunUseCase:
             # Before any counter is touched: a malformed link costs nothing.
             raise InvalidSourceError("That link doesn't look right. Paste the full http:// or https:// address.")
 
+        async def start() -> Run:
+            return await self._start(
+                run_id=run_id,
+                principal=principal,
+                file=file,
+                source_url=source_url,
+                gemini_api_key=gemini_api_key,
+                device_token=device_token,
+                client_ip=client_ip,
+                include_media=include_media,
+            )
+
+        key = (idempotency_key or "").strip()
+        if not key or self._starts is None:
+            return await start()
+
+        claim = RunStart(run_id=run_id, fingerprint=_fingerprint(file, source_url, include_media))
+        # Before any counter: a retry must cost nothing, and must find its
+        # run even when that run was the caller's last one for today.
+        earlier = await self._claim_start(principal.subject, key, claim)
+        if earlier is not None:
+            if file is not None:
+                await file.close()
+            return earlier
+        try:
+            run = await start()
+        except BaseException:
+            # Refused, failed or cancelled: no run exists, so the same key may
+            # try again. Shielded so a second cancel cannot leave it held.
+            await asyncio.shield(self._release_start(principal.subject, key, claim))
+            raise
+        try:
+            await self._starts.mark_queued(principal.subject, key, claim)
+        except Exception:
+            # The run is queued and fine; only a retry would notice.
+            logger.exception("Could not remember the start of run %s", run_id)
+        return run
+
+    async def _claim_start(self, owner_id: str, key: str, claim: RunStart) -> Run | None:
+        """The run this key already started, or None once `claim` holds it."""
+        assert self._starts is not None
+        for _ in range(2):
+            held = await self._starts.claim(owner_id, key, claim)
+            if held is None:
+                return None
+            if held.fingerprint != claim.fingerprint:
+                raise IdempotencyKeyReusedError()
+            if not held.queued:
+                raise RunStartInProgressError()
+            run = await self._runs.get(held.run_id)
+            if run is not None:
+                return run
+            # Its run is already forgotten, so there is nothing to hand back.
+            await self._starts.release(owner_id, key, held)
+        raise RunStartInProgressError()
+
+    async def _release_start(self, owner_id: str, key: str, claim: RunStart) -> None:
+        """Bookkeeping only: it must not replace the refusal's own error."""
+        assert self._starts is not None
+        try:
+            await self._starts.release(owner_id, key, claim)
+        except Exception:
+            logger.exception("Could not free the start key of run %s", claim.run_id)
+
+    async def _start(
+        self,
+        *,
+        run_id: str,
+        principal: Principal,
+        file: UploadedFile | None,
+        source_url: str | None,
+        gemini_api_key: str | None,
+        device_token: str | None,
+        client_ip: str,
+        include_media: bool,
+    ) -> Run:
         # The paid plan (a subscription or complimentary Plus) decides the
         # counter, the media limits and the daily cap below, with or
         # without the caller's own key.
@@ -209,6 +311,7 @@ class CreateRunUseCase:
                 source_url=source_url,
                 gemini_api_key=gemini_api_key,
                 limits=limits,
+                include_media=include_media,
                 # Paid runs are paid for (included in the plan, or billed as
                 # an extra run), so the shared cap on free spend does not
                 # apply to them (docs/backend/billing.md). Complimentary Plus
@@ -220,9 +323,26 @@ class CreateRunUseCase:
             # must not cost the caller one of their free runs. Drop the hold
             # first so nothing later can hand the same run back a second time.
             if admission is not None:
-                await admission.allowance.release(run_id, refund=False)
-                await admission.allowance.refund(admission.claim)
+                await self._refund_admission(run_id, admission)
             raise
+        except asyncio.CancelledError:
+            # As in `_accept`: nothing was queued, so no worker will hand the
+            # run back. Shielded so a second cancel cannot cut it short.
+            if admission is not None:
+                await asyncio.shield(self._refund_cancelled_admission(run_id, admission))
+            raise
+
+    @staticmethod
+    async def _refund_admission(run_id: str, admission: _Admission) -> None:
+        await admission.allowance.release(run_id, refund=False)
+        await admission.allowance.refund(admission.claim)
+
+    async def _refund_cancelled_admission(self, run_id: str, admission: _Admission) -> None:
+        """Bookkeeping only: it must not replace the cancellation."""
+        try:
+            await self._refund_admission(run_id, admission)
+        except Exception:
+            logger.exception("Could not hand back the free run of cancelled run %s", run_id)
 
     async def _plan(self, principal: Principal) -> PlanStanding:
         if self._billing is None or not principal.authenticated or not principal.account_id:
@@ -246,30 +366,29 @@ class CreateRunUseCase:
         can be handed back if the intake is rejected after this point; None
         when nothing was taken.
         """
+        accounts = self._account_free_runs
+        # Before the own-key exemption: an agent's runs stay inside the plan
+        # whoever pays for Gemini (docs/backend/free-runs.md, "API keys").
+        if principal.is_agent and principal.account_id and accounts is not None:
+            # Refused past the limit on every plan, never an extra run: an
+            # agent in a loop must not be able to run up a bill.
+            if plan.paid and self._billing is not None:
+                return await self._admit_included(principal.account_id, accounts, API_KEY_PLUS_RUNS_USED_MESSAGE)
+            if accounts.enabled:
+                return await self._admit_free(principal.account_id, accounts, API_KEY_FREE_RUNS_USED_MESSAGE)
         # A caller-supplied key spends their own quota, not ours: never
         # counted against the paid plan's included runs, never billed.
         if gemini_api_key:
             return None
-        accounts = self._account_free_runs
         if plan.subscription is not None and self._billing is not None and accounts is not None:
             return await self._admit_paid(plan.subscription, accounts)
         if plan.complimentary and principal.account_id and self._billing is not None and accounts is not None:
-            return await self._admit_complimentary(principal.account_id, accounts)
+            return await self._admit_included(principal.account_id, accounts, PLUS_RUNS_USED_MESSAGE)
         if principal.authenticated and principal.account_id and accounts is not None and accounts.enabled:
             # Instead of the device counter, never on top of it: no device
             # token needed, the device count is not touched, and no IP
             # backstop (the account is the identity; docs/backend/free-runs.md).
-            account_claim = await accounts.try_consume(principal.account_id, period=FreeRunPeriod.DAY)
-            if account_claim is None:
-                status = await accounts.status(principal.account_id, period=FreeRunPeriod.DAY)
-                raise FreeRunsExhaustedError(
-                    ACCOUNT_FREE_RUNS_USED_MESSAGE,
-                    limit=status.limit,
-                    used=status.used,
-                    scope=FreeRunScope.ACCOUNT.value,
-                    period=FreeRunPeriod.DAY.value,
-                )
-            return _Admission(allowance=accounts, claim=account_claim)
+            return await self._admit_free(principal.account_id, accounts, ACCOUNT_FREE_RUNS_USED_MESSAGE)
         if not self._free_runs.enabled:
             return None
         device_id = self._device_tokens.verify(device_token or "")
@@ -287,6 +406,20 @@ class CreateRunUseCase:
                 period=FreeRunPeriod.DAY.value,
             )
         return _Admission(allowance=self._free_runs, claim=claim)
+
+    async def _admit_free(self, account_id: str, accounts: AccountFreeRunAllowance, refusal: str) -> _Admission:
+        """One of the account's free runs for today, or a 402 saying `refusal`."""
+        claim = await accounts.try_consume(account_id, period=FreeRunPeriod.DAY)
+        if claim is not None:
+            return _Admission(allowance=accounts, claim=claim)
+        status = await accounts.status(account_id, period=FreeRunPeriod.DAY)
+        raise FreeRunsExhaustedError(
+            refusal,
+            limit=status.limit,
+            used=status.used,
+            scope=FreeRunScope.ACCOUNT.value,
+            period=FreeRunPeriod.DAY.value,
+        )
 
     async def _admit_paid(self, paid: BillingAccount, accounts: AccountFreeRunAllowance) -> _Admission:
         """The paid plan: the account's daily counter ("YYYY-MM-DD", the same
@@ -306,12 +439,12 @@ class CreateRunUseCase:
         cap = max(0, billing.extra_runs_monthly_cap)
         return _Admission(allowance=_ExtraRunHold(billing.ledger, paid, billing.extra_runs_period(), cap), claim=None)
 
-    async def _admit_complimentary(self, account_id: str, accounts: AccountFreeRunAllowance) -> _Admission:
-        """Complimentary Plus: the same daily counter and limit as the paid
-        plan's included runs (`PAID_RUNS_PER_DAY`), but never an extra run:
-        past the limit it is refused exactly as a free account out of runs
-        is (402 `free_runs_used`, scope account). There is no Stripe
-        customer to bill, so no ledger row is ever written for it."""
+    async def _admit_included(self, account_id: str, accounts: AccountFreeRunAllowance, refusal: str) -> _Admission:
+        """The paid plan's included runs only (`PAID_RUNS_PER_DAY`, the same
+        daily counter), for complimentary Plus, which has no Stripe customer
+        to bill, and for API keys on either kind of Plus. Past the limit it
+        is refused exactly as a free account out of runs is (402
+        `free_runs_used`, scope account); no ledger row is ever written."""
         billing = self._billing
         assert billing is not None
         claim = await accounts.try_consume(account_id, limit=billing.paid_runs_per_day, period=billing.paid_runs_period)
@@ -319,7 +452,7 @@ class CreateRunUseCase:
             return _Admission(allowance=accounts, claim=claim)
         status = await accounts.status(account_id, limit=billing.paid_runs_per_day, period=billing.paid_runs_period)
         raise FreeRunsExhaustedError(
-            PLUS_RUNS_USED_MESSAGE,
+            refusal,
             limit=status.limit,
             used=status.used,
             scope=FreeRunScope.ACCOUNT.value,
@@ -336,6 +469,7 @@ class CreateRunUseCase:
         gemini_api_key: str | None,
         limits: MediaLimits | None = None,
         exempt_daily_cap: bool = False,
+        include_media: bool = False,
     ) -> Run:
         # BYOK runs skip the daily budget too: it exists purely to bound our
         # own Gemini spend. So do paid runs (`exempt_daily_cap`).
@@ -365,6 +499,7 @@ class CreateRunUseCase:
                 source_url=source_url,
                 gemini_api_key=gemini_api_key,
                 limits=limits,
+                include_media=include_media,
             )
         except Exception:
             if spend is not None:
@@ -400,6 +535,7 @@ class CreateRunUseCase:
         source_url: str | None,
         gemini_api_key: str | None,
         limits: MediaLimits | None,
+        include_media: bool = False,
     ) -> Run:
         saved = None
         source_key = None
@@ -432,6 +568,7 @@ class CreateRunUseCase:
                 # So the worker can save a paid account's result once the run
                 # completes (docs/backend/saved-history.md).
                 account_id=principal.account_id,
+                include_media=include_media,
             )
             await self._queue.enqueue(
                 run_id,

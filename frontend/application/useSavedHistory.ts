@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import type { SavedHistoryStatus, SavedRunSummary } from "@/domain/entities";
+import type { SavedHistoryStatus, SavedRunPage, SavedRunSummary } from "@/domain/entities";
 import { ApiError } from "@/domain/errors";
 import { savedHistoryGateway } from "@/infrastructure/container";
 import { useRestoredEpoch } from "@/application/accountHold";
 
-/* Paid saved history (2026-11-14, docs/frontend/saved-history.md).
+/* Saved history (2026-11-14; free accounts since 2026-12-27,
+   docs/frontend/saved-history.md).
 
-   A paid account's successful runs are saved on the server; this is the one
-   copy of that list, outside React like the plan (useBilling), because the
-   History tab, the result line, the Analyze card's retention line and the
-   Account page all read whether this account is saving. HomeScreen, which
-   never unmounts, says who is signed in.
+   A signed-in account's successful runs are saved on the server: every one
+   on Plus, the newest `limit` on the free plan. This is the one copy of that
+   list, outside React like the plan (useBilling), because the History tab,
+   the result line and the Analyze card's retention line all read whether
+   this account is saving. HomeScreen, which never unmounts, says who is
+   signed in.
 
    Quiet by design. Nothing is asked unless someone is signed in where
-   sign-in works. An older backend (404), a refused caller (401/403) or a
-   failed first read with no reason to think the account is paid all read as
-   "off": the browser's own History, exactly as before. A held account (410)
-   is "held". The first page is re-read when the History tab opens and after
-   a run finishes; "Load more" appends the next page by its cursor. */
+   sign-in works. An older backend (404) or a refused caller (401/403) reads
+   as "off": the browser's own History, exactly as before. A held account
+   (410) is "held". The first page is re-read when the History tab opens and
+   after a run finishes; "Load more" appends the next page by its cursor. */
 
 /** How History should present the account:
- *  - `off`: nothing on the server for this person (free, anonymous, an
- *    older backend, sign-in off). Today's browser-only page.
+ *  - `off`: nothing on the server for this person (anonymous, an older
+ *    backend, sign-in off). Today's browser-only page.
  *  - `pending`: signed in, the first read has not answered yet.
- *  - `saving`: paid, every successful run is saved.
- *  - `window`: the plan ended; saved runs stay until `expires_at`.
- *  - `failed`: the first read failed for an account believed to be paid.
+ *  - `saving`: successful runs are saved, up to `status.limit` if it is set.
+ *  - `window`: the plan ended; what it saved stays until `expires_at`.
+ *  - `failed`: the first read failed.
  *  - `held`: the account is in the 30-day deletion hold. */
 export type SavedHistoryMode = "off" | "pending" | "saving" | "window" | "failed" | "held";
 
@@ -64,6 +65,22 @@ const EMPTY: Snapshot = {
   loadingMore: false,
   loadMoreFailed: false,
 };
+
+/** The status fields of a page, without its rows. */
+function statusOf(page: SavedRunPage): SavedHistoryStatus {
+  return { saving: page.saving, expires_at: page.expires_at, limit: page.limit, used: page.used };
+}
+
+/** The list as the account keeps it: a free account's newest `limit` runs,
+ *  so one the server just dropped for a newer run goes from the page too. */
+function kept(items: SavedRunSummary[], status: SavedHistoryStatus): SavedRunSummary[] {
+  return status.limit && !status.expires_at ? items.slice(0, status.limit) : items;
+}
+
+/** The status after `count` saved runs were deleted here. */
+function fewer(status: SavedHistoryStatus | null, count: number): SavedHistoryStatus | null {
+  return status && typeof status.used === "number" ? { ...status, used: Math.max(0, status.used - count) } : status;
+}
 
 let snapshot: Snapshot = EMPTY;
 const listeners = new Set<() => void>();
@@ -106,7 +123,7 @@ export function refreshSavedHistory(): Promise<void> {
       firstPage = null;
       if (asked !== epoch) return;
       publish({
-        status: { saving: page.saving, expires_at: page.expires_at },
+        status: statusOf(page),
         items: page.items,
         nextCursor: page.next_cursor,
         settled: true,
@@ -126,6 +143,29 @@ export function refreshSavedHistory(): Promise<void> {
   return firstPage;
 }
 
+/** Adds what was saved since the list was read (a run finished while History
+ *  is on screen) at its top, keeping the pages already loaded. Quiet: a
+ *  failure changes nothing. */
+export async function addNewlySaved(): Promise<void> {
+  if (!owner || !snapshot.settled || snapshot.failed) return;
+  const asked = epoch;
+  try {
+    const page = await savedHistoryGateway.list(SAVED_PAGE_SIZE, null);
+    if (asked !== epoch) return;
+    const seen = new Set(snapshot.items.map((item) => item.run_id));
+    /* Nothing in common with the list: there is a gap, so start it over. */
+    if (!page.items.some((item) => seen.has(item.run_id))) {
+      publish({ status: statusOf(page), items: page.items, nextCursor: page.next_cursor });
+      return;
+    }
+    const status = statusOf(page);
+    const items = [...page.items.filter((item) => !seen.has(item.run_id)), ...snapshot.items];
+    publish({ status, items: kept(items, status) });
+  } catch {
+    /* the next visit reads the list again */
+  }
+}
+
 /** Appends the next page. A failure leaves the list and offers a retry. */
 export async function loadMoreSaved(): Promise<void> {
   const cursor = snapshot.nextCursor;
@@ -137,7 +177,7 @@ export async function loadMoreSaved(): Promise<void> {
     if (asked !== epoch) return;
     const seen = new Set(snapshot.items.map((item) => item.run_id));
     publish({
-      status: { saving: page.saving, expires_at: page.expires_at },
+      status: statusOf(page),
       items: [...snapshot.items, ...page.items.filter((item) => !seen.has(item.run_id))],
       nextCursor: page.next_cursor,
       loadingMore: false,
@@ -177,6 +217,9 @@ export async function deleteSavedRun(runId: string): Promise<void> {
   } catch (err: unknown) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
+  /* Counted here and not in forgetSavedRun: a run found gone was already
+     missing from the server's count. */
+  publish({ status: fewer(snapshot.status, 1) });
   forgetSavedRun(runId);
 }
 
@@ -185,7 +228,13 @@ export async function deleteAllSavedRuns(): Promise<void> {
   await savedHistoryGateway.removeAll();
   epoch += 1;
   firstPage = null;
-  publish({ items: [], nextCursor: null, loadingMore: false, loadMoreFailed: false });
+  publish({
+    status: fewer(snapshot.status, Infinity),
+    items: [],
+    nextCursor: null,
+    loadingMore: false,
+    loadMoreFailed: false,
+  });
   void refreshSavedHistory();
 }
 
@@ -198,27 +247,30 @@ function setOwner(next: string | null): void {
   if (next) void refreshSavedHistory();
 }
 
-function modeOf(current: Snapshot, paidHint: boolean): SavedHistoryMode {
+function modeOf(current: Snapshot): SavedHistoryMode {
   if (!current.owner) return "off";
   if (current.held) return "held";
   if (!current.settled) return "pending";
   if (current.unsupported) return "off";
-  if (current.status?.saving) return "saving";
+  /* First: a free account in the window saves its new runs as well. */
   if (current.status?.expires_at) return "window";
-  if (current.failed && current.status === null) return paidHint ? "failed" : "off";
+  if (current.status?.saving) return "saving";
+  if (current.failed && current.status === null) return "failed";
   return "off";
 }
 
-export type SavedHistoryState = Snapshot & { mode: SavedHistoryMode };
+export type SavedHistoryState = Snapshot & {
+  mode: SavedHistoryMode;
+  /** New runs are saved to the account right now. */
+  saves: boolean;
+};
 
 /**
  * The signed-in account's saved runs, for the shell. `userId` is who is
  * signed in (null for nobody or not known yet); `enabled` is whether sign-in
- * works on this server. `paidHint` (the plan or the run count says paid)
- * decides whether a failed first read is shown as a failure or quietly as
- * the browser-only page. A restore re-reads (useRestoredEpoch).
+ * works on this server. A restore re-reads (useRestoredEpoch).
  */
-export function useSavedHistory(userId: string | null, enabled: boolean, paidHint: boolean): SavedHistoryState {
+export function useSavedHistory(userId: string | null, enabled: boolean): SavedHistoryState {
   const restoredEpoch = useRestoredEpoch();
   const target = enabled ? userId : null;
   useEffect(() => {
@@ -231,5 +283,6 @@ export function useSavedHistory(userId: string | null, enabled: boolean, paidHin
   /* Until the effect above has run for a new person, the snapshot is the
      previous one's: never show it for someone else. */
   const mine = current.owner === target ? current : { ...EMPTY, owner: target };
-  return { ...mine, mode: modeOf(mine, paidHint) };
+  const mode = modeOf(mine);
+  return { ...mine, mode, saves: (mode === "saving" || mode === "window") && mine.status?.saving === true };
 }

@@ -3,12 +3,14 @@
 The client half of two owner decisions from 2026-11-14. The backend half,
 with the full contract, is `docs/backend/saved-history.md`.
 
-- **Paid accounts save every successful run** to the account: unlimited,
-  synced, the result text and the poster thumbnail, never the media.
-  Free and anonymous users keep exactly what they had: the last 20 runs in
-  this browser, not synced (`run-history.md`).
-- **After a paid plan ends**, saved runs stay readable and deletable until
-  `expires_at` (30 days), with no new saves. Resubscribing keeps them.
+- **Signed-in accounts save every successful run** to the account: on every
+  device, the result text and the poster thumbnail, never the media. Plus
+  keeps all of them, a free account its newest 50 (owner, 2026-12-27; the
+  server's `limit`). Signed out, History is the last 20 runs in this browser,
+  not synced (`run-history.md`).
+- **After a paid plan ends**, everything saved stays until `expires_at` (30
+  days) and new runs are saved too; then the newest 50 stay. Resubscribing
+  keeps them all.
 - **Deleting an account holds it for 30 days.** It stops working at once.
   Signing in again with the same email during the hold offers "Restore
   account", which brings the account and its saved runs back on the free
@@ -20,16 +22,14 @@ screen changes.
 
 Complimentary Plus (2026-11-14, `billing.md`) saves runs exactly like a
 subscription. Nothing here is gated on billing being enabled: the mode
-comes from `saved_history` / `GET /api/history`, and the `paidHint` comes
-from the plan or the run count, whose `plan` is `paid` for a complimentary
-account even on a server with Stripe off.
+comes from `saved_history` / `GET /api/history`.
 
 ## Contract used
 
 | Call | Used for |
 |---|---|
 | `GET /api/me` → `saved_history: {saving, expires_at}` | typed on `AccountResponse`; the History page reads the same two fields from the list instead |
-| `GET /api/history?limit=20&cursor=` | `{saving, expires_at, items[], next_cursor}`, newest first |
+| `GET /api/history?limit=20&cursor=&source=&q=&sort=` | `{saving, expires_at, limit, used, items[], next_cursor}`, newest first |
 | `GET /api/history/{run_id}` | the summary plus `result` |
 | `DELETE /api/history/{run_id}` | 204; a 404 counts as already gone |
 | `DELETE /api/history` | `{deleted: n}` |
@@ -53,6 +53,7 @@ starts with `data:image/`; the CSP already allows `img-src data:`.
 | infrastructure | `infrastructure/apiClient.ts` | every response passes `noticeHold`: a 410 `account_pending_deletion` is told to `AccountHoldSource` listeners with the identity it went out as |
 | infrastructure | `infrastructure/accountGateway.ts` | 200 or legacy 204 on delete; restore |
 | application | `application/useSavedHistory.ts` | one module store (like `useBilling`): first page, load more, forget, delete one, delete all; `mode` |
+| application | `application/useSavedSearch.ts` | the filter bar's answer from the server, apart from the one list above: 300 ms pause while typing, its own Load more, Try again |
 | application | `application/accountHold.ts` | holds heard per `user:<id>`; `useAccountHold`, `useAccountRestore`, `useRestoredEpoch` |
 | application | `application/useAccount.ts` | `held` problem kind; deletion hands on `purgeAt`; re-reads after a restore |
 | application | `application/useAnalysisRun.ts` | `openSavedRun(summary)` and `expiredReason` |
@@ -60,18 +61,18 @@ starts with `data:image/`; the CSP already allows `img-src data:`.
 
 ## How History decides what to show (`SavedHistoryMode`)
 
-`useSavedHistory(userId, enabled, paidHint)` is called once, in HomeScreen.
+`useSavedHistory(userId, enabled)` is called once, in HomeScreen.
 It asks for the first page as soon as someone is signed in where sign-in
 works, again when the History tab opens, after a run of this session
 finishes while saving, and after a restore.
 
 | Mode | When | History shows |
 |---|---|---|
-| `off` | nobody signed in; sign-in off; 404/401/403/405 (older backend); a failed read with no sign of a paid plan; `saving: false` and no `expires_at` | today's browser-only page, unchanged |
-| `pending` | signed in, first read not back | a paid account (plan or run count says paid): one row of blank posters the size of real ones; anyone else: today's page until the answer says otherwise |
-| `saving` | `saving: true` | the account's runs |
-| `window` | `saving: false`, `expires_at` set | the account's runs and the plan-ended notice |
-| `failed` | first read failed and the account looks paid | the failure line with Try again, then everything local under "Only in this browser" |
+| `off` | nobody signed in; sign-in off; 404/401/403/405 (older backend); `saving: false` and no `expires_at` | today's browser-only page, unchanged |
+| `pending` | signed in, first read not back | one row of blank posters the size of real ones |
+| `saving` | `saving: true`, no `expires_at` | the account's runs; the counter when `limit` is set |
+| `window` | `expires_at` set | the account's runs and the plan-ended notice |
+| `failed` | first read failed | the failure line with Try again, then everything local under "Only in this browser" |
 | `held` | a 410 hold | today's page plus a calm notice linking to Account |
 
 ### The saved page
@@ -79,15 +80,41 @@ finishes while saving, and after a restore.
 - Lede: "Every run is saved to your account, so it is here on any device
   where you sign in." (`window`: "Runs saved to your account, on any device
   where you sign in.")
-- Plan ended: a quiet surface card, "Your plan has ended, so new runs are no
+- **Free account: the counter** (owner, 2026-12-27, in place of the "Your
+  last 20 runs on this device." line). Small, at the right end of the title's row:
+  "32 saved, 18 left" over a thin bar, and an "Upgrade" link to Account,
+  only where the server sells Plus. Full, it says "50 saved. New runs replace
+  the oldest."; that and a 320 px screen drop it under the title. Not shown
+  on Plus, in the window, or over the limit. Deleting a run moves it at once.
+- Plan ended, `limit` set: "Your Plus plan has ended. Every saved run stays
+  until <date>. From then on your account keeps your last 50, and older ones
+  are deleted. Resubscribe before then and they all stay." With an older
+  backend: a quiet surface card, "Your plan has ended, so new runs are no
   longer saved. These are kept until <date>, then deleted. Resubscribe before
   then and they stay." and a "Go to Account" link.
-- The account's runs in the existing poster grid and day groups, newest
-  first. "Load more runs" (secondary pill) appends the next page by
+- The newest run on a large card, then the rest as a grid or a list
+  (`run-history.md`, "Latest run first, grid or list"). "Load more runs" (secondary pill) appends the next page by
   `next_cursor`; no infinite scroll. A failed page keeps the list and turns
   the control into "Try again" with a line under it.
-- **No filters, search or sort** on this page (product call): over a partly
-  loaded list they would answer for some runs and silently not for the rest.
+- **The same filter bar as the browser-only page** (owner, 2026-12-27; until
+  then it was left out). It covers every saved run, loaded or not:
+  - Everything loaded (no `next_cursor`): the page answers by itself.
+  - More on the server: `useSavedSearch` asks for the filtered list. Until it
+    answers, the loaded matches show (newest first they are how the answer
+    begins); with none, or oldest first, blank posters. Never an early "No
+    runs match".
+  - The search failed: the loaded matches, a line saying the rest could not
+    be searched, and Try again.
+  - An older backend ignores the parameters and sends everything. The page
+    filters what arrives, so no wrong card shows; Load more reaches the rest.
+  - "Delete all saved runs" and "Remove this browser's copies" are hidden
+    under a filter or search, where "all" could be read as "all of these".
+  - "Only in this browser" takes the same filter. A local run missing from
+    the server's filtered answer is browser-only by the same rule as below.
+- Runs this account has going (`saving` only) sit with the saved runs, not in
+  the group below. One that finishes while History is open stays in place
+  until `addNewlySaved` brings the account's copy, which keeps the pages
+  already loaded.
 - "Only in this browser": local runs whose id is not among the loaded server
   runs and, while more pages remain, no older than the oldest loaded one (so
   a run on a later page is not mislabelled). After a top rule, a muted label
@@ -139,11 +166,16 @@ finishes while saving, and after a restore.
 
 - **Result line** (`.result-saved`): "Saved to your account. Open it from
   History on any device where you sign in." for a run just finished while
-  saving, or opened from the account's runs. Anything else keeps "History
+  saving (free or Plus), or opened from the account's runs. Anything else keeps "History
   keeps your last 20 runs in this browser. Not synced."
 - **Analyze retention line**: while saving, "…The result is saved to your
-  account until you delete it." instead of "kept for up to an hour".
-- **Account, On this device**: the row reads "History · Saved to your
+  account until you delete it." instead of "kept for up to an hour"; free:
+  "Your account keeps the results of your last 50 runs."
+- **Account, the Plus offer** (2026-12-27): "...and every run saved, not just
+  your last 50" (was "history on every device", which free accounts now have).
+- **MCP page and landing FAQ** (2026-12-27): the last 50, or every run on Plus.
+- **Account** (the History row and the comparison table below left the page
+  2026-12-27; the plan-ended date is on History): the row read "History · Saved to your
   account · On every device" (or "until <date>" after the plan ended); the
   note becomes "Your Gemini key is not synced. It stays in this browser when
   you sign out."
@@ -180,7 +212,7 @@ finishes while saving, and after a restore.
 
 - The list is re-read on tab entry, not pushed: a run deleted on another
   device stays until then (and opening it gives the honest 404 view).
-- Search over saved runs needs a server query; not built.
+- Search reads titles and the summary shown on the card, not transcripts.
 - The Terms acceptance key and the effective dates were not bumped for the
   draft text (owner's call, as in earlier draft edits).
 
@@ -223,3 +255,10 @@ finishes while saving, and after a restore.
 - 2026-11-20 · Claude (frontend agent) · "Remove this browser's copies" for local copies of saved runs; a saved run on Analyze is cleared on sign-out
 - 2026-11-21 · Claude (frontend agent) · "Remove this browser's copies" covers copies of the saved runs listed (loaded pages); a copy of a run on an unloaded page cannot be told from a pre-Plus run locally, so Privacy now says "the saved runs listed there" (see run-history.md)
 - 2026-11-21 · Claude (frontend agent) · sign-out keeps this browser's copies of account runs, hidden until that account signs in here again (run-history.md)
+- 2026-12-27 · Claude (project thread) · saved cards show the summary line and a quieter bin; "No saved runs yet." is centered and reworded (run-history.md, "Smaller posters")
+- 2026-12-27 · Claude (project thread) · filters, search and sort on the saved page, answered by the server while pages are not loaded (`useSavedSearch`) (owner)
+- 2026-12-27 · Claude (project thread) · large card for the newest run, grid or list, end line (see run-history.md) (owner)
+- 2026-12-27 · Claude (project thread) · Account no longer has a History row (owner); see auth-sign-in.md
+- 2026-12-27 · Claude (project thread) · runs still going are listed with the saved runs and swapped for the saved copy when they finish (owner)
+- 2026-12-27 · Claude (project thread) · free accounts use the saved page: counter beside the title with Upgrade, `limit`/`used`, plan-ended and "Only in this browser" wording, Privacy and Terms (drafts for the owner), Plus offer, MCP page and landing FAQ; `paidHint` is gone (owner)
+- 2026-12-27 · Claude (project thread) · the counter and Upgrade sit at the right end of the title's row (owner)

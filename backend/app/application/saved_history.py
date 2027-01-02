@@ -1,19 +1,22 @@
-"""Saved history: a paid account's run results kept on the server
-(docs/backend/saved-history.md; owner decision 2026-11-14).
+"""Saved history: a signed-in account's run results kept on the server
+(docs/backend/saved-history.md; owner decisions 2026-11-14 for the paid plan
+and 2026-12-27 for free accounts).
 
 `SavedHistory` holds the rules every caller shares:
 
-- Saving. When a run succeeds and its account is on the paid plan right
-  then, its result is saved once (`save_completed`, called by the pipeline
-  right after the result is stored and the extra run billed). Idempotent on
-  the run id; a failure is logged and never fails, un-bills or refunds the
-  run. Result text, a source descriptor and the run's small poster
-  thumbnail (`thumbnail`, as the live run exposes it): no other media,
-  never a key.
+- Saving. When a run of a signed-in account succeeds, its result is saved
+  once (`save_completed`, called by the pipeline right after the result is
+  stored and the extra run billed): every run on the paid plan, the newest
+  `FREE_SAVED_RUNS` on the free plan, where a new run past that removes the
+  oldest. Idempotent on the run id; a failure is logged and never fails,
+  un-bills or refunds the run. Result text, a source descriptor and the
+  run's small poster thumbnail (`thumbnail`, as the live run exposes it): no
+  other media, never a key.
 - The post-cancel window. Once the paid plan has ended
-  (`policies.subscription_has_ended`) the account's saved runs stay
-  readable and deletable for `PAID_SAVED_RUNS_GRACE_DAYS`, then the cleanup
-  job removes them. A webhook arms or clears the expiry as soon as Stripe
+  (`policies.subscription_has_ended`) everything saved stays readable and
+  deletable for `PAID_SAVED_RUNS_GRACE_DAYS`, new runs are saved beside it
+  and nothing is removed; then the cleanup job removes all but the newest
+  `FREE_SAVED_RUNS`. A webhook arms or clears the expiry as soon as Stripe
   reports the change (`sync_expiry`); the cleanup job arms any the webhook
   missed (`arm_lapsed`). A resubscribe inside the window clears it.
 
@@ -50,8 +53,10 @@ from ..domain.entities import (
     SavedHistoryStatus,
     SavedRun,
     SavedRunCursor,
+    SavedRunFilter,
     SavedRunPage,
     SavedRunSource,
+    SavedRunView,
 )
 from ..domain.errors import InvalidCursorError, SavedRunNotFoundError
 from ..domain.policies import subscription_grants_paid, subscription_has_ended, subscription_is_live
@@ -112,6 +117,7 @@ class SavedHistory:
         saved_runs: SavedRunRepository,
         plans: BillingPlans | None,
         grace_days: int = 30,
+        free_limit: int = 0,
         max_bytes: int = 2 * 1024 * 1024,
         clock: Clock | None = None,
     ) -> None:
@@ -119,6 +125,8 @@ class SavedHistory:
         self.saved_runs = saved_runs
         self._plans = plans
         self.grace = timedelta(days=max(0, grace_days))
+        # How many runs a free account keeps. 0: free runs are not saved.
+        self.free_limit = max(0, free_limit)
         self.max_bytes = max(1, max_bytes)
         self._clock = clock or _utcnow
 
@@ -156,8 +164,9 @@ class SavedHistory:
     # ------------------------------------------------------------ saving
 
     async def save_completed(self, run_id: str, *, source_url: str | None = None) -> bool:
-        """Save the run's result if its account is on the paid plan now.
-        True when this call saved it. Never raises."""
+        """Save the run's result to its account, if it has one: without a
+        limit on the paid plan, within `free_limit` otherwise. True when this
+        call saved it. Never raises."""
         if not self.enabled:
             return False
         try:
@@ -165,18 +174,33 @@ class SavedHistory:
             if run is None or run.status is not RunStatus.COMPLETE or run.result is None or not run.account_id:
                 return False
             assert self._plans is not None
-            if not (await self._plans.standing(run.account_id)).paid:
+            paid = (await self._plans.standing(run.account_id)).paid
+            if not paid and self.free_limit == 0:
                 return False
             record = self._record(run, source_url)
             if record is None:
                 return False
-            saved = await self.saved_runs.save(record)
+            if paid or not await self._limited(run.account_id):
+                saved = await self.saved_runs.save(record)
+            else:
+                saved = await self.saved_runs.save(
+                    record, keep=self.free_limit, expire_at=self._clock() + self.grace
+                )
         except Exception:  # noqa: BLE001 - never fail or un-bill a finished run over saving
             logger.exception("Could not save run %s to its account's history", run_id)
             return False
         if saved:
             logger.info("Run %s saved to account %s's history", run_id, run.account_id)
         return saved
+
+    async def _limited(self, account_id: str) -> bool:
+        """The free limit may remove this unpaid account's older runs. Not
+        while its payment may still settle (past_due, incomplete) or its plan
+        cannot be read: those runs may be a subscriber's."""
+        account = await self._billing_row(account_id)
+        if self._unknowable(account):
+            return False
+        return account is None or subscription_has_ended(account.status, account.current_period_end, self._clock())
 
     def _record(self, run: Run, source_url: str | None) -> SavedRun | None:
         assert run.result is not None and run.account_id is not None
@@ -243,9 +267,15 @@ class SavedHistory:
         assert self._plans is not None
         if (await self._plans.standing(account_id)).paid:
             return SavedHistoryStatus(saving=True)
-        if not self.windows_enabled:
-            return SavedHistoryStatus()
-        return SavedHistoryStatus(saving=False, expires_at=await self.saved_runs.expiry(account_id))
+        expires_at = await self.saved_runs.expiry(account_id)
+        if self.free_limit == 0:
+            return SavedHistoryStatus(saving=False, expires_at=expires_at)
+        return SavedHistoryStatus(
+            saving=True,
+            expires_at=expires_at,
+            limit=self.free_limit,
+            used=await self.saved_runs.count(account_id),
+        )
 
     async def sync_expiry(self, account_id: str) -> None:
         """After Stripe reported a subscription change: paid again clears the
@@ -274,7 +304,8 @@ class SavedHistory:
 
     async def rearm_after_restore(self, account_id: str) -> None:
         """A restored account comes back on the free plan (the subscription
-        was cancelled at deletion): its saved runs get a fresh full window
+        was cancelled at deletion): if a window was running, or it has more
+        than the free limit keeps, its saved runs get a fresh full window
         from now, so the hold never eats into it. A paid one (complimentary
         Plus included: the restore leaves the flag as it was) is untouched."""
         if not self.windows_enabled:
@@ -286,24 +317,25 @@ class SavedHistory:
                 return
             if self._unknowable(await self._billing_row(account_id)):
                 return
-            if await self.saved_runs.expiry(account_id) is None:
-                page = await self.saved_runs.list_page(account_id, limit=1)
-                if not page.items:
-                    return
+            if (
+                await self.saved_runs.expiry(account_id) is None
+                and await self.saved_runs.count(account_id) <= self.free_limit
+            ):
+                return
             await self.saved_runs.arm_expiry(account_id, self._clock() + self.grace, replace=True)
         except Exception:  # noqa: BLE001 - the cleanup job's backstop arms it later
             logger.exception("Could not re-arm the saved-history window for restored account %s", account_id)
 
     async def arm_lapsed(self, *, limit: int = 200) -> int:
-        """The cleanup job's backstop: accounts holding saved runs whose paid
-        plan ended without a webhook saying so get their window now.
+        """The cleanup job's backstop: accounts holding more saved runs than
+        the free limit, whose paid plan ended without a webhook saying so get their window now.
         Complimentary Plus is never armed (the scan skips it too)."""
         if not self.windows_enabled:
             return 0
         assert self._plans is not None
         now = self._clock()
         armed = 0
-        for account_id in await self.saved_runs.accounts_to_arm(now, limit=limit):
+        for account_id in await self.saved_runs.accounts_to_arm(now, limit=limit, keep=self.free_limit):
             if await self._plans.is_complimentary(account_id):
                 continue
             account = await self._billing_row(account_id)
@@ -320,7 +352,8 @@ class SavedHistory:
         return armed
 
     async def purge_expired(self, *, limit: int = 25) -> int:
-        """Remove saved runs whose window has passed. Re-checks the plan, so
+        """Remove saved runs whose window has passed, all but the newest
+        `free_limit` of each account. Re-checks the plan, so
         a resubscribe whose webhook has not been applied yet is not purged
         (its expiry is cleared instead), nor is complimentary Plus. Returns
         how many runs went."""
@@ -335,10 +368,22 @@ class SavedHistory:
                 continue
             if self._unknowable(await self._billing_row(account_id)):
                 continue
-            count = await self.saved_runs.purge_expired(account_id, now)
+            count = await self.saved_runs.purge_expired(account_id, now, keep=self.free_limit)
             removed += count
             logger.info("Removed %d saved run(s) of account %s: its paid plan ended", count, account_id)
         return removed
+
+
+# Each word is one more text match against every saved run of the account.
+MAX_SEARCH_TERMS = 10
+
+
+def search_terms(search: str | None) -> tuple[str, ...]:
+    """What was typed, as distinct lower-case words, the first
+    `MAX_SEARCH_TERMS` of them. A NUL is dropped: Postgres refuses one in
+    text, and no saved run contains it."""
+    words = dict.fromkeys((search or "").replace("\x00", " ").lower().split())
+    return tuple(words)[:MAX_SEARCH_TERMS]
 
 
 class SavedHistoryQueries:
@@ -359,13 +404,23 @@ class SavedHistoryQueries:
     async def status(self, principal: Principal) -> SavedHistoryStatus:
         return await self._history.status(principal.account_id)
 
-    async def list(self, principal: Principal, *, limit: int = 20, cursor: str | None = None) -> SavedRunPage:
-        before = decode_cursor(cursor)
+    async def list(
+        self,
+        principal: Principal,
+        *,
+        limit: int = 20,
+        cursor: str | None = None,
+        source: SavedRunFilter = SavedRunFilter.ALL,
+        search: str | None = None,
+        oldest_first: bool = False,
+    ) -> SavedRunPage:
+        after = decode_cursor(cursor)
+        view = SavedRunView(source=source, terms=search_terms(search), oldest_first=oldest_first)
         scoped = self._repo(principal)
         if scoped is None:
             return SavedRunPage(items=[])
         repo, account_id = scoped
-        return await repo.list_page(account_id, limit=max(1, min(limit, self.MAX_PAGE)), before=before)
+        return await repo.list_page(account_id, limit=max(1, min(limit, self.MAX_PAGE)), after=after, view=view)
 
     async def get(self, principal: Principal, run_id: str) -> SavedRun:
         scoped = self._repo(principal)

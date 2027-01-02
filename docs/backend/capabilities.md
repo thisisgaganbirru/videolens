@@ -32,7 +32,7 @@ The failure this design exists to avoid: a health check that reports `ok` for so
 | Capability | Probe | What it actually does |
 |---|---|---|
 | `media_tools` | `MediaToolsProbe` | Executes `ffmpeg -version` and `ffprobe -version` (5s timeout) and reports the versions. Resolving a path only proves a file exists; running it proves the container can run it. `probed: true` |
-| `url_download` | `UrlDownloadProbe` | Reports the yt-dlp build, degrades past 120 days old (date-stamped releases; a stale copy is the most common reason URL runs start failing), and checks the cookie source — a *configured but missing* cookie file degrades, which is otherwise invisible until someone submits a login-walled link. Fetches nothing. `probed: true` |
+| `url_download` | `UrlDownloadProbe` | Reports the yt-dlp build, degrades past 120 days old (date-stamped releases; a stale copy is the most common reason URL runs start failing), and checks the cookie source — a *configured but missing* cookie file degrades, which is otherwise invisible until someone submits a login-walled link. Degrades when Instagram impersonation is unavailable (`curl_cffi` missing or a version yt-dlp refuses), which makes Instagram links fail more often (`media-validation.md`). Fetches nothing. `probed: true` |
 | `analysis_engine` | `AnalysisEngineProbe` | Reports whether a shared key is configured, and says outright it was **not** verified — the only way to validate a Gemini key is to spend a request with it. Missing key is `degraded`, not `unavailable`, because BYOK callers still work. Never includes the key. `probed: false` |
 | `run_store` | `RunStoreProbe` | Pings Redis in distributed mode. In local mode there is nothing to ping (`RunStore.ping()` returns `True` unconditionally there), so it reports `ok` with `probed: false` and names the store as non-durable rather than calling a method whose answer proves nothing. |
 | `object_storage` | `ObjectStoreProbe` | Unconfigured → `disabled` (topology, not a fault). Configured → `head_bucket` against the real bucket, because having four settings filled in says nothing about whether they are correct. On failure the traceback is logged at WARNING and `log_detail` names the S3 error code and HTTP status (403 = bad or rotated keys, 404 = wrong or deleted bucket) or, for a non-S3 error such as a refused connection, just the exception class. |
@@ -58,6 +58,12 @@ read (checkout cannot be offered; runs are unaffected). Like `auth`, a
 `degraded` billing row does drag the overall state to `degraded`.
 `log_detail` says test or live mode; the key never appears.
 
+## `instagram_accounts` (2026-12-26)
+
+`InstagramAccountsProbe` (`docs/backend/instagram-accounts.md`): `disabled`
+without the Meta settings, else `ok` with `probed: false`. A live check would
+spend the shared Meta quota from an unauthenticated endpoint.
+
 ## Relationship to the existing health endpoints
 
 Unchanged and still separate:
@@ -80,3 +86,5 @@ Unchanged and still separate:
 - 2026-11-09 · backend subagent (auth phase 3) · added the `database` capability (`DatabaseProbe`, eighth probe, after `auth`): disabled without `DATABASE_URL`, ok on `SELECT 1`, degraded on failure
 - 2026-11-13 · backend agent · `billing` row (`BillingProbe`): disabled / ok (prices read, cached) / degraded
 - 2026-11-20 · Claude (backend agent) · `/api/readiness` reports the startup schema check (`schema`)
+- 2026-12-10 · Claude (backend agent) · `url_download` reports Instagram impersonation and degrades without it
+- 2026-12-26 · claude (project thread) · `instagram_accounts` row (`InstagramAccountsProbe`)

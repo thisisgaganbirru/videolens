@@ -9,6 +9,7 @@ from .entities import (
     Account,
     AccountFreeRunClaim,
     FreeRunPeriod,
+    RunStart,
     SpendClaim,
     BillingAccount,
     BillingPrices,
@@ -22,8 +23,11 @@ from .entities import (
     ApiKeyCreated,
     Capability,
     CaptionTrack,
+    LinkDetails,
     FreeRunClaim,
     FreeRunStatus,
+    InstagramReelPage,
+    McpCaller,
     MediaSlide,
     MediaVisuals,
     PendingAccountPurge,
@@ -31,10 +35,12 @@ from .entities import (
     ReleaseIndex,
     ResourceLink,
     Run,
+    RunMedia,
     RunStatus,
     SavedRun,
     SavedRunCursor,
     SavedRunPage,
+    SavedRunView,
     TokenUsage,
     SavedUpload,
     SourceMetadata,
@@ -52,6 +58,7 @@ class UploadedFile(Protocol):
     satisfies this structurally, without the domain importing FastAPI."""
 
     filename: str | None
+    size: int | None
 
     async def read(self, size: int = -1) -> bytes: ...
 
@@ -70,6 +77,7 @@ class RunRepository(Protocol):
         media_tier: str | None = None,
         admitted_byok: bool = False,
         account_id: str | None = None,
+        include_media: bool = False,
     ) -> Run: ...
 
     async def get(self, run_id: str) -> Optional[Run]: ...
@@ -102,6 +110,16 @@ class RunRepository(Protocol):
     async def set_visuals(self, run_id: str, visuals: MediaVisuals) -> None:
         """Record the poster thumbnail and display size. Fields left None are
         left as they were."""
+        ...
+
+    async def set_media(self, run_id: str, media: RunMedia) -> None:
+        """Keep the run's pictures beside its record, for the same time.
+        A no-op when the run is gone."""
+        ...
+
+    async def get_media(self, run_id: str) -> Optional[RunMedia]:
+        """The run's pictures; None when it has none. No access check: go
+        through `GetRunMediaUseCase`."""
         ...
 
     async def set_error(self, run_id: str, error: str) -> bool:
@@ -176,6 +194,18 @@ class MediaProcessor(Protocol):
         Never raises: anything that goes wrong yields None fields."""
         ...
 
+    async def capture_media(
+        self,
+        *,
+        media_path: str,
+        duration_seconds: float | None = None,
+        slides: tuple[MediaSlide, ...] = (),
+    ) -> Optional[RunMedia]:
+        """The run's pictures: every slide of a multi-slide post, else key
+        frames spread over the video at `media_path`. None for audio. Never
+        raises: what cannot be made is left out."""
+        ...
+
 
 class SourceResolver(Protocol):
     """One route to the media behind a URL. Several may exist for the same
@@ -219,6 +249,38 @@ class AnalysisEngine(Protocol):
         context: Optional[AnalysisContext] = None,
     ) -> VideoAnalysis: ...
 
+    async def measure_link(self, url: str, max_seconds: int, api_key: str | None = None) -> Optional[float]:
+        """Roughly how long the video at `url` is, in seconds: above
+        `max_seconds` exactly when the video is longer than that. Free, and
+        nothing is analyzed. None when the engine cannot read the link."""
+        ...
+
+    async def analyze_link(
+        self,
+        url: str,
+        max_seconds: int,
+        on_stage: Optional[StageCallback] = None,
+        api_key: str | None = None,
+        metadata: Optional[SourceMetadata] = None,
+        context: Optional[AnalysisContext] = None,
+    ) -> Optional[VideoAnalysis]:
+        """`analyze_with_retry` for a video the engine opens itself. Never
+        reads past `max_seconds`. None when it refuses the link, which
+        costs nothing."""
+        ...
+
+
+class YoutubeLinks(Protocol):
+    """YouTube videos analyzed from their address, with no download."""
+
+    def limits(self, limits: Optional[MediaLimits]) -> MediaLimits:
+        """The run's own limits, or the deployment's standard ones."""
+        ...
+
+    async def details(self, video_id: str, source_url: str) -> LinkDetails:
+        """Never raises: what YouTube does not say is left out."""
+        ...
+
 
 class ResourceLinker(Protocol):
     async def links_for(
@@ -259,6 +321,26 @@ class JobQueue(Protocol):
     ) -> None:
         """`limits` travels with the job (never the key: that goes through
         the KeyVault), so the worker enforces what the API admitted."""
+        ...
+
+    async def close(self) -> None: ...
+
+
+class RunStarts(Protocol):
+    """Which run each idempotency key started, per owner, so a retried start
+    finds the first one instead of making a second."""
+
+    async def claim(self, owner_id: str, key: str, start: RunStart) -> RunStart | None:
+        """Atomically take the key for `start`: None when it was free, else
+        the start that already holds it (nothing is changed)."""
+        ...
+
+    async def mark_queued(self, owner_id: str, key: str, start: RunStart) -> None:
+        """The run was accepted: remember it for as long as runs are kept."""
+        ...
+
+    async def release(self, owner_id: str, key: str, start: RunStart) -> None:
+        """Free the key if `start` holds it; otherwise a no-op."""
         ...
 
     async def close(self) -> None: ...
@@ -434,6 +516,13 @@ class TokenVerifier(Protocol):
         ...
 
 
+class McpAssertionVerifier(Protocol):
+    def verify(self, assertion: str) -> McpCaller | None:
+        """Who the online MCP server is calling for, or None when the
+        assertion is not genuine, has expired, or the server is not set up."""
+        ...
+
+
 class AccountDirectory(Protocol):
     """Accounts and workspaces: who is signed in and which workspace they
     act in. `enabled` is False on a deployment with no account store, where
@@ -546,8 +635,8 @@ class AccountDeleter(Protocol):
 
 
 class SavedRunRepository(Protocol):
-    """Paid accounts' saved runs (`saved_runs`) and each account's
-    post-cancel expiry (`accounts.saved_runs_expire_at`). Every read and
+    """Accounts' saved runs (`saved_runs`) and each account's post-cancel
+    expiry (`accounts.saved_runs_expire_at`). Every read and
     write is scoped by `account_id`: one account can never see or touch
     another's rows. `enabled` is False without a database (and in
     distributed mode without one): nothing is saved, lists are empty."""
@@ -555,15 +644,27 @@ class SavedRunRepository(Protocol):
     @property
     def enabled(self) -> bool: ...
 
-    async def save(self, run: SavedRun) -> bool:
+    async def save(self, run: SavedRun, *, keep: Optional[int] = None, expire_at: Optional[datetime] = None) -> bool:
         """Insert once per (account, run id). False when it was already saved
-        (a retry or a duplicate completion): never a second row."""
+        (a retry or a duplicate completion): never a second row.
+
+        `keep` is a free account's limit: in the same transaction, only its
+        newest `keep` runs stay. Two cases remove nothing: a post-cancel
+        expiry is set (everything is kept until then), or the account held
+        more than `keep` before this run. Only a paid plan can have saved
+        those, so the expiry is set to `expire_at` instead."""
         ...
 
     async def list_page(
-        self, account_id: str, *, limit: int, before: Optional[SavedRunCursor] = None
+        self,
+        account_id: str,
+        *,
+        limit: int,
+        after: Optional[SavedRunCursor] = None,
+        view: SavedRunView = SavedRunView(),
     ) -> SavedRunPage:
-        """Newest first, light fields only (`SavedRunSummary`)."""
+        """The rows `view` asks for, light fields only (`SavedRunSummary`).
+        `after` is the previous page's `next_cursor`, for the same view."""
         ...
 
     async def get(self, account_id: str, run_id: str) -> Optional[SavedRun]: ...
@@ -571,6 +672,8 @@ class SavedRunRepository(Protocol):
     async def delete(self, account_id: str, run_id: str) -> bool: ...
 
     async def delete_all(self, account_id: str) -> int: ...
+
+    async def count(self, account_id: str) -> int: ...
 
     async def expiry(self, account_id: str) -> Optional[datetime]: ...
 
@@ -581,8 +684,8 @@ class SavedRunRepository(Protocol):
 
     async def clear_expiry(self, account_id: str) -> None: ...
 
-    async def accounts_to_arm(self, now: datetime, *, limit: int) -> list[str]:
-        """Accounts with saved runs, no expiry, not in the deletion hold, and
+    async def accounts_to_arm(self, now: datetime, *, limit: int, keep: int = 0) -> list[str]:
+        """Accounts with more than `keep` saved runs, no expiry, not in the deletion hold, and
         no billing row granting the paid plan now (candidates; the caller
         applies `subscription_has_ended`)."""
         ...
@@ -592,8 +695,8 @@ class SavedRunRepository(Protocol):
         hold (a held account's saved runs wait for the restore or the purge)."""
         ...
 
-    async def purge_expired(self, account_id: str, now: datetime) -> int:
-        """Remove the account's saved runs and its expiry, only if the expiry
+    async def purge_expired(self, account_id: str, now: datetime, *, keep: int = 0) -> int:
+        """Remove all but the account's newest `keep` saved runs, and its expiry, only if the expiry
         is still set and has passed (a resubscribe that cleared it wins).
         Returns how many runs were removed."""
         ...
@@ -607,6 +710,16 @@ class CapabilityProbe(Protocol):
     def name(self) -> str: ...
 
     async def check(self) -> Capability: ...
+
+
+class InstagramAccounts(Protocol):
+    """Where an Instagram account's list of posts comes from. `username` and
+    `cursor` are already validated. Raises `InstagramAccountsError`s only."""
+
+    @property
+    def enabled(self) -> bool: ...
+
+    async def recent_reels(self, username: str, *, posts: int, cursor: str | None) -> InstagramReelPage: ...
 
 
 class ReleaseCatalog(Protocol):

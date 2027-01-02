@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from app.domain.entities import CapabilityState
 from app.infrastructure.config import Settings
@@ -136,6 +137,19 @@ class UrlDownloadProbeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(capability.state, CapabilityState.OK)
         self.assertIn("behind a login will fail", capability.detail)
         self.assertIn("no cookies configured", capability.log_detail)
+
+    async def test_reports_instagram_impersonation(self) -> None:
+        capability = await UrlDownloadProbe(self._settings(), today=date(2000, 1, 1)).check()
+
+        self.assertIn("Instagram impersonation available", capability.log_detail)
+
+    async def test_missing_impersonation_degrades_the_capability(self) -> None:
+        with patch("app.infrastructure.health.probes._instagram_impersonation_available", return_value=False):
+            capability = await UrlDownloadProbe(self._settings(), today=date(2000, 1, 1)).check()
+
+        self.assertEqual(capability.state, CapabilityState.DEGRADED)
+        self.assertIn("Instagram links may be blocked", capability.detail)
+        self.assertIn("curl_cffi", capability.log_detail)
 
     async def test_a_missing_cookie_file_degrades_the_capability(self) -> None:
         settings = self._settings(ytdlp_cookies_file="/nope/cookies.txt")
