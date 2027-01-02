@@ -83,6 +83,7 @@ export const TOOL_QUERY_PARAMS = ["view", "share-target", "url", "text", "title"
 const EXPORTED_ROUTES = [
   "/app",
   "/mcp",
+  "/pricing",
   "/tiktok-transcript",
   "/instagram-reel-transcript",
   "/youtube-shorts-transcript",

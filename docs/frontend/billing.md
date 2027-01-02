@@ -319,3 +319,4 @@ back on the free plan. See `saved-history.md`.
 - 2026-12-26 · claude (project thread) · the app's Plus daily number comes from the server: `paid.runs_per_day` in `GET /api/limits`
 - 2026-12-27 · Claude (project thread) · Account: upgrade offer and subscription lines moved into the green plan card; comparison table replaced by one sentence
 - 2026-12-27 · Claude (project thread) · the Plus offer says "every run saved, not just your last 50"; free accounts now save 50 (saved-history.md)
+- 2027-01-02 · Claude (project thread) · `/pricing` shows the plans to everyone and starts the same checkout (`pricing-page.md`)

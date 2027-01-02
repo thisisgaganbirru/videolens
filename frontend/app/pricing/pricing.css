@@ -1,0 +1,166 @@
+/* The Pricing page (/pricing). Shared tokens; the green card's colours are the
+ * Account page's plan card. */
+
+/* Between the nav's content edges, as on the landing and /mcp (see
+   --frame-content in globals.css for why not 100%). */
+.pricing {
+  width: var(--frame-content);
+  margin-inline: 0 calc(100% - var(--frame-content));
+  padding-block: var(--space-lg) var(--space-xl);
+  min-width: 0;
+}
+.pricing__title,
+.pricing__h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  text-align: center;
+  text-wrap: balance;
+}
+.pricing__title {
+  font-size: clamp(1.9375rem, 1.45rem + 2.2vw, 3.25rem);
+  line-height: 1.12;
+}
+.pricing__title > span {
+  display: inline-block;
+}
+.pricing__h2 {
+  font-size: clamp(1.875rem, 1.6rem + 1vw, 2.375rem);
+  line-height: 1.15;
+}
+.pricing__questions {
+  margin-top: var(--space-xl);
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  max-width: 60rem;
+  margin: var(--space-lg) auto 0;
+}
+.plan {
+  --plan-rule: var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.5rem;
+  border: var(--rule-w) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  line-height: 1.5;
+}
+.plan p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.plan--plus {
+  --plan-rule: color-mix(in srgb, var(--color-band-green-ink) 24%, transparent);
+  border-color: var(--color-band-green);
+  background: var(--color-band-green);
+  color: var(--color-band-green-ink);
+}
+.plan--plus :focus-visible {
+  outline-color: var(--color-band-green-ink);
+}
+.plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-height: 2.25rem;
+}
+.plan__name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.875rem;
+  line-height: 1.15;
+}
+.plan__yours {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.plan__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.625rem;
+  font-size: 1.0625rem;
+}
+.plan__amount {
+  font-family: var(--font-serif);
+  font-size: 3.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.plan__list {
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan__list li {
+  padding-block: 0.625rem;
+  border-top: var(--rule-w) solid var(--plan-rule);
+}
+.plan__list strong {
+  font-weight: 700;
+}
+/* Holds the button's height while the reads land, so nothing under it moves. */
+.plan__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-sm);
+  min-height: 3rem;
+  margin-top: var(--space-xs);
+}
+.plan__action > .btn {
+  min-height: 3rem;
+  text-decoration: none;
+}
+.plan .plan__note {
+  font-weight: 600;
+}
+.plan__btn {
+  background: var(--color-band-green-ink);
+  color: var(--color-band-green-raised);
+}
+.plan__btn:hover:not([aria-disabled="true"]) {
+  background: var(--color-band-green-ink-2);
+}
+.plan__yearly {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  cursor: pointer;
+}
+.plan__status:not(:empty) {
+  margin-top: var(--space-xs);
+  font-weight: 600;
+}
+.plan .plan__terms {
+  margin-top: var(--space-xs);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 48rem) {
+  .plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plan {
+    padding: 1.5rem 2rem;
+  }
+}

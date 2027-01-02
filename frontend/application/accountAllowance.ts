@@ -22,3 +22,13 @@ export const ACCOUNT_FREE_RUNS_PER_DAY = 10;
    a 402 `extra_runs_cap` names it, so the pitch quotes it from here. */
 export const PAID_RUNS_PER_DAY = 60;
 export const PAID_EXTRA_RUNS_PER_MONTH = 200;
+
+/* The newest runs a free account keeps (the server's `FREE_SAVED_RUNS`), for
+   copy read before anyone is signed in. */
+export const FREE_SAVED_RUNS = 50;
+
+/* What Plus costs a month, in cents, for a reader the server tells no price:
+   `GET /api/billing` needs a sign-in. Stripe's own price replaces it once
+   read, and is the one charged: change both together. There is no yearly
+   figure here because the owner has not set one. */
+export const PLUS_MONTHLY_PRICE = { amount: 1200, currency: "usd" };

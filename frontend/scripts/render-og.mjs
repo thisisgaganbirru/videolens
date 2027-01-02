@@ -90,6 +90,14 @@ const BOARDS = [
     chips: DEFAULT_CHIPS,
   },
   {
+    /* No price on this card: it would outlive a price change. */
+    out: "og/pricing.png",
+    eyebrow: "Pricing",
+    title: "Free to start. Plus when you need more.",
+    lede: "Free runs every day. Plus adds more runs, longer videos, and keeps every result.",
+    chips: ["Free", "Plus"],
+  },
+  {
     out: "og/privacy.png",
     eyebrow: "Privacy",
     title: "What happens to your video.",

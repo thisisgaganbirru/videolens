@@ -854,3 +854,4 @@ LandingScreen uses literal /app route hrefs: useMainTab is a client module, so i
 - 2026-12-27 · frontend agent · owner's choice: two hero buttons ("Start analyzing", "See how it works") replace the paste box; new lede; closing block's one "Start analyzing" button (`ClosingBlock start`); home-only LinkStart props (`buttonLabel`, `emptyHint`, `after`) and their CSS removed; platform pages unchanged
 - 2026-12-27 · frontend agent · very short wide windows (under 40rem tall): 640px hero spacing kept, text moves up with the window (at most 2.5rem) and the headline eases to 2.5rem; buttons visible down to 511 (1024), 490 (1093), 475 (1280 and wider)
 - 2026-12-27 · Claude (project thread) · the full-screen sections fill the window under the top bar (`--frame-band`, was `100cqb` between the bar and a fixed footer); at 1529x726 each is 649px, was 592; the footer comes after the closing block
+- 2027-01-02 · Claude (project thread) · the cost answer links to `/pricing`

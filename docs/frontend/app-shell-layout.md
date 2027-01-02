@@ -83,7 +83,7 @@ History joined Analyze in Phase 3. **Phase 4 (2026-11-01) made it universal:** e
 De-boxing was a specific fix: two bordered tinted rectangles side by side read
 as a PowerPoint slide.
 
-**Footer** is a compact bar — "© <year> VideoLens AI" left (`useCopyrightYear`: the build's year in the HTML, the reader's own after hydration if later; no "All rights reserved", because the code is AGPL-3.0), Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
+**Footer** is a compact bar — "© <year> VideoLens AI" left (`useCopyrightYear`: the build's year in the HTML, the reader's own after hydration if later; no "All rights reserved", because the code is AGPL-3.0), Pricing, Releases, Privacy, Terms and Contact right (no underline since 2026-12-27: muted, ink on hover and for the current page, focus outline), full-bleed hairline above. Shown in the web shell and in installed windows wider than 37.5rem; hidden only in the phone-width app shell (≤ 37.5rem), which has the dock instead.
 It **ends the page and scrolls with it** at every width (2026-12-27, owner; phones first, desktop the same day). On a page shorter than the window it is on the bottom edge.
 
 **MCP** is in the menu, not the footer (owner, 2026-12-27): last of the inline links and before the Account row in the phone menu, signed in or out. It is a page (`/mcp`), not a tab, so `AppNav` draws it as a `RouteLink` and `/mcp` marks it current with the `mcp` prop. The dock and the More sheet do not list it.
@@ -1320,3 +1320,4 @@ on the update page, the Play Store links) still needs an emulator run.
 - 2026-12-15 · claude (dependabot overseer session) · Capacitor 9: all `@capacitor/*` to 9.x, native project migrated by hand (Gradle 9.8.2, AGP 9.4.1, SDK 37, minSdk 26, `base.archivesName` for the APK name, explicit `EdgeToEdge.enable`); see "Capacitor 9"
 - 2027-01-01 · Claude (project thread) · Android Back closes a result instead of the app; WebViews below 108 get an "update WebView" page
 - 2027-01-01 · Claude (project thread) · after the emulator run: a result survives a visit to Privacy/Terms and Back; Back from History's list no longer reopens the run just left
+- 2027-01-02 · Claude (project thread) · Pricing is the first footer link

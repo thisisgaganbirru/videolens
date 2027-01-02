@@ -65,7 +65,11 @@ const FAQ: { q: string; a: ReactNode }[] = [
         <Link href="/app?view=api-key" className="text-link">
           use your own Gemini key
         </Link>
-        . Google’s prices and limits for that key then apply.
+        . Google’s prices and limits for that key then apply. The plans are on{" "}
+        <Link href="/pricing" className="text-link">
+          Pricing
+        </Link>
+        .
       </>
     ),
   },

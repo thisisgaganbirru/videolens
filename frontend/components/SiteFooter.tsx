@@ -25,9 +25,10 @@ import { useCopyrightYear } from "@/application/useCopyrightYear";
  * Releases is a view of `/app` with no place in the menu (owner, 2026-12-27).
  * `/app` passes `onSelectReleases` to switch to it in place, as the nav does.
  */
-type FooterLink = LegalRoute | "releases";
+type FooterLink = LegalRoute | "releases" | "pricing";
 
 const FOOTER_LINKS: { href: string; label: string; id: FooterLink }[] = [
+  { href: "/pricing", label: "Pricing", id: "pricing" },
   { href: mainTabHref("releases"), label: "Releases", id: "releases" },
   { href: "/privacy", label: "Privacy", id: "privacy" },
   { href: "/terms", label: "Terms", id: "terms" },
