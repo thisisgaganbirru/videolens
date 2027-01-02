@@ -4,8 +4,19 @@ const config: CapacitorConfig = {
   appId: "ai.videolens.app",
   appName: "VideoLens AI",
   webDir: "out",
+  server: {
+    // Opened instead of the app below `minWebViewVersion`, and when a page of
+    // the app fails to load. native/update-webview.html, copied into out/ by
+    // scripts/write-webview-update.mjs, which reads both values from here.
+    errorPath: "update-webview.html",
+  },
   android: {
     allowMixedContent: false,
+    // The oldest WebView the app works in, measured 2027-01-01 by running the
+    // export in old Chromium builds: below 94 the JavaScript does not parse,
+    // and 94 to 107 lack `dvh`, so the shell has no height (blank, or the
+    // dock off screen). 108 is right. Android 8 shipped with about 58 to 69.
+    minWebViewVersion: 108,
     // Light `--color-paper` (app/tokens.css): the WebView's colour before the
     // first paint. One value only, so it cannot follow the OS. Kept as the
     // fallback only: MainActivity.applyNightBackground() overrides it in the

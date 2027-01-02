@@ -1207,6 +1207,55 @@ session; CI's `android / Android` job is the build check.
   default is now `"native"`), so the WebView and the `--safe-*` tokens behave
   as before. Not yet checked on a device.
 
+## Back from a result, and WebViews too old to run the app (2027-01-01)
+
+**Back from a result.** A result replaces the form on Analyze without a
+history entry, so Android's Back fell through `decideBack` to "exit" and
+closed the app. `HomeScreen` now passes `BottomTabBar` an `openResult` while
+Analyze shows a finished run (a result, the sample, a failed or expired run),
+and `decideBack` has a `close-result` action between `close-dialog` and
+`history-back`: it runs `startOver`, the same as "Analyze another". A run
+opened from History still steps back to the list. A run in progress is not a
+result: Back leaves the app, as before. Browser and PWA are unchanged.
+Once Back has shown the list, the run is put away (`openResult.leaving`), so
+the next Back does not bring it up again; a dock tap to History and back still
+finds it there.
+
+**Back from another page.** Privacy, Terms and the other pages are client-side
+navigations that unmount the shell, so the result was gone on the way back.
+`application/keptScreen.ts` remembers which finished run was showing (its id,
+or the sample; no content) with the history entries the shell was on, and the
+new shell reopens it when it mounts on one of them. Opening Analyze from a
+link is a new entry and starts on a fresh form. This applies in the browser
+too, wherever the Navigation API exists. In memory only: a reload forgets it.
+
+**Minimum WebView: 108.** Measured by running the mobile export in old
+Chromium builds on Linux (69 to 114, 23 versions). Below 94 the JavaScript
+does not parse. 94 to 107 run it but lack `dvh`, which the shell's height is
+built on: the page is blank or the dock is off screen. 108 to 114 are right.
+Next's own compile target is Chrome 111, so a Next or CSS change can raise
+the real minimum without any error; repeat the measurement if a newer CSS or
+JavaScript feature becomes load-bearing.
+
+`android.minWebViewVersion` in `capacitor.config.ts` holds the number. Below
+it, Capacitor opens `server.errorPath` instead of the app:
+`frontend/native/update-webview.html`, plain HTML with no bundle that works
+back to Chrome 60, asking the person to update Android System WebView and
+Chrome. `scripts/write-webview-update.mjs` (in `build:mobile`, before
+`inject-csp.mjs`) copies it into `out/` and fills in the number. The website
+does not get the page. Three things to know:
+
+- Capacitor also opens `errorPath` when a page of the app fails to load. On a
+  new enough WebView the page then says it didn't open, with a link back in.
+- The page gets no Capacitor bridge, so `@capacitor/app` swallows Back there.
+  `MainActivity.closeOnBackWhenWebViewTooOld` closes the app instead.
+- Huawei's own WebView numbers its versions differently and keeps Capacitor's
+  default minimum.
+
+Checked with an emulated Capacitor bridge in Chromium 108 and 114, and the
+page itself in 69, 80, 107 and 108. The native side (the version check, Back
+on the update page, the Play Store links) still needs an emulator run.
+
 ## Changelog
 
 - 2026-11-14 · Codex · idle Analyze now uses one centred 38.75rem column at every width with a New analysis h1, allowance above and retention below the card; removed the idle companion panel while retaining shared landing styles and existing run/result/failed layouts
@@ -1269,3 +1318,5 @@ session; CI's `android / Android` job is the build check.
 - 2026-12-27 · Claude (project thread) · MCP moved from the footer to the menu for everyone; the footer ends the page on desktop too (`.viewport` scrolls at every width, `--frame-band`); "© <year> VideoLens AI" (owner)
 
 - 2026-12-15 · claude (dependabot overseer session) · Capacitor 9: all `@capacitor/*` to 9.x, native project migrated by hand (Gradle 9.8.2, AGP 9.4.1, SDK 37, minSdk 26, `base.archivesName` for the APK name, explicit `EdgeToEdge.enable`); see "Capacitor 9"
+- 2027-01-01 · Claude (project thread) · Android Back closes a result instead of the app; WebViews below 108 get an "update WebView" page
+- 2027-01-01 · Claude (project thread) · after the emulator run: a result survives a visit to Privacy/Terms and Back; Back from History's list no longer reopens the run just left

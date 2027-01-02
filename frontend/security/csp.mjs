@@ -187,13 +187,15 @@ const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
  * `'sha256-…'` for every inline script in a document, de-duplicated, in
  * document order. Scripts with `src` are covered by 'self' instead. The hash
  * is over the exact text between the tags, which is what the browser hashes
- * (script content is raw text: no entity decoding).
+ * (script content is raw text: no entity decoding). Except line endings: the
+ * HTML parser turns CRLF into LF before hashing, so a page checked out on
+ * Windows must be hashed the same way or its script is blocked.
  */
 export function inlineScriptHashes(html) {
   const seen = new Set();
   for (const match of html.matchAll(SCRIPT_TAG)) {
     if (/\bsrc\s*=/i.test(match[1])) continue;
-    const body = match[2];
+    const body = match[2].replace(/\r\n?/g, "\n");
     if (body === "") continue;
     seen.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
   }
