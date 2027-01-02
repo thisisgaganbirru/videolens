@@ -9,7 +9,7 @@ Account page, to a signed-in reader, where billing is on.
 | File | Role |
 |---|---|
 | `frontend/app/pricing/page.tsx` | The headline, the questions, metadata |
-| `frontend/components/PricingPlans.tsx` | Client: the two plan cards, their numbers and the Plus button |
+| `frontend/components/PricingPlans.tsx` | Client: the Plus card and the Free row, their numbers and the Plus button |
 | `frontend/app/pricing/pricing.css` | `.pricing*`, `.plan*` |
 | `frontend/public/og/pricing.png` | Link preview, from `scripts/render-og.mjs` (no price on it) |
 
@@ -25,8 +25,15 @@ Linked from the footer and the home page's "What does it cost?". Also in
 | 60 runs a day, 3 and 10 minutes | `GET /api/limits`; Plus's length is not quoted until it answers |
 | 10 runs a day, last 50 runs, 200 extra runs | Constants in `accountAllowance.ts`, matching the server's defaults |
 
-Both cards list the same things in the same order, so they compare without a
-table. Nothing says "unlimited".
+Nothing says "unlimited".
+
+## Layout
+
+One wide green card for Plus: who it is for, price and button on the left, what
+it adds on the right, each line against the free number. Free is a plain row
+under it. The owner chose this on 2027-01-02 from three designs drawn from real
+pricing pages; this one follows Readwise's. On a phone everything stacks, Plus
+first. "Cancel anytime." is left out where Plus isn't sold.
 
 ## The Plus button
 
@@ -47,3 +54,4 @@ ran on a production build with the API mocked.
 ## Changelog
 
 - 2027-01-02 · Claude (project thread) · created
+- 2027-01-02 · Claude (project thread) · rebuilt the plans as one wide Plus card over a Free row (owner's pick)

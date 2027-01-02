@@ -38,13 +38,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
-  max-width: 60rem;
-  margin: var(--space-lg) auto 0;
+  max-width: 64rem;
+  margin: var(--space-md) auto 0;
 }
 .plan {
-  --plan-rule: var(--color-rule);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
   min-width: 0;
   padding: 1.5rem;
   border: var(--rule-w) solid var(--color-rule);
@@ -57,8 +57,10 @@
   margin: 0;
   text-wrap: pretty;
 }
+.plan--free p {
+  text-wrap: balance;
+}
 .plan--plus {
-  --plan-rule: color-mix(in srgb, var(--color-band-green-ink) 24%, transparent);
   border-color: var(--color-band-green);
   background: var(--color-band-green);
   color: var(--color-band-green-ink);
@@ -66,11 +68,13 @@
 .plan--plus :focus-visible {
   outline-color: var(--color-band-green-ink);
 }
+.plan__offer {
+  min-width: 0;
+}
 .plan__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs);
+  gap: 1rem;
   min-height: 2.25rem;
 }
 .plan__name {
@@ -81,50 +85,63 @@
   line-height: 1.15;
 }
 .plan__yours {
+  margin-left: auto;
   padding: 0.25rem 0.75rem;
   border: 1px solid currentColor;
   border-radius: var(--radius-pill);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
+  white-space: nowrap;
 }
-.plan__price {
+.plan .plan__price {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 0.625rem;
-  font-size: 1.0625rem;
+  margin-top: 0.75rem;
 }
 .plan__amount {
   font-family: var(--font-serif);
   font-size: 3.5rem;
-  line-height: 1.15;
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 .plan__list {
-  margin: var(--space-xs) 0 0;
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .plan__list li {
-  padding-block: 0.625rem;
-  border-top: var(--rule-w) solid var(--plan-rule);
+  display: flex;
+  gap: 0.75rem;
+}
+.plan__list svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.1875rem;
 }
 .plan__list strong {
   font-weight: 700;
 }
 /* Holds the button's height while the reads land, so nothing under it moves. */
 .plan__action {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   align-items: center;
-  gap: var(--space-2xs) var(--space-sm);
+  justify-items: start;
+  gap: var(--space-2xs);
   min-height: 3rem;
-  margin-top: var(--space-xs);
+  margin-top: 1rem;
 }
-.plan__action > .btn {
+.plan .btn {
   min-height: 3rem;
   text-decoration: none;
+}
+.plan__action > .btn {
+  width: 100%;
 }
 .plan .plan__note {
   font-weight: 600;
@@ -136,8 +153,10 @@
 .plan__btn:hover:not([aria-disabled="true"]) {
   background: var(--color-band-green-ink-2);
 }
+/* A full-size target that takes only its text's line, so it can arrive late. */
 .plan__yearly {
   min-height: 2.75rem;
+  margin-block: -0.75rem;
   padding: 0;
   border: 0;
   background: none;
@@ -151,16 +170,45 @@
   margin-top: var(--space-xs);
   font-weight: 600;
 }
-.plan .plan__terms {
-  margin-top: var(--space-xs);
+.plan__terms {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.5em;
+  margin-top: 0.625rem;
   font-size: 0.875rem;
 }
 
 @media (min-width: 48rem) {
-  .plans {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .plan {
-    padding: 1.5rem 2rem;
+    align-items: center;
+  }
+  .plan--plus {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 3rem;
+    padding: 2rem 2.5rem;
+  }
+  .plan--free {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 2rem;
+    padding: 1.25rem 2.5rem;
+  }
+  .plan--free .plan__head {
+    justify-self: start;
+  }
+  .plan--free .btn {
+    grid-area: 1 / 2 / span 2;
+  }
+  /* The label depends on who is reading; the row must not move with it. */
+  .plan--free .btn {
+    min-width: 10rem;
+  }
+}
+@media (min-width: 64rem) {
+  .plan--free {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .plan--free .btn {
+    grid-area: auto;
   }
 }
