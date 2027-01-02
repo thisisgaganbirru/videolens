@@ -4,6 +4,7 @@
 
 import type { AccountHoldSource, CallerIdentity } from "@/domain/ports";
 import { SessionStorageActiveRunStore } from "./activeRunStore";
+import { LocalStorageUnansweredStartStore } from "./unansweredStartStore";
 import { FetchAccountGateway } from "./accountGateway";
 import { FetchBillingGateway } from "./billingGateway";
 import { ApiClient } from "./apiClient";
@@ -76,3 +77,4 @@ export const nativeShell = new CapacitorNativeShell();
 export const documentExporter = new CapacitorDocumentExporter();
 export const nativeThemeMirror = new CapacitorNativeThemeMirror();
 export const activeRunStore = new SessionStorageActiveRunStore();
+export const unansweredStartStore = new LocalStorageUnansweredStartStore();

@@ -11,7 +11,7 @@ import {
 } from "@/domain/entities";
 import { ApiError } from "@/domain/errors";
 import { readSlides } from "@/domain/slides";
-import { apiKeyStore, authSession, callerIdentity, historyStore, runsGateway } from "@/infrastructure/container";
+import { apiKeyStore, authSession, callerIdentity, historyStore, runsGateway, unansweredStartStore } from "@/infrastructure/container";
 
 /* Everything that writes History, in one place, free of React.
 
@@ -420,6 +420,46 @@ async function runBoot(): Promise<void> {
   await historyStore.list();
   const imported = await importOnce();
   await reconcileUnfinished(imported);
+  void findUnansweredStarts().catch(ignore);
+}
+
+/* The server forgets a run an hour after its last write, so an older start
+   has nothing left to find. */
+const START_KEPT_MS = 60 * 60 * 1000;
+/* This device's clock against the server's. */
+const CLOCK_SLACK_MS = 2 * 60 * 1000;
+/* The server may still be taking the run in (checking an upload) when the app
+   is opened again straight away, so it is asked a few times. */
+const START_LOOKUPS_MS = [0, 5_000, 20_000];
+
+/** Runs whose start was sent but never answered here, because the app closed
+ *  or the connection dropped first (2027-01-02, Android test run 28): they
+ *  counted and ran, and never reached History. Lists what the server holds
+ *  for this caller and files what is new since the oldest such start. Only
+ *  reads: it never sends a start again, so it cannot use up a run. Runs made
+ *  before that start are left out, or one the person had just removed from
+ *  this device would come back. */
+async function findUnansweredStarts(): Promise<void> {
+  const noted = unansweredStartStore.list();
+  const now = Date.now();
+  const recent = Object.values(noted).filter((sentAt) => now - sentAt < START_KEPT_MS);
+  if (recent.length > 0) {
+    const since = Math.min(...recent) - CLOCK_SLACK_MS;
+    let found = 0;
+    for (const wait of START_LOOKUPS_MS) {
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      /* Offline: stays noted, and the next load asks again. */
+      const listed = await runsGateway.listRuns();
+      const known = new Set((await historyStore.list()).map((record) => record.run_id));
+      const missing = listed.runs.filter(
+        (run) => !known.has(run.run_id) && Date.parse(run.created_at) >= since
+      );
+      await importSummaries(missing, listed.owner, new Set());
+      found += missing.length;
+      if (found >= recent.length) break;
+    }
+  }
+  unansweredStartStore.remove(Object.keys(noted));
 }
 
 function readFlag(): boolean {

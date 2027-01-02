@@ -226,6 +226,16 @@ found." behaviour. Network errors and 5xx keep the reconnect countdown.
   whose timers Chrome throttles to once a minute may release and re-take
   the hold between answers; nobody can press anything in a hidden tab.
 
+## Starts that were never answered (2027-01-02)
+
+`submit` notes each start in `unansweredStartStore` (localStorage, an id and a
+time, never the link or file name) before the request goes out. It is cleared
+when the run is filed, or when the server refuses with a 4xx. It stays when the
+app closes, the connection drops, the upload is cancelled or the server answers
+5xx, because none of those says whether a run exists. The next app load looks
+for the run: `run-history.md`, the `findUnansweredStarts` row. Before this, such a run
+counted and finished without ever reaching History.
+
 ## Changelog
 
 - 2026-08-21 · main session · made reset() clear the poll interval, and added the generation counter that drops a superseded submit/openRun response
@@ -247,3 +257,4 @@ found." behaviour. Network errors and 5xx keep the reconnect countdown.
 - 2026-11-21 · Claude (frontend agent) · `holdsSignIn` (submit in flight, or a server-confirmed run with no error) replaces HomeScreen's `runInProgress` expression; `openRun` refuses a History row hidden from the viewer
 - 2026-11-22 · frontend agent · `live` lapses 15 s (`HOLD_FRESH_MS`) after the last server answer (`markAnswered`), so `holdsSignIn` never rests on a stale queued/processing reading
 - 2026-12-27 · claude (project thread) · starts carry an `idempotency_key`, so a retry after a dropped connection finds the first run
+- 2027-01-02 · Claude (project thread) · starts are noted until answered, so a closed app no longer loses the run

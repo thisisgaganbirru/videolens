@@ -129,7 +129,8 @@ scale into the WebView before first paint).
 - Every in-app destination is a real `<a href>`; only a plain left-click is
   intercepted for in-place navigation (`navClick.ts`).
 - History is the browser's. The server is asked for `GET /api/runs` once, to
-  import runs made before History moved client-side.
+  import runs made before History moved client-side, and after that only to
+  find a run whose start was never answered (the app closed first).
 - Missing health information never blocks the app: `useCapabilities` and
   `useFreeRuns` go quiet on failure; `serverReachability` turns that into one
   notice.
