@@ -1185,6 +1185,106 @@ No runs submitted; no sign-in, key, account or checkout actions.
   - **Offline → online.** An offline load shows the offline note, with no Account tab and no strip. When the network returned, `/api/capabilities` and `/api/free-runs` were both read again within about 1 s while the app stayed in front. The Account tab and the strip (with the sign-in hint) came back. **The run 25b MINOR is fixed in 2.3.1.**
 - **Note.** An abandoned Google attempt leaves `videolens-google-signin-pending` and `sb-…-code-verifier` keys in Local Storage. The Account card stays usable. Informational only, as in run 25b.
 
+### 2027-01-01 · Claude Code (device QA) · run 27 (PR 195 Capacitor 9 dev artifact code831: Android 16 and Android 8)
+- **Build.** `videolens-ai-v2.5.0-code831-bdee8ca-debug.apk` from Actions run 53176916742 (PR 195 merge commit bdee8ca, head fe6a749). `ai.videolens.app.dev` 2.5.0-dev, minSdk 26, targetSdk 37. Test only; no source changes.
+- **Devices.**
+  - **Android 16.** The API 36 emulator (`medium_phone`, 1080x2400). `install -r` over dev code559. Its WebView updated itself from 133.0.6943.137 to 159.0.8154.107 at 14:10 mid-run, so both were covered.
+  - **Android 8.0.** A new API 26 `google_apis` x86_64 emulator (`qa_api26`, 1080x1920), fresh install. The stock WebView is Chrome 69 and cannot update. For the functional pass the owner approved sideloading Android System WebView 138.0.7204.181 (Google-signed, from APKMirror, SHA-256 17f2eb30…845d); it needed `-writable-system`, removing `/system/app/WebViewStub`, `cmd webviewupdate enable-redundant-packages` and `set-webview-implementation`.
+  - **Phone.** None connected.
+- **Evidence.** `%TEMP%\qa27\shots` and `%TEMP%\qa27\logcat`.
+
+**Results**
+
+| Item | Android 16 | Android 8 (WebView 138) |
+| --- | --- | --- |
+| 1. Install, open, reopen, logcat | PASS | PASS |
+| 2. Bars clear, light and dark | PASS, gesture and 3-button, WebView 133 and 159 | PASS, 3-button (Android 8 has no gesture navigation or OS dark mode; dark set in the app) |
+| 3. Back on every page | PASS | PASS |
+| 4. Keyboard does not cover fields | PASS | PASS |
+| 5. Analyze a link, save, share | PASS | PASS |
+| 6. Sign in, sign out, browser links | PASS | PASS |
+
+- **1.** No `FATAL EXCEPTION` or ANR for the app on either device, and `dumpsys dropbox` on the API 36 emulator holds no `data_app_crash` or `data_app_anr` entry (only `system_app_anr` from the emulator's own boot at 14:02). Home and reopen, cold start and Back-exit then reopen all return to Analyze.
+  - App error lines, both harmless: Capacitor's known "Error injecting safe area CSS" at launch (`docs/frontend/app-shell-layout.md`), and `E/Capacitor/Console … Line 320 - Msg: [object Object]` each time a share sheet is dismissed with Back. The second is the bridge logging `Share.share` rejecting with "Share canceled"; the page shows no error.
+  - Cold start to first content on the API 36 emulator (software rendering, settled): this build 6.2 s and 5.8 s, prod 2.3.1 6.1 s and 8.7 s. The 12 s and 18 s seen right after boot were the emulator.
+- **2.** Two layouts, both clear of the bars:
+  - WebView 133 and Android 8: the system insets the WebView (`env()` 0; viewport 867 css px gesture, 843 3-button on API 36; 659 on API 26); dock 16 css px above the navigation bar.
+  - WebView 159: edge to edge, `env(safe-area-inset-top)` 24px, bottom 24px (gesture) or 48px (3-button); the header pads by 24px and the dock's bottom edge sits exactly on the navigation bar's top edge.
+  - Status and navigation icons contrast in every combination (OS dark, in-app toggle, cold start in dark). A live switch between gesture and 3-button re-lays out within about 8 s.
+  - One screenshot (`a16-11`) taken 5 s after a switch to 3-button on the freshly booted emulator showed white buttons on the light bar. Not reproduced in three further attempts on this build or on prod 2.3.1; treated as emulator lag.
+- **3.** Hardware Back (and the edge swipe in gesture mode on Android 16): More sheet closes; History, Account, Gemini key, Releases, Privacy, Terms, Contact return to Analyze; a result opened from History returns to History; Analyze exits.
+  - **Note.** Back on the sample result and on a just-finished result closes the app instead of returning to the form. That follows `decideBack` (`application/backNavigation.ts`, unchanged by this PR): those views sit on the Analyze tab with no WebView history entry, so the rule is "at root, nothing to go back to, exit". The `canGoBack` cases (a run opened from History, Privacy, Terms) work on both devices, so `@capacitor/app` 9 reports it correctly. No older build with a sample link was available as a baseline. The finished run is in History.
+- **4.** Every field tested stays above the keyboard (the viewport resizes; the dock hides). Android 16: link, History search, account email, sign-in code, Gemini key. Android 8: link, account email, sign-in code, Gemini key (History search not tested there).
+- **5.** YouTube `jNQXAC9IVRw` finished in about 20 to 25 s on each device (one free run each). Download .md wrote `cache/exports/<slug>.md` and opened the share sheet with the file; Share all results opened the share sheet with the text; Back returned to the result. Tabs switch.
+- **6.** Email code sign-in on both (owner's account, codes read from Gmail at the owner's request): Account shows the signed-in card, the session survives a cold start, Sign out returns to the sign-in page and clears the `sb-…-auth-token` key. Continue with Google opens a Chrome Custom Tab on the dev Supabase authorize URL and Back returns to Account (round trip not done). A Releases link opens Chrome; Original post opens YouTube (Android 16) or the system chooser (Android 8).
+- **Android 8 on its stock WebView (Chrome 69). Installs and opens, page broken.** The web bundle fails to parse (`SyntaxError: Unexpected token .`, `globalThis is not defined`) and part of the CSS does not render; no dock, nothing interactive. Prod 2.3.1 (Capacitor 8) fails the same way on the same emulator, so it is the web bundle's browser floor, not this PR. Capacitor 9 itself requires WebView 60+. Tested points only: 69 broken, 138 fine; where the floor sits between them was not measured.
+- **Cosmetic, Android 8.** On the signed-out sign-in page (dark green) the system bars stay the light paper colour; on WebView 159 the page extends under them.
+- **Left behind.** API 36 emulator: dev app at code831, signed out, theme System, gesture navigation, one History run. Prod 2.3.1 was launched there as a control and any dialog it showed was closed with Back. The `qa_api26` AVD and the API 26 system image stay on disk; the emulator is shut down. The 332 MB WebView APK and a pulled copy of the prod APK are in the session scratchpad.
+
+### 2027-01-01 · Claude Code (device QA) · run 28 (branch fix/android-back-and-old-webview at 6c4cb25: Back on a result, update page on an old WebView)
+- **Build.** Local, from a separate worktree (`..\videolens-wt-6c4cb25`): `npm ci`, `npm run android:sync` with the dev job's three `NEXT_PUBLIC_*` values, `gradlew assembleDebug testDebugUnitTest -PdevBuild=true -PappVersionName=2.5.0 -PappVersionCode=833 -PbuildRef=6c4cb25`. BUILD SUCCESSFUL, 7 unit tests pass. `ai.videolens.app.dev` 2.5.0-dev code833, installed over code831 on both emulators. Node 25 locally (CI pins 24).
+  - **Windows build trap.** The first APK showed no version line on the update page. With `core.autocrlf=true` the checkout gives `native/update-webview.html` CRLF endings; `inject-csp.mjs` hashes the script with CRLF, the WebView normalises to LF, and the policy refuses the inline script ("Refused to execute inline script"). Rebuilt with that one file checked out LF, as it is committed and as CI on Linux sees it; the final check of test 8, and test 11, are on that APK. Tests 1 to 6, 9 and 10 ran on the first APK, which differs only in that page's line endings (the buttons are plain links and Back there is native code). CI on Linux is expected not to hit this; no CI run exists for the branch yet, so that is not verified.
+- **Devices.** API 36 emulator (WebView 159, signed out). `qa_api26` (Android 8.0): booted without `-writable-system` it has its original WebView 69.0.3497.100 back; for WebView 138 it needs `-writable-system` and the run 27 recipe again.
+- **Evidence.** `%TEMP%\qa28\shots`, `%TEMP%\qa28\logcat`, and the APK in `%TEMP%\qa28`.
+
+| # | Test | Result |
+| --- | --- | --- |
+| 1 | Sample result, Back: form. Back again: app closes | PASS |
+| 2 | Fresh result, Back: form; run still in History | PASS on both. Android 16 was finished later the same day signed in to the owner's dev account (owner's go-ahead, code read from Gmail): fresh result, Back gives the form, the run is the newest in History, Back again exits; signed out afterwards |
+| 3 | Run opened from History, Back: History list | PASS |
+| 4 | Failed link, Back on the error: form | PASS (the failed run is not counted) |
+| 5 | Result, More, Back: only the sheet closes | PASS |
+| 5 | Result, More, Privacy, Back: result still there | **FAIL**: the empty form shows, the result is gone |
+| 6 | Back during a run: app closes | PASS. On reopen: the empty form; the run is counted (0 of 3 left) and is not in History |
+| 7 | WebView 69 back on Android 8 | Done: 69.0.3497.100 |
+| 8 | Update page shows, says 69 and 108, nothing under the bars | PASS (LF build) |
+| 9 | Both buttons leave the app | PASS: system chooser, then Chrome or the WebView test browser, with the right `play.google.com/store/apps/details?id=` link each (Chrome button: full URL seen in the launched intent; WebView button: logcat truncates the URL, so the evidence is the page's `href`). The image has no working Play Store |
+| 10 | Back on the update page closes the app | PASS |
+| 11 | WebView 138 again: normal app; tests 1 and 3 | PASS |
+
+- **Test 5 fail, detail.** Reproduced three times on Android 16: from a fresh result, a result opened from History and the sample. `/privacy` is a client-side navigation in the same document; Back returns to `/app.html` showing "New analysis". Whether older builds kept the result was not checked. `b16-05-result-after-privacy.png`, `b16-05b-sample-after-privacy.png`.
+- **Extra Back step after History (both devices).** Open a run from History, Back (History list, correct), Back again: the Analyze tab shows that same result again instead of the form; a third Back gives the form, a fourth exits. `b16-03b-result-again-after-list.png`.
+- **Update page drawing.** On WebView 69 the emulator paints black blocks over parts of the page. The stock WebView test browser shows the same on example.com, with `GL_INVALID_ENUM : glTexImage2D` in logcat, so it is the emulator's software renderer, not the page. The page is 684 css px tall in a 660 px viewport, so it scrolls a little at this screen size; every line is reachable.
+- **Data loss on downgrade only.** Going from WebView 138 back to 69 wiped the app's web data (logcat: "WebView package downgraded … deleting contents"). A real phone never downgrades.
+- **Crashes.** None: no `FATAL EXCEPTION` or ANR for the app in any logcat, and no `data_app_crash` in dropbox on the API 36 emulator (dropbox not checked on Android 8).
+- **Left behind.** Worktree `..\videolens-wt-6c4cb25` (detached, with `node_modules` and build output). API 36 emulator: dev app code833, signed out, 0 free runs left today, three more History entries. `qa_api26` shut down; its writable system has WebView 138, its pristine system has 69.
+
+### 2027-01-01 · Claude Code (device QA) · run 29 (fix/android-back-and-old-webview at 1d6f96d: retest of the run 28 findings)
+- **Build.** Same worktree checked out at 1d6f96d, `update-webview.html` left with its Windows CRLF endings (`git checkout-index -f`), `npm run android:sync` and `gradlew assembleDebug testDebugUnitTest` as in run 28 with `-PappVersionCode=835 -PbuildRef=1d6f96d`. BUILD SUCCESSFUL, 7 unit tests pass. `npm ci` not repeated (no package change since 6c4cb25). In the APK the page's script still has CRLF and the policy now carries the hash of its LF form.
+- **Devices.** API 36 emulator (WebView 159, signed out, no runs spent); `qa_api26` on its original WebView 69.0.3497.100.
+- **Evidence.** `%TEMP%\qa29\shots`, `%TEMP%\qa29\logcat`, APK in `%TEMP%\qa29`.
+
+| # | Test | Result |
+| --- | --- | --- |
+| 1 | Sample, More, Privacy, Back: sample still there. Back: form. Back: app closes | PASS |
+| 2 | History run, More, Privacy, Back: same result. Back: History list. Back: form, not the result again | PASS (a fourth Back closes the app) |
+| 3 | Sample, More, Terms, the page's Back link: sample still there. Back: form. Back: app closes | PASS |
+| 4 | Sample, More, Privacy, Analyze in the dock: empty form | PASS |
+| 5 | Android 8, WebView 69: update page shows "This phone has version 69. VideoLens needs 108 or newer." | PASS on the CRLF build; no "Refused to execute inline script" in logcat |
+
+- **Both run 28 findings are fixed**: the result survives a visit to Privacy or Terms, and Back from the History list no longer shows the result again.
+- **Note on test 4.** After the dock's Analyze gives the form, Back goes to Privacy again, then the form, then closes the app: one more step than from the form alone. Not in the test list; recorded only.
+- **Crashes.** None in either logcat.
+- **Left behind.** Both emulators have the dev app at code835; `qa_api26` is shut down. The worktree is at 1d6f96d.
+
+### 2027-01-01 · Claude Code (device QA) · run 30 (fix/run-lost-when-app-closes at ec3368e: a run started just before the app closes)
+- **Build.** Worktree `..\videolens-wt-6c4cb25` at ec3368e (contains 1d6f96d), `npm run android:sync` and `gradlew assembleDebug testDebugUnitTest -PdevBuild=true -PappVersionName=2.5.0 -PappVersionCode=836 -PbuildRef=ec3368e`. BUILD SUCCESSFUL, 7 unit tests pass. No package change since 1d6f96d, so no `npm ci`.
+- **Devices.** API 36 emulator (WebView 159, signed out, 3 free runs after the 7:00 PM reset); `qa_api26` with WebView 138.0.7204.181 (fresh web data, 3 free runs).
+- **Method.** Same 18 s YouTube link each time. Emulator network delay set to 3000 ms (`adb emu network delay 3000`) around the tap, then removed. Tap on Analyze link and the close sent in one `adb shell` call.
+- **Evidence.** `%TEMP%\qa30\shots`, `%TEMP%\qa30\logcat`, APK in `%TEMP%\qa30`.
+
+| # | Test | Result |
+| --- | --- | --- |
+| 1 | Android 16: Analyze, Back at once (app closed 0.4 s after the tap), reopen after 20 s | PASS: one new History entry (4 to 5), opens with its notes; 2 of 3 runs left |
+| 2 | Android 16: same, app removed from recents | PASS with a substitute for the swipe: one new entry (6 to 7), opens with its notes |
+| 3 | Android 16: close and reopen twice (Back exit, then force-stop) | PASS: still 7 entries, no second copy, no run started (banner stays at 3 used, form shown after 30 s) |
+| 4 | Android 8, WebView 138: test 1 (app closed 1.3 s after the tap) | PASS: History 0 to 1, opens with its notes, still 1 after another reopen; 2 of 3 runs left |
+
+- **Test 2, how the app was closed.** The recents screen on this emulator ignored every injected swipe (`input swipe`, stepped `input motionevent`), and the first attempt left the app running, so that run simply finished (one run spent, filed normally). The retry removed the task and killed the process instead (`am stack remove <task>` then `am kill`, process confirmed gone within 2 s of the tap). A real finger swipe was not tested.
+- **Was the problem hit?** Inferred, not observed. `videolens-unanswered-starts` already read `null` each time I could query the page after reopening (the lookup had finished), so I never saw the note itself. The grounds: the same steps with Back 3 s after the tap lost the run in run 28, and here the app closed sooner with a 3 s network delay added.
+- **Crashes.** None in either logcat.
+- **Left behind.** API 36 emulator: dev app code836, signed out, 0 free runs left today, 7 History entries. `qa_api26` shut down (code836, WebView 138 on its writable system). Worktree at ec3368e.
+
 ## Changelog
 
 - 2026-11-02 · android-66 (device QA) · added section 19 (update banner, UPD-01..07) and run 9 (UPD partial on the mock: UPD-01/03 PASS, UPD-04 partial, rest PAUSED) and run 10 (real runs: terms persistence, RUN-01 retry with a YouTube link, RUN-02/02b/03/04/05/07/08, ORI-02, HIS-01, FREE-01..05, RUN-06b/06c/06d/06e, LCH-06b/06c, FREE-02b PASS; FREE-02c not exercised (YouTube 403 mid-download); stale free-runs count after a refund logged as known (R9); stage timings incl. Normalizing ~60 s for a 170 s file); added FREE-02b/02c rows to section 6
@@ -1217,3 +1317,7 @@ No runs submitted; no sign-in, key, account or checkout actions.
 - 2026-11-26 · android-66 (device QA) · run 25: 2.3.0 prod APK v2.3.0-build543 (code543) on a clean API 36 profile plus dev artifact code549: BLOCKER (HIGH) both CI APKs ship without NEXT_PUBLIC_SUPABASE_* (reusable-android-checks.yml passes only the API URL), so no Account tab and "Sign-in is not available on this server" although auth=ok; Google/email sign-in and the signed-in pass NOT TESTED; MEDIUM prod and .dev share the ai.videolens.app://auth/callback filter; signed-out sweep PASS (Welcome, Analyze, History, More, theme, update check finds 543 as current, offline, 412/360, CLS 0, deep-link titles now fixed) with MINOR strip not re-read after reconnect and LOW Releases Back goes to Analyze
 - 2026-11-26 · android-66 (device QA) · run 25b: PR #160 dev artifact code559 (3f8b52f): Supabase compiled in, per-build return scheme resolves to one app each, Account tab back; owner's own sign-in landed signed in (complimentary Plus 30/day); API key create+revoke, failure screen (YouTube blocked server-side, run not counted), one real file run to result and History, sign-out hides runs (IndexedDB keeps 2) PASS; email code request side PASS, verify NOT TESTED; Google re-sign-in and restore BLOCKED (owner credentials), signed-in cold start NOT TESTED; run 25 fixes PASS (strip refetch, Releases/Gemini key Back, copy); NEW MINOR capabilities not re-read on reconnect so the Account tab stays hidden until resume
 - 2026-11-26 · android-66 (device QA) · run 26: 2.3.1 prod APK v2.3.1-build565: build543 offers 2.3.1 (update prompt PASS), install -r over 543 keeps Local Storage and IndexedDB (PASS; no History runs existed to carry); prod Supabase lslepkhscayqxmsnckns compiled in, Account tab and signed-out card, return scheme resolves to prod only PASS; Google opens prod Supabase's Google sign-in but with no account chooser, so the round trip is BLOCKED (owner credentials); signed-out regression PASS (Analyze, History, More, Releases Back, offline to online restores the Account tab and strip within about 1 s, so the run 25b MINOR is fixed)
+- 2027-01-01 · Claude Code (device QA) · run 27: PR 195 (Capacitor 9) dev artifact code831 on Android 16 (WebView 133 and 159) and Android 8.0 (WebView 138 sideloaded): install/reopen, bars in light/dark with gesture and 3-button, Back, keyboard, one real run with Download and Share, email sign-in/out and browser links all PASS; Android 8 on its stock Chrome 69 WebView opens to a broken page on this build and on prod 2.3.1 alike (web bundle floor); Back on a sample or fresh result exits the app (existing `decideBack` rule)
+- 2027-01-01 · Claude Code (device QA) · run 28: fix/android-back-and-old-webview at 6c4cb25, local build code833: Back on the sample, a fresh result and a failed run returns to the form, History result returns to the list, Back during a run closes the app; update page on WebView 69 (version 69, needs 108), both buttons and Back PASS; FAIL: result, More, Privacy, Back lands on the empty form; note: a Windows checkout with autocrlf breaks the update page's inline script hash
+- 2027-01-01 · Claude Code (device QA) · run 29: fix/android-back-and-old-webview at 1d6f96d, local build code835 from a CRLF checkout: result kept after More, Privacy or Terms and Back (Android button and the page's Back link), History list Back goes to the form, dock Analyze from Privacy gives the form, update page on WebView 69 shows its version line: all PASS
+- 2027-01-01 · Claude Code (device QA) · run 30: fix/run-lost-when-app-closes at ec3368e, local build code836: a run started and the app closed at once (Back on Android 16 and Android 8 with WebView 138; task removed and process killed on Android 16) is in History once after reopening and opens with its notes; no duplicate and no new run on later reopens; the recents swipe itself could not be injected on the emulator
