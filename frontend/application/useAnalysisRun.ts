@@ -47,6 +47,7 @@ import {
   runsGateway,
   savedHistoryGateway,
   sharedUrlSource,
+  unansweredStartStore,
 } from "@/infrastructure/container";
 
 const POLL_INTERVAL_MS = 3000;
@@ -682,6 +683,12 @@ export function useAnalysisRun() {
       uploadRef.current?.abort();
       const upload = new AbortController();
       uploadRef.current = upload;
+      /* 2027-01-02: noted before the request goes out. If the app closes
+         before the answer, the run exists (and counts) with nobody here to
+         file it; the next load looks for it (`findUnansweredStarts`). A
+         dropped connection or a cancelled upload leaves it noted too, since
+         neither says whether the server took the run. */
+      const start = unansweredStartStore.add();
       try {
         let run;
         try {
@@ -700,6 +707,7 @@ export function useAnalysisRun() {
            and belongs in History either way. Under the identity this create
            request went out as. */
         recordSubmitted(run.run_id, run.status, source, run.owner, run.byok);
+        unansweredStartStore.remove([start]);
         noteRunAccepted();
         if (generationRef.current !== generation) return;
         accountScreenRef.current = isAccountOwned(run.owner);
@@ -714,6 +722,8 @@ export function useAnalysisRun() {
         setStatus(run.status === "queued" ? "queued" : "processing");
         startPolling(run.run_id, generation);
       } catch (err) {
+        /* The server answered, and refused: there is no run to look for. */
+        if (err instanceof ApiError && (err.status ?? 500) < 500) unansweredStartStore.remove([start]);
         /* Out of free runs. Marked even if the screen moved on, and even when
            the cached count still said runs were left — the 402 is the newer
            truth. No error line: the limit banner above the card says it, with

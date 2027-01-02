@@ -105,6 +105,16 @@ export interface ActiveRunStore {
   clear(): void;
 }
 
+/** Run starts sent to the server whose answer this browser has not seen, by
+ *  id, with when each was sent (ms). Kept across a closed app, so the run a
+ *  lost answer named can still be found. Never throws. */
+export interface UnansweredStartStore {
+  list(): Record<string, number>;
+  /** Note one about to be sent; returns its id. */
+  add(): string;
+  remove(ids: string[]): void;
+}
+
 /** What this browser remembers about the stored key, beside the key itself.
  *  Never sent anywhere. */
 export interface ApiKeyInfo {
